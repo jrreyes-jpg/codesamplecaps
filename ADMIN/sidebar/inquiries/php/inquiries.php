@@ -2647,7 +2647,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
     '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261124-5',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
-    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261125-2',
+    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261127-3',
 ];
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';

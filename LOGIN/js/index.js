@@ -876,7 +876,6 @@ const initInquiryForm = () => {
         };
 
         const cancelPendingOtp = () => {
-            if (!otpTargetEmail) return;
             otpTargetEmail = '';
             otpWasSent = false;
             fetch('clear_inquiry_email_verification.php', {

@@ -2039,7 +2039,6 @@ function initWalkInInquiryPanel() {
     }
 
     function cancelPendingOtp() {
-        if (!otpTargetEmail) return;
         otpTargetEmail = '';
         emailOtpWasSent = false;
         const data = new FormData();
@@ -2644,7 +2643,10 @@ function initWalkInInquiryPanel() {
     function saveDraft() {
         try {
             if (hasDraftContent()) {
-                window.sessionStorage.setItem(draftKey, JSON.stringify(getDraftData()));
+                const draft = JSON.stringify(getDraftData());
+                window.sessionStorage.setItem(draftKey, draft);
+                // Backup para bumalik ang form kahit ni-refresh ang page.
+                window.localStorage.setItem(draftKey, draft);
                 if (panel.classList.contains('is-open')) {
                     window.sessionStorage.setItem(panelStateKey, '1');
                 }
@@ -2669,7 +2671,10 @@ function initWalkInInquiryPanel() {
         if (form.dataset.hasServerInput === '1') return false;
         let draft = null;
         try {
-            draft = JSON.parse(window.sessionStorage.getItem(draftKey) || 'null');
+            const storedDraft = window.sessionStorage.getItem(draftKey)
+                || window.localStorage.getItem(draftKey)
+                || 'null';
+            draft = JSON.parse(storedDraft);
         } catch (error) {
             draft = null;
         }
@@ -2828,7 +2833,8 @@ function initWalkInInquiryPanel() {
     document.addEventListener('click', function (event) {
         if (event.target.closest('[data-walk-in-inquiry-open]')) {
             event.preventDefault();
-            restoreDraft();
+            const restoredDraft = restoreDraft();
+            if (!restoredDraft) cancelPendingOtp();
             openPanel();
             return;
         }
@@ -3135,11 +3141,6 @@ function initWalkInInquiryPanel() {
         });
     });
 
-    // Alisin ang lumang draft na dating tumatagal kahit sarado na ang browser.
-    try {
-        window.localStorage.removeItem(draftKey);
-    } catch (error) {
-    }
     syncOtherService();
     syncWalkInSaveAction();
     walkInFormDirty = form.dataset.hasServerInput === '1' && hasDraftContent();
@@ -3159,6 +3160,9 @@ function initWalkInInquiryPanel() {
     loadWalkInEngineerAvailability();
 
     if (panel.classList.contains('is-open')) {
+        // Ibalik agad ang draft kapag ni-refresh habang bukas ang Walk-in form.
+        const restoredDraft = restoreDraft();
+        if (!restoredDraft && form.dataset.hasServerInput !== '1') cancelPendingOtp();
         panel.setAttribute('aria-hidden', 'false');
         document.body.classList.add('project-modal-open');
         try {

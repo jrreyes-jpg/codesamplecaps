@@ -13,5 +13,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST'
     exit();
 }
 
-walk_in_email_otp_pending_clear();
+// Burahin ang pending code at lumang verified email ng form.
+walk_in_email_verification_clear();
 echo json_encode(['success' => true]);

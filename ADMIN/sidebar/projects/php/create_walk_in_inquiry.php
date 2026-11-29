@@ -27,6 +27,8 @@ try {
     $preferredEngineerId = max(0, (int)($_POST['preferred_engineer_id'] ?? 0));
     $notificationResult = [];
     $inquiryId = create_walk_in_inquiry($conn, $_POST, $notificationResult);
+    // Isang gamit lang ang verified email sa successful Walk-in save.
+    walk_in_email_verification_clear();
     $savedAction = (string)($notificationResult['action'] ?? 'pending');
     $savedStatus = $savedAction === 'confirmed' ? 'For Inspection' : 'Pending Review';
     audit_log_event(
@@ -43,7 +45,6 @@ try {
             'inspection_id' => (int)($notificationResult['inspection_id'] ?? 0) ?: null,
         ]
     );
-    walk_in_email_verification_clear();
     unset($_SESSION['walk_in_inquiry_old_input']);
     // Ito ang sariling save ni Admin. Huwag ulitin bilang "new inquiry" toast sa page reload.
     $_SESSION['admin_inquiry_notification_last_id'] = max(
@@ -64,9 +65,8 @@ try {
             : 'Walk-in inquiry saved, but the client email was not sent.';
         $_SESSION['inquiry_center_flash_type'] = $clientSent ? 'success' : 'warning';
     }
+    // Ipakita agad ang lahat para makita rin ang bagong Online inquiries.
     header('Location: /codesamplecaps/ADMIN/sidebar/inquiries/php/inquiries.php?' . http_build_query([
-        'status' => $savedStatus,
-        'source' => 'walk_in',
         'walk_in_saved' => '1',
     ]));
     exit();

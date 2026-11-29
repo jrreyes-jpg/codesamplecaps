@@ -23,4 +23,6 @@ unset(
     $_SESSION['public_inquiry_otp_email'],
     $_SESSION['public_inquiry_otp_resend_count']
 );
+// Huwag gamitin ulit ang dating verified email sa bagong form entry.
+inquiry_email_verification_clear('public_inquiry_email_verified');
 echo json_encode(['success' => true]);

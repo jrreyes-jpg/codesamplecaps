@@ -3259,7 +3259,7 @@ $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
     '/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1',
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
-    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261125-2',
+    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261127-3',
 ];
 
 include __DIR__ . '/../../../layout/header.php';

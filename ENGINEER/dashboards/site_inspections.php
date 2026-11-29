@@ -1608,7 +1608,7 @@ $hasRequestedInspection = $requestedInspectionId > 0 && array_filter(
 ) !== [];
 $engineerPageTitle = 'Site Inspections - Engineer';
 $engineerCssFiles = [
-    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=20261125-9',
+    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
     '/codesamplecaps/SHARED/admin_ui/css/surfaces.css?v=20261123-1',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261120-2',
@@ -2099,10 +2099,11 @@ require __DIR__ . '/../layout/header.php';
 
                                 <div class="inspection-evidence__fields">
                                     <?php if ($canEditCosting): ?>
-                                        <label class="inspection-evidence__upload"<?php echo count($inspectionPhotos) >= 3 ? ' hidden' : ''; ?>>
+                                        <label class="inspection-evidence__upload">
                                             <span>Upload Photos</span>
-                                            <input type="file" name="inspection_photos[]" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple data-inspection-photo-input>
+                                            <input type="file" name="inspection_photos[]" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple data-inspection-photo-input<?php echo count($inspectionPhotos) >= 3 ? ' disabled' : ''; ?>>
                                             <small>JPG, PNG, WEBP &bull; Max 2 MB</small>
+                                            <small class="inspection-evidence__limit" data-inspection-photo-limit role="status"<?php echo count($inspectionPhotos) >= 3 ? '' : ' hidden'; ?>>Maximum of 3 photos reached.</small>
                                         </label>
                                     <?php endif; ?>
 
@@ -2533,7 +2534,7 @@ $engineerJsFiles = [
     '/codesamplecaps/SHARED/costing/js/costing-values.js?v=20261123-1',
     '/codesamplecaps/SHARED/modal/js/modal-scroll-lock.js?v=20261120-1',
     '/codesamplecaps/SHARED/modal/js/modal-controller.js?v=20261120-1',
-    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261125-24',
+    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
 ];
 require __DIR__ . '/../layout/footer.php';

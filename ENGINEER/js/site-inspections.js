@@ -1587,11 +1587,19 @@ document.addEventListener('DOMContentLoaded', function () {
         const photoInput = evidence?.querySelector('[data-inspection-photo-input]');
         const preview = evidence?.querySelector('[data-inspection-photo-preview]');
         const feedback = evidence?.querySelector('[data-inspection-photo-feedback]');
+        const photoLimit = evidence?.querySelector('[data-inspection-photo-limit]');
         const driveUrl = evidence?.querySelector('[data-inspection-drive-url]');
         if (!evidence) return;
 
         let savedPhotoCount = Number.parseInt(evidence.dataset.savedPhotoCount || '0', 10) || 0;
         let previewUrls = [];
+
+        const syncPhotoUploadState = function () {
+            if (!photoInput) return;
+            const atLimit = savedPhotoCount >= 3;
+            photoInput.disabled = atLimit || evidence.dataset.photoUploading === 'true';
+            if (photoLimit) photoLimit.hidden = !atLimit;
+        };
 
         const clearPreviewUrls = function () {
             previewUrls.forEach(function (url) { URL.revokeObjectURL(url); });
@@ -1714,12 +1722,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     savedPhotoCount = Math.max(0, savedPhotoCount - 1);
                     evidence.dataset.savedPhotoCount = String(savedPhotoCount);
                     if (savedBox && !savedBox.querySelector('figure')) savedBox.remove();
-                    const uploadBox = photoInput?.closest('.inspection-evidence__upload');
-                    if (uploadBox) uploadBox.hidden = false;
-                    if (photoInput) {
-                        photoInput.disabled = false;
-                        photoInput.value = '';
-                    }
+                    syncPhotoUploadState();
                     if (feedback) {
                         feedback.className = 'inspection-evidence__feedback is-saved';
                         feedback.textContent = payload.message || 'Photo removed.';
@@ -1826,10 +1829,6 @@ document.addEventListener('DOMContentLoaded', function () {
                         feedback.textContent = payload.message || 'Photo saved as draft.';
                         feedback.hidden = false;
                     }
-                    if (savedPhotoCount >= 3) {
-                        const uploadBox = photoInput.closest('.inspection-evidence__upload');
-                        if (uploadBox) uploadBox.hidden = true;
-                    }
                     return true;
                 })
                 .catch(function (error) {
@@ -1843,10 +1842,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 .finally(function () {
                     evidence.dataset.photoUploading = 'false';
                     setPhotoUploadNavigationState(false);
-                    photoInput.disabled = false;
+                    syncPhotoUploadState();
                 });
         };
 
+        syncPhotoUploadState();
         driveUrl?.addEventListener('input', function () {
             updateDriveUrlState(driveUrl, driveUrl.value.trim() !== '');
             saveFormDraft(form);

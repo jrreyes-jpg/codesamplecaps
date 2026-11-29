@@ -1562,6 +1562,25 @@ body.inspection-modal-open {
     cursor: pointer;
 }
 
+.inspection-evidence__upload input:disabled {
+    color: #64748b;
+    background: #f1f5f9;
+    cursor: not-allowed;
+}
+
+.inspection-evidence__upload input:disabled::file-selector-button {
+    background: #94a3b8;
+    cursor: not-allowed;
+}
+
+.inspection-evidence__upload .inspection-evidence__limit {
+    color: #9a3412;
+}
+
+.inspection-evidence__upload .inspection-evidence__limit[hidden] {
+    display: none;
+}
+
 .inspection-evidence__drive input.is-valid {
     padding-right: 42px;
     border-color: #16a34a;

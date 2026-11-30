@@ -1947,19 +1947,20 @@
     align-items: start;
 }
 
-.inquiry-schedule-context {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    padding: 9px 11px;
-    border: 1px solid #bbf7d0;
-    border-radius: 10px;
-    background: #f0fdf4;
-    color: #166534;
+.inquiry-tentative-date {
+    color: #64748b;
     font-size: 0.8rem;
+    font-weight: 600;
     line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.inquiry-tentative-date--today {
+    color: #1d4ed8;
+}
+
+.inquiry-tentative-date--past {
+    color: #9a3412;
 }
 
 .inquiry-schedule-window-note {
@@ -2326,13 +2327,6 @@
     border: 0;
     border-radius: 0;
     background: transparent;
-}
-
-.inquiry-modal--page .inquiry-tab-panel > .inquiry-schedule-form .inquiry-schedule-context {
-    padding: 11px 13px;
-    border: 1px solid #bbf7d0;
-    border-radius: 10px;
-    background: #f0fdf4;
 }
 
 .inquiry-modal--page .inquiry-tab-panel > .inquiry-schedule-form .inquiry-schedule-grid > label,

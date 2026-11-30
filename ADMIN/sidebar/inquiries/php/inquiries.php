@@ -2626,7 +2626,7 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/toast/css/toast.css',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css?v=20261103-3',
     '/codesamplecaps/ADMIN/sidebar/projects/css/projects.css?v=20261117-2',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=20261125-10',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
     '/codesamplecaps/SHARED/inquiry-form/css/inquiry-form.css?v=20261117-2',
     '/codesamplecaps/SHARED/email-otp/css/email-otp.css?v=20261117-2',
@@ -3456,16 +3456,18 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                         <button type="button" class="inquiry-modal__close" data-reschedule-inspection-close aria-label="Close reschedule form">&times;</button>
                                                     </div>
                                         <?php endif; ?>
-                                        <?php $initialInspectionDate = $latestInspection ? substr((string)($latestInspection['scheduled_at'] ?? ''), 0, 10) : (string)($inquiry['preferred_inspection_date'] ?? ''); ?>
+                                        <?php
+                                        $tentativeDate = (string)($inquiry['preferred_inspection_date'] ?? '');
+                                        $initialInspectionDate = $latestInspection ? substr((string)($latestInspection['scheduled_at'] ?? ''), 0, 10) : $tentativeDate;
+                                        $tentativeDateObject = DateTimeImmutable::createFromFormat('!Y-m-d', $tentativeDate, site_inspection_timezone());
+                                        $tentativeDateValid = $tentativeDateObject && $tentativeDateObject->format('Y-m-d') === $tentativeDate;
+                                        $todayDate = (new DateTimeImmutable('now', site_inspection_timezone()))->format('Y-m-d');
+                                        $tentativeStatus = $tentativeDateValid ? ($tentativeDate < $todayDate ? 'past' : ($tentativeDate === $todayDate ? 'today' : 'future')) : '';
+                                        ?>
                                         <form method="POST" class="inquiry-schedule-form" data-inquiry-inspection-form data-schedule-confirmed="<?php echo $isScheduleConfirmed ? '1' : '0'; ?>" data-has-existing-schedule="<?php echo $latestInspection ? '1' : '0'; ?>" data-original-engineer="<?php echo (int)($latestInspection['engineer_id'] ?? 0); ?>" data-original-date="<?php echo htmlspecialchars($latestInspection ? substr((string)($latestInspection['scheduled_at'] ?? ''), 0, 10) : '', ENT_QUOTES, 'UTF-8'); ?>" <?php echo ((!$latestInspection && !$canScheduleInspection) || $scheduleReadOnly || !empty($inquiry['archived_at'])) ? 'hidden' : ''; ?>>
                                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                             <input type="hidden" name="action" value="schedule_inspection">
                                             <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">
-                                            <div class="inquiry-schedule-context">
-                                                <?php if (!empty($inquiry['preferred_inspection_date'])): ?>
-                                                    <span><b>Client Tentative Date:</b> <?php echo htmlspecialchars(inquiry_center_format_date($inquiry['preferred_inspection_date']), ENT_QUOTES, 'UTF-8'); ?></span>
-                                                <?php endif; ?>
-                                            </div>
                                             <?php if ($latestInspection): ?>
                                                 <small class="inquiry-schedule-guidance" data-admin-reschedule-guidance aria-live="polite" hidden></small>
                                             <?php endif; ?>
@@ -3483,6 +3485,11 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 </label>
                                                 <label class="admin-date-field">
                                                     <span>Confirmed Inspection Date</span>
+                                                    <?php if ($tentativeDateValid): ?>
+                                                        <small class="inquiry-tentative-date inquiry-tentative-date--<?php echo $tentativeStatus; ?>">
+                                                            Client Tentative Date: <?php echo htmlspecialchars(inquiry_center_format_date($tentativeDate), ENT_QUOTES, 'UTF-8'); ?><?php echo $tentativeStatus === 'today' ? ' (Today)' : ($tentativeStatus === 'past' ? ' (Past date)' : ''); ?>
+                                                        </small>
+                                                    <?php endif; ?>
                                                     <span class="admin-date-input-wrap">
                                                         <input type="date" class="js-admin-inspection-date" name="inspection_date" value="<?php echo htmlspecialchars($initialInspectionDate, ENT_QUOTES, 'UTF-8'); ?>" min="<?php echo site_inspection_earliest_schedule_date(); ?>" max="<?php echo site_inspection_latest_schedule_date(); ?>" required aria-describedby="adminInspectionDateHelp<?php echo (int)$inquiry['id']; ?>">
                                                         <button class="admin-date-picker-button js-admin-date-picker-button" type="button" aria-label="Open inspection calendar">&#128197;</button>

@@ -39,11 +39,12 @@ if (!function_exists('material_delivery_verification_format_quantity')) {
 }
 
 if (!function_exists('material_delivery_verification_validate_quantity')) {
-    function material_delivery_verification_validate_quantity(mixed $input, string $unit): float
+    function material_delivery_verification_validate_quantity(mixed $input, string $unit, bool $allowZero = false): float
     {
         $raw = is_string($input) || is_numeric($input) ? trim((string)$input) : '';
-        if ($raw === '' || !is_numeric($raw) || !is_finite((float)$raw) || (float)$raw <= 0) {
-            throw new RuntimeException('Enter quantity above 0.');
+        if ($raw === '' || !is_numeric($raw) || !is_finite((float)$raw)
+            || ($allowZero ? (float)$raw < 0 : (float)$raw <= 0)) {
+            throw new RuntimeException($allowZero ? 'Enter an actual count of 0 or more.' : 'Enter quantity above 0.');
         }
 
         $quantity = (float)$raw;
@@ -322,7 +323,7 @@ if (!function_exists('material_delivery_verification_confirm')) {
                 throw new RuntimeException('Delivery record is no longer waiting.');
             }
 
-            $verifiedQuantity = material_delivery_verification_validate_quantity($verifiedInput, (string)$delivery['unit']);
+            $verifiedQuantity = material_delivery_verification_validate_quantity($verifiedInput, (string)$delivery['unit'], true);
             $before = (float)$delivery['physical_quantity'];
             $expectedQuantity = (float)$delivery['expected_quantity'];
             $isVerified = abs($verifiedQuantity - $expectedQuantity) < 0.005;

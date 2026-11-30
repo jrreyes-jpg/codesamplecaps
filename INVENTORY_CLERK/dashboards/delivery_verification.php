@@ -75,7 +75,6 @@ inventory_clerk_render_page('Delivery Count', function () use ($flash, $storageR
                         $deliveryId = (int)$delivery['id'];
                         $unit = (string)$delivery['unit'];
                         $step = material_stock_unit_requires_whole_number($unit) ? '1' : '0.01';
-                        $minimum = $step === '1' ? '1' : '0.01';
                         $formId = 'delivery_verification_' . $deliveryId;
                         ?>
                         <tr>
@@ -86,7 +85,7 @@ inventory_clerk_render_page('Delivery Count', function () use ($flash, $storageR
                             <td data-label="Unit"><span class="delivery-verification-unit"><?php echo htmlspecialchars($unit); ?></span></td>
                             <td data-label="Actual Count">
                                 <label class="sr-only" for="verified_quantity_<?php echo $deliveryId; ?>">Actual count for <?php echo htmlspecialchars((string)$delivery['material_name']); ?></label>
-                                <input id="verified_quantity_<?php echo $deliveryId; ?>" class="delivery-verification-input" form="<?php echo $formId; ?>" name="verified_quantity" type="number" min="<?php echo $minimum; ?>" max="<?php echo htmlspecialchars(material_stock_decimal_max()); ?>" step="<?php echo $step; ?>" inputmode="decimal" placeholder="Enter count" aria-describedby="quantity_error_<?php echo $deliveryId; ?>" required>
+                                <input id="verified_quantity_<?php echo $deliveryId; ?>" class="delivery-verification-input" form="<?php echo $formId; ?>" name="verified_quantity" type="number" min="0" max="<?php echo htmlspecialchars(material_stock_decimal_max()); ?>" step="<?php echo $step; ?>" inputmode="decimal" placeholder="Enter count" aria-describedby="quantity_error_<?php echo $deliveryId; ?>" required>
                                 <small id="quantity_error_<?php echo $deliveryId; ?>" class="delivery-verification-error" data-quantity-error aria-live="polite"></small>
                             </td>
                             <td data-label="Remarks (Optional)"><label class="sr-only" for="clerk_notes_<?php echo $deliveryId; ?>">Remarks for <?php echo htmlspecialchars((string)$delivery['material_name']); ?></label><input id="clerk_notes_<?php echo $deliveryId; ?>" class="delivery-verification-notes" form="<?php echo $formId; ?>" name="clerk_notes" maxlength="255" placeholder="Optional note"></td>
@@ -113,5 +112,5 @@ inventory_clerk_render_page('Delivery Count', function () use ($flash, $storageR
     '/codesamplecaps/INVENTORY_CLERK/css/delivery_verification.css',
 ], 'shared-page-surface', [
     '/codesamplecaps/SHARED/action-loading/js/action-loading.js',
-    '/codesamplecaps/INVENTORY_CLERK/js/delivery_verification.js',
+    '/codesamplecaps/INVENTORY_CLERK/js/delivery_verification.js?v=20261130-1',
 ], true);

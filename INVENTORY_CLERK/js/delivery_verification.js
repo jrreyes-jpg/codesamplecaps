@@ -17,8 +17,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (rawValue === '') {
                 message = 'Enter the actual count.';
-            } else if (!Number.isFinite(value) || value <= 0) {
-                message = 'Enter a quantity above 0.';
+            } else if (!Number.isFinite(value) || value < 0) {
+                message = 'Enter an actual count of 0 or more.';
             } else if (quantity.step === '1' && !Number.isInteger(value)) {
                 message = 'Enter a whole number.';
             } else if (quantity.step === '0.01' && Math.abs((value * 100) - Math.round(value * 100)) > 0.000001) {

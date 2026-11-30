@@ -1,3 +1,28 @@
+.shared-email-verify-button {
+    transition: transform 100ms ease, background-color 100ms ease, border-color 100ms ease;
+}
+
+.shared-email-verify-button:not(:disabled):hover {
+    background-color: #dcfce7;
+    border-color: #16a34a;
+}
+
+.shared-email-verify-button:not(:disabled):active {
+    transform: translateY(2px) scale(0.98);
+    background-color: #bbf7d0;
+}
+
+.shared-email-verify-button:focus-visible {
+    outline: 2px solid #15803d;
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shared-email-verify-button {
+        transition: none;
+    }
+}
+
 .shared-email-verified {
     padding-right: 42px !important;
     border-color: #16a34a !important;

@@ -1533,13 +1533,9 @@ if ($stmt) {
 }
 
 usort($inspections, static function (array $left, array $right): int {
-    $priority = site_inspection_list_priority($left) <=> site_inspection_list_priority($right);
-    if ($priority !== 0) {
-        return $priority;
-    }
-
-    return (strtotime((string)($left['scheduled_at'] ?? '')) ?: 0)
-        <=> (strtotime((string)($right['scheduled_at'] ?? '')) ?: 0);
+    $dateOrder = (strtotime((string)($right['scheduled_at'] ?? '')) ?: 0)
+        <=> (strtotime((string)($left['scheduled_at'] ?? '')) ?: 0);
+    return $dateOrder ?: (site_inspection_list_priority($left) <=> site_inspection_list_priority($right));
 });
 
 if ($requestedInspectionId !== false && $error === '') {
@@ -1578,6 +1574,7 @@ if (inspection_evidence_table_exists($conn)) {
 $csrfToken = engineer_inspection_csrf_token();
 $inspectionFilterLabels = [
     'all' => 'All',
+    'assigned' => 'Assigned',
     'ongoing' => 'Ongoing',
     'waiting' => 'Waiting for Admin',
     'approved' => 'Costing Approved',
@@ -1586,7 +1583,9 @@ $inspectionFilterLabels = [
 $inspectionFilterCounts = array_fill_keys(array_keys($inspectionFilterLabels), 0);
 foreach ($inspections as $filterInspection) {
     $inspectionFilterCounts['all']++;
-    if (($filterInspection['status'] ?? '') === 'Ongoing') {
+    if (in_array(($filterInspection['status'] ?? ''), ['Assigned', 'Acknowledged'], true)) {
+        $inspectionFilterCounts['assigned']++;
+    } elseif (($filterInspection['status'] ?? '') === 'Ongoing') {
         $inspectionFilterCounts['ongoing']++;
     } elseif (($filterInspection['status'] ?? '') === 'Submitted') {
         $reviewStatus = (string)($filterInspection['admin_review_status'] ?? 'Pending');
@@ -1608,10 +1607,11 @@ $hasRequestedInspection = $requestedInspectionId > 0 && array_filter(
 ) !== [];
 $engineerPageTitle = 'Site Inspections - Engineer';
 $engineerCssFiles = [
-    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=20261130-1',
+    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=20261130-4',
+    '/codesamplecaps/SHARED/dropdown/css/filter-menu.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
     '/codesamplecaps/SHARED/admin_ui/css/surfaces.css?v=20261123-1',
-    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261120-2',
+    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-suggestions/css/material-suggestions.css?v=20261124-13',
     '/codesamplecaps/SHARED/material-row/css/material-row.css?v=20261124-4',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css?v=20261103-2',
@@ -1629,25 +1629,30 @@ require __DIR__ . '/../layout/header.php';
 
     <div class="inspection-shell shared-page-container<?php echo $hasRequestedInspection ? ' has-inspection-details' : ''; ?>">
         <div class="inspection-toolbar">
-            <h1 id="inspectionPageTitle">Site Inspections</h1>
+            <h1 class="shared-list-title" id="inspectionPageTitle">Site Inspections</h1>
             <div class="shared-list-controls" data-shared-list-controls>
                 <div class="shared-list-search-field">
                     <input type="search" placeholder="Search client, service, or location" aria-label="Search site inspections" data-shared-list-search>
                     <button type="button" class="shared-list-search-clear" data-shared-list-clear aria-label="Clear inspection search" hidden>&times;</button>
+                    <span class="shared-list-search-icon" aria-hidden="true"></span>
                 </div>
-                <select aria-label="Sort site inspections" data-shared-list-sort>
-                    <option value="newest">Newest schedule</option>
-                    <option value="oldest">Oldest schedule</option>
-                </select>
             </div>
-            <div class="inspection-filters" role="group" aria-label="Filter inspections">
+            <div class="inspection-filters" data-single-dropdown-group>
+              <details class="inquiry-filter-menu" data-single-dropdown>
+                <summary><span class="inquiry-filter-menu__icon" aria-hidden="true"></span><span data-inspection-filter-label>Status</span><span class="inquiry-filter-menu__arrow" aria-hidden="true"></span></summary>
+                <div class="inquiry-filter-menu__panel" role="group" aria-label="Filter inspections by status">
                 <?php foreach ($inspectionFilterLabels as $filterKey => $filterLabel): ?>
-                    <?php $filterTone = match ($filterKey) { 'ongoing' => 'blue', 'waiting' => 'orange', 'approved' => 'green', 'returned' => 'red', default => 'green' }; ?>
-                    <button type="button" class="inspection-filter shared-filter-chip" data-tone="<?php echo $filterTone; ?>" data-inspection-filter="<?php echo $filterKey; ?>" aria-pressed="<?php echo $filterKey === 'all' ? 'true' : 'false'; ?>" aria-controls="engineerInspectionList">
-                        <?php echo $filterLabel; ?>
-                        <span class="shared-filter-chip__count" data-inspection-filter-count><?php echo $inspectionFilterCounts[$filterKey]; ?></span>
+                    <button type="button" data-inspection-filter="<?php echo $filterKey; ?>" data-filter-label="<?php echo htmlspecialchars($filterLabel, ENT_QUOTES, 'UTF-8'); ?>" aria-pressed="<?php echo $filterKey === 'all' ? 'true' : 'false'; ?>" aria-controls="engineerInspectionList">
+                        <span><?php echo $filterKey === 'all' ? 'All statuses' : htmlspecialchars($filterLabel, ENT_QUOTES, 'UTF-8'); ?></span>
+                        <small data-inspection-filter-count><?php echo $inspectionFilterCounts[$filterKey]; ?></small>
                     </button>
                 <?php endforeach; ?>
+                </div>
+              </details>
+              <select class="inspection-sort" aria-label="Sort site inspections" data-inspection-sort data-single-dropdown-close>
+                <option value="newest">Sort: Newest Schedule</option>
+                <option value="oldest">Sort: Oldest Schedule</option>
+              </select>
             </div>
         </div>
         <?php if (in_array($message, ['Inspection draft saved.', 'Inspection report submitted to Admin for review.', 'Updated inspection report resubmitted to Admin for review.', 'Reschedule request sent to Admin.'], true)): ?>
@@ -2527,6 +2532,7 @@ require __DIR__ . '/../layout/header.php';
 $engineerJsFiles = [
     '/codesamplecaps/SHARED/toast/js/toast.js',
     '/codesamplecaps/SHARED/list-controls/js/list-controls.js?v=20261120-2',
+    '/codesamplecaps/SHARED/dropdown/js/single-open.js?v=20261126-1',
     '/codesamplecaps/SHARED/action-loading/js/action-loading.js?v=20261103-2',
     '/codesamplecaps/SHARED/inspection-evidence/js/lightbox.js?v=20261102-1',
     '/codesamplecaps/SHARED/material-suggestions/js/material-suggestions.js?v=20261124-4',
@@ -2534,7 +2540,7 @@ $engineerJsFiles = [
     '/codesamplecaps/SHARED/costing/js/costing-values.js?v=20261123-1',
     '/codesamplecaps/SHARED/modal/js/modal-scroll-lock.js?v=20261120-1',
     '/codesamplecaps/SHARED/modal/js/modal-controller.js?v=20261120-1',
-    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261130-1',
+    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261130-2',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
 ];
 require __DIR__ . '/../layout/footer.php';

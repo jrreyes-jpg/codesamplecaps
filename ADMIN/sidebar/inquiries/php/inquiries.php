@@ -2626,13 +2626,14 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/toast/css/toast.css',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css?v=20261103-3',
     '/codesamplecaps/ADMIN/sidebar/projects/css/projects.css?v=20261117-2',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=20261130-1',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=20261130-3',
+    '/codesamplecaps/SHARED/dropdown/css/filter-menu.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
     '/codesamplecaps/SHARED/inquiry-form/css/inquiry-form.css?v=20261117-2',
     '/codesamplecaps/SHARED/email-otp/css/email-otp.css?v=20261117-2',
     '/codesamplecaps/SHARED/email-verification/css/email-verification.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-verification/css/email-verification.css') ?: 1)),
     '/codesamplecaps/SHARED/inspection-evidence/css/lightbox.css?v=20261102-1',
-    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261120-2',
+    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
@@ -2680,12 +2681,12 @@ include __DIR__ . '/../../../admin_sidebar.php';
 
 
         <div class="inquiry-page-header">
-            <h1>Inquiries</h1>
+            <h1 class="shared-list-title">Inquiries</h1>
             <form class="inquiry-header-search" role="search" data-shared-list-controls data-shared-live-only data-shared-search-param="search" data-shared-list-target="#adminInquiryList" data-shared-list-item="[data-inquiry-card-id]" data-shared-list-empty="#adminInquirySearchEmpty">
                 <div class="inquiry-search-field shared-list-search-field">
                     <input type="search" placeholder="Search client, inquiry no., service, or location" aria-label="Search inquiries" data-shared-list-search>
                     <button type="button" class="shared-list-search-clear" data-shared-list-clear aria-label="Clear inquiry search" hidden>&times;</button>
-                    <span class="inquiry-search-icon" aria-hidden="true"></span>
+                    <span class="shared-list-search-icon" aria-hidden="true"></span>
                 </div>
             </form>
             <?php if ($view !== 'archive'): ?>

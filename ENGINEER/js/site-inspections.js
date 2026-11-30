@@ -2893,16 +2893,21 @@ document.addEventListener('DOMContentLoaded', function () {
     const inspectionFilterEmpty = inspectionPanel?.querySelector('[data-inspection-filter-empty]');
     const inspectionListControls = document.querySelector('[data-shared-list-controls]');
     const inspectionSearchInput = inspectionListControls?.querySelector('[data-shared-list-search]');
-    const inspectionSortInput = inspectionListControls?.querySelector('[data-shared-list-sort]');
+    const inspectionSortInput = document.querySelector('[data-inspection-sort]');
+    const inspectionFilterLabel = document.querySelector('[data-inspection-filter-label]');
     const inspectionFilterMessages = {
         all: 'No site inspections yet.',
+        assigned: 'No assigned site inspections.',
         ongoing: 'No ongoing site inspections.',
-        submitted: 'No submitted site inspections.',
+        waiting: 'No inspections waiting for Admin.',
+        approved: 'No approved inspection costing.',
+        returned: 'No returned inspections.',
     };
     let activeInspectionFilter = 'all';
 
     const inspectionMatchesFilter = function (card, filter) {
         const status = card.querySelector('.inspection-card__head .inspection-status')?.dataset.status || '';
+        if (filter === 'assigned') return ['Assigned', 'Acknowledged', 'Scheduled Today', 'Overdue - Not Started'].includes(status);
         if (filter === 'ongoing') return status === 'Ongoing';
         if (filter === 'waiting') return ['Submitted', 'Costing Submitted', 'Submitted to Admin', 'Submitted for Admin Review', 'Waiting for Admin Review', 'Waiting for Admin'].includes(status);
         if (filter === 'approved') return status === 'Costing Approved';
@@ -2917,9 +2922,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const query = String(inspectionSearchInput?.value || '').trim().toLowerCase();
         const sortDirection = inspectionSortInput?.value === 'oldest' ? 1 : -1;
         const sortedCards = cards.slice().sort(function (left, right) {
-            const priorityDifference = Number(left.dataset.listPriority || 3) - Number(right.dataset.listPriority || 3);
-            if (priorityDifference !== 0) return priorityDifference;
-            return (Number(left.dataset.listSort) - Number(right.dataset.listSort)) * sortDirection;
+            const dateDifference = (Number(left.dataset.listSort) - Number(right.dataset.listSort)) * sortDirection;
+            return dateDifference || (Number(left.dataset.listPriority ?? 3) - Number(right.dataset.listPriority ?? 3));
         });
         const orderChanged = sortedCards.some(function (card, index) { return cards[index] !== card; });
         if (orderChanged) {
@@ -2959,11 +2963,14 @@ document.addEventListener('DOMContentLoaded', function () {
     inspectionFilterButtons.forEach(function (button) {
         button.addEventListener('click', function () {
             activeInspectionFilter = button.dataset.inspectionFilter || 'all';
+            if (inspectionFilterLabel) inspectionFilterLabel.textContent = activeInspectionFilter === 'all' ? 'Status' : 'Status: ' + (button.dataset.filterLabel || '');
+            button.closest('details')?.removeAttribute('open');
             applyInspectionFilter();
         });
     });
 
     inspectionListControls?.addEventListener('shared:list-controls-change', applyInspectionFilter);
+    inspectionSortInput?.addEventListener('change', applyInspectionFilter);
 
     if (inspectionPanel && inspectionFilterButtons.length > 0) {
         let filterRefreshQueued = false;

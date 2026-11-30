@@ -192,10 +192,7 @@ if (!function_exists('auth_login_user')) {
         $_SESSION['logged_in_at'] = time();
         $_SESSION['last_activity_at'] = time();
         $_SESSION['auth_user_agent'] = auth_user_agent_fingerprint();
-        $_SESSION['auth_flash'] = [
-            'type' => 'success',
-            'message' => 'Login successful.',
-        ];
+        unset($_SESSION['auth_flash']);
     }
 }
 

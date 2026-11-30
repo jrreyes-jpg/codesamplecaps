@@ -15,28 +15,7 @@
         const countLabel = root.querySelector('[data-engineer-notification-count]');
         const list = root.querySelector('[data-engineer-notification-list]');
         let pollInProgress = false;
-        const shownInspectionNotificationIds = new Set();
-        const notificationUserId = root.dataset.engineerNotificationUser || '0';
-        const lastToastStorageKey = 'edge:engineer:' + notificationUserId + ':last-inspection-toast-id';
-        const legacyToastStorageKey = 'edge:engineer:' + notificationUserId + ':last-assignment-toast-id';
-
-        const getLastToastId = function () {
-            try {
-                const latestId = Number.parseInt(window.localStorage.getItem(lastToastStorageKey) || '0', 10) || 0;
-                const legacyId = Number.parseInt(window.localStorage.getItem(legacyToastStorageKey) || '0', 10) || 0;
-                return Math.max(latestId, legacyId);
-            } catch (error) {
-                return 0;
-            }
-        };
-
-        const saveLastToastId = function (notificationId) {
-            try {
-                window.localStorage.setItem(lastToastStorageKey, String(notificationId));
-            } catch (error) {
-                // Gagana pa rin ang bell kapag bawal ang browser storage.
-            }
-        };
+        const trackNotifications = window.EdgeNotificationTracker?.create();
 
         const formatRelativeTime = function (dateTime) {
             const timestamp = Date.parse(String(dateTime || '').replace(' ', 'T'));
@@ -98,13 +77,13 @@
         };
 
         const announceNewInspectionNotifications = function (data) {
-            const newItems = Array.isArray(data.new_items) ? data.new_items : [];
+            const newItems = trackNotifications?.(data.latest_id, data.toast_items, 'notification_id') || [];
+            if (newItems.length > 1 && typeof window.showToast === 'function') {
+                window.showToast(newItems.length + ' new inspection notifications. Check the bell.', 'info');
+                return;
+            }
             newItems.forEach(function (item) {
                 const notificationId = Number.parseInt(item.notification_id || '0', 10);
-                if (notificationId <= getLastToastId() || shownInspectionNotificationIds.has(notificationId)) return;
-
-                shownInspectionNotificationIds.add(notificationId);
-                saveLastToastId(notificationId);
                 if (typeof window.showToast === 'function') {
                     const clientName = String(item.client_name || 'Client').trim() || 'Client';
                     const inspectionId = Number.parseInt(item.inspection_id || '0', 10);

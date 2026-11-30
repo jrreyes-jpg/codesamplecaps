@@ -103,8 +103,8 @@ function engineer_notification_toast_items(mysqli $conn, int $userId, int $limit
         "SELECT un.id AS notification_id, un.reference_id AS inspection_id, un.type,
                 un.title, un.message, un.target_url, s.client_name
          FROM user_notifications un
-         LEFT JOIN site_inspections si ON si.id = un.reference_id
-         LEFT JOIN service_inquiries s ON s.id = si.inquiry_id AND s.archived_at IS NULL
+         INNER JOIN site_inspections si ON si.id = un.reference_id AND si.engineer_id = un.user_id
+         INNER JOIN service_inquiries s ON s.id = si.inquiry_id AND s.archived_at IS NULL
          WHERE un.user_id = ?
            AND un.read_at IS NULL
            AND un.type IN ('site_inspection_assignment', 'site_inspection_schedule_updated', 'engineer_reschedule_approved', 'inspection_costing_approved', 'inspection_returned_for_revision')

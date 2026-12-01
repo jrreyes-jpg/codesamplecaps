@@ -1,29 +1,6 @@
 (function () {
     'use strict';
 
-    const searchInput = document.querySelector('[data-inventory-report-search]');
-    const reportRows = Array.from(document.querySelectorAll('[data-inventory-report-row]'));
-    const noResultsRow = document.querySelector('[data-inventory-report-empty]');
-
-    if (searchInput) {
-        searchInput.addEventListener('input', function () {
-            const query = searchInput.value.trim().toLocaleLowerCase();
-            let visibleCount = 0;
-
-            reportRows.forEach(function (row) {
-                const matches = query === '' || row.textContent.toLocaleLowerCase().includes(query);
-                row.hidden = !matches;
-                if (matches) {
-                    visibleCount += 1;
-                }
-            });
-
-            if (noResultsRow) {
-                noResultsRow.hidden = visibleCount !== 0 || reportRows.length === 0;
-            }
-        });
-    }
-
     const descriptionModal = document.querySelector('[data-material-description-modal]');
     const descriptionPanel = descriptionModal ? descriptionModal.querySelector('[role="dialog"]') : null;
     const descriptionTitle = descriptionModal ? descriptionModal.querySelector('[data-material-description-title]') : null;
@@ -309,6 +286,11 @@
     const lockedUnit = form ? form.querySelector('[data-material-locked-unit]') : null;
     const unitLockReason = modal.querySelector('[data-material-unit-lock]');
     const specificCategoryGroup = modal.querySelector('[data-material-specific-category-field]');
+    const categoryToggle = modal.querySelector('[data-material-category-toggle]');
+    const categoryAdd = modal.querySelector('[data-material-category-add]');
+    const categoryName = modal.querySelector('[data-material-category-name]');
+    const categorySave = modal.querySelector('[data-material-category-save]');
+    const categoryError = modal.querySelector('[data-material-category-error]');
     const addMenu = document.querySelector('[data-material-add-menu]');
     const addOptions = document.querySelector('[data-material-add-options]');
     const entryChoiceButtons = Array.from(document.querySelectorAll('[data-material-entry-select]'));
@@ -332,6 +314,71 @@
     });
     let returnFocus = openButton;
     let isSubmitting = false;
+    let categorySaving = false;
+
+    function categoryIdentity(value) {
+        return value.trim().replace(/\s+/gu, ' ').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+    }
+
+    function updateCategoryValidation() {
+        if (!categoryName || !categorySave || !categoryError) return false;
+        const name = categoryName.value.trim().replace(/\s+/gu, ' ');
+        const identity = categoryIdentity(name);
+        const duplicate = Array.from(fields.category.options).some(function (option) {
+            return option.value && option.value !== 'Other' && categoryIdentity(option.value) === identity;
+        });
+        let message = '';
+        if (name && duplicate) message = 'Category already exists.';
+        else if (identity === 'other') message = 'Use an available category instead.';
+        else if (name && (Array.from(name).length > 80 || !/[\p{L}\p{N}]/u.test(name) || /\p{C}/u.test(name))) {
+            message = 'Enter a valid category name, up to 80 characters.';
+        }
+        categoryError.textContent = message;
+        categoryError.hidden = !message;
+        categoryName.setAttribute('aria-invalid', message ? 'true' : 'false');
+        categorySave.disabled = !name || Boolean(message) || categorySaving;
+        return !categorySave.disabled;
+    }
+
+    categoryName?.addEventListener('input', updateCategoryValidation);
+
+    categoryToggle?.addEventListener('click', function () {
+        categoryAdd.hidden = !categoryAdd.hidden;
+        categoryToggle.setAttribute('aria-expanded', String(!categoryAdd.hidden));
+        if (!categoryAdd.hidden) categoryName.focus();
+    });
+
+    categorySave?.addEventListener('click', async function () {
+        if (!updateCategoryValidation()) return;
+        const name = categoryName.value.trim().replace(/\s+/gu, ' ');
+        categoryError.hidden = true;
+        categorySaving = true;
+        categorySave.disabled = true;
+        try {
+            const data = new FormData();
+            data.append('csrf_token', form.querySelector('[name="csrf_token"]').value);
+            data.append('name', name);
+            const response = await fetch('/codesamplecaps/ADMIN/sidebar/inventory/php/material_category_add.php', {
+                method: 'POST', body: data, credentials: 'same-origin'
+            });
+            const result = await response.json();
+            if (!response.ok || !result.name) throw new Error(result.error || 'Could not save the category.');
+            const option = new Option(result.name, result.name);
+            fields.category.add(option, fields.category.querySelector('option[value="Other"]'));
+            fields.category.value = result.name;
+            fields.category.dispatchEvent(new Event('change', { bubbles: true }));
+            categoryName.value = '';
+            categoryAdd.hidden = true;
+            categoryToggle.setAttribute('aria-expanded', 'false');
+        } catch (error) {
+            categoryError.textContent = error.message || 'Could not save the category.';
+            categoryError.hidden = false;
+        } finally {
+            categorySaving = false;
+            if (categoryError.hidden) updateCategoryValidation();
+            else if (categoryError.textContent !== 'This category already exists.') categorySave.disabled = false;
+        }
+    });
 
     const focusableSelector = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
     const addDraftFieldNames = ['material_name', 'category', 'specific_category', 'unit', 'reorder_level', 'maximum_stock_level', 'opening_stock_expected', 'description'];
@@ -667,6 +714,8 @@
 
     function setFormMode(mode, data) {
         const isEdit = mode === 'edit';
+        const legacyCategory = fields.category?.querySelector('option[value="Other"]');
+        if (legacyCategory) legacyCategory.disabled = !(isEdit && data.materialCategory === 'Other');
         if (modalTitle) modalTitle.textContent = isEdit ? 'Edit Material' : 'Add Material';
         if (formAction) formAction.value = isEdit ? 'update' : 'create';
         if (formId) formId.value = isEdit ? String(data.materialId || '') : '';
@@ -693,6 +742,10 @@
 
     function clearAddForm(clearDraft) {
         if (!form) return;
+        if (categoryName) categoryName.value = '';
+        if (categoryAdd) categoryAdd.hidden = true;
+        if (categoryToggle) categoryToggle.setAttribute('aria-expanded', 'false');
+        updateCategoryValidation();
         ['material_name', 'specific_category', 'maximum_stock_level', 'opening_stock_expected', 'description'].forEach(function (name) {
             if (fields[name]) fields[name].value = '';
         });
@@ -897,7 +950,9 @@
                 }
                 if (name === 'category') {
                     updateSpecificCategoryField();
-                    if (fields.category.value === 'Other') validateField('specific_category');
+                    if (fields.category.value === 'Other' && fields.specific_category.value.trim() !== '') {
+                        validateField('specific_category');
+                    }
                 }
                 validateField(name);
                 if (name === 'reorder_level') {

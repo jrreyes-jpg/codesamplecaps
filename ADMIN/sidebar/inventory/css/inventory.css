@@ -7,6 +7,29 @@
     background: var(--shared-page-surface-bg);
 }
 
+/* Parehong taas ng Inquiry list ang Inventory list. */
+.main-content.material-master-main {
+    padding-top: 92px;
+}
+
+@media (max-width: 1024px) {
+    .main-content.material-master-main {
+        padding-top: 24px;
+    }
+}
+
+@media (max-width: 768px) {
+    .main-content.material-master-main {
+        padding: 104px 14px 20px;
+    }
+}
+
+@media (max-width: 520px) {
+    .material-master-page.shared-page-container {
+        padding-top: 12px;
+    }
+}
+
 /* Delivery list: simple status for Admin and Clerk flow. */
 .admin-material-delivery-list .data-table {
     min-width: 780px;
@@ -65,6 +88,28 @@
 .material-master-description {
     grid-column: 1 / -1;
 }
+
+.material-category-toggle {
+    justify-self: start;
+    padding: 6px 10px;
+    border: 1px solid #bbdfc9;
+    border-radius: 8px;
+    background: #f0fdf4;
+    color: #166534;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.material-category-toggle:hover { background: #dcfce7; }
+.material-category-save:disabled { background: #e2e8f0; color: #64748b; cursor: not-allowed; opacity: 1; }
+
+.material-category-add:not([hidden]) {
+    display: grid;
+    gap: 8px;
+}
+
+.material-category-add button { justify-self: start; }
 
 .material-master-reorder,
 .material-master-maximum {
@@ -191,7 +236,7 @@
 
 .material-master-page .inventory-report-heading {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
 }
 
@@ -201,7 +246,7 @@
 }
 
 .material-master-page .inventory-report-heading__actions {
-    grid-column: 3;
+    grid-column: 2;
     justify-self: end;
 }
 
@@ -467,9 +512,10 @@
 }
 
 .inventory-report-search input {
+    box-sizing: border-box;
     width: 100%;
     min-height: 44px;
-    padding: 9px 12px;
+    padding: 10px 46px 10px 14px;
     border: 1px solid #cbd5e1;
     border-radius: 9px;
     background: #fff;
@@ -1077,7 +1123,7 @@ body.material-create-modal-open {
 
 .material-master-page .inventory-report-panel {
     box-sizing: border-box;
-    padding: 8px;
+    padding: 0;
     overflow: visible;
 }
 
@@ -1470,7 +1516,7 @@ body.material-create-modal-open {
     }
 
     .material-master-page .inventory-report-panel {
-        padding: 16px;
+        padding: 0;
     }
 
     .material-history-page .material-history-panel {

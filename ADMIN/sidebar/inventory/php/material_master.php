@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../../../config/database.php';
 require_once __DIR__ . '/../../../../config/material_stock.php';
 require_once __DIR__ . '/../../../../config/material_physical_count.php';
 require_once __DIR__ . '/../../../../config/material_detail_suggestion_service.php';
+require_once __DIR__ . '/../../../../config/material_category_service.php';
 
 require_role('admin');
 
@@ -14,7 +15,15 @@ $materialFormStateKey = 'admin_material_master_form_state';
 $materialFilter = in_array($_GET['material_filter'] ?? 'active', ['active', 'inactive'], true)
     ? (string)($_GET['material_filter'] ?? 'active')
     : 'active';
-$materialCategories = material_detail_suggestion_categories();
+try {
+    $materialCategories = material_category_list($conn);
+    $materialCategoryReady = true;
+} catch (mysqli_sql_exception $exception) {
+    error_log('Material category list unavailable: ' . $exception->getMessage());
+    $materialCategories = array_values(array_diff(material_detail_suggestion_categories(), ['Other']));
+    $materialCategoryReady = false;
+}
+$materialCategories[] = 'Other'; // Para mabuksan ang lumang material records.
 $materialUnits = material_detail_suggestion_units();
 $wholeCountUnits = material_stock_whole_count_units();
 $materialNameMaxLength = 180;
@@ -178,6 +187,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $validated = $validateMaterialValues($submittedMaterialValues);
             $fieldErrors = $validated['errors'];
 
+            if ($action === 'create' && $validated['category'] === 'Other') {
+                $fieldErrors['category'] = 'Select an available category.';
+            }
+
             if (!isset($fieldErrors['material_name'])) {
                 $duplicateStatus = $materialDuplicateStatus($conn, $validated['name'], (int)$materialId);
                 if ($duplicateStatus !== null) {
@@ -338,18 +351,20 @@ $adminPageTitle = 'Consumable Material Master - Admin';
 $adminBodyClass = 'admin-light-page';
 $adminCssFiles = [
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-4',
+    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css',
-    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261123-8',
+    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261130-4',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
     '/codesamplecaps/SHARED/action-loading/js/action-loading.js',
-    '/codesamplecaps/ADMIN/sidebar/inventory/js/inventory.js?v=20261123-8',
+    '/codesamplecaps/SHARED/list-controls/js/list-controls.js?v=20261130-1',
+    '/codesamplecaps/ADMIN/sidebar/inventory/js/inventory.js?v=20261130-4',
 ];
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
 ?>
-<main class="main-content inventory-main-content inventory-light-main">
+<main class="main-content inventory-main-content inventory-light-main material-master-main">
     <div class="shared-page-container page-stack inventory-page-stack material-master-page">
         <?php if ($materialFlash): ?>
             <div class="shared-toast shared-toast--<?php echo $materialFlash['type'] === 'success' ? 'success' : 'error'; ?>" role="<?php echo $materialFlash['type'] === 'success' ? 'status' : 'alert'; ?>" data-shared-toast>
@@ -362,13 +377,10 @@ include __DIR__ . '/../../../admin_sidebar.php';
         <section class="form-panel inventory-report-panel admin-flat-panel">
             <div class="inventory-report-heading">
                 <div>
-                    <h1 class="section-title-inline"><?php echo $materialFilter === 'inactive' ? 'Archived Materials' : 'Inventory Report'; ?></h1>
+                    <h1 class="shared-list-title"><?php echo $materialFilter === 'inactive' ? 'Archived Materials' : 'Inventory'; ?></h1>
                 </div>
-                <nav class="resource-page-tabs inventory-page-tabs inventory-report-tabs" aria-label="Inventory sections">
-                    <a class="<?php echo $materialFilter === 'active' ? 'is-active' : ''; ?>" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=materials&amp;material_filter=active">Consumables</a>
-                    <a href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=history">Stock History</a>
-                </nav>
                 <div class="inventory-report-heading__actions">
+                    <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=history">Stock History</a>
                     <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/inventory/php/material_stock_in.php">Log Delivery Receipt</a>
                     <div class="material-add-menu" data-material-add-menu>
                         <button type="button" class="btn-primary" data-material-modal-open aria-haspopup="menu" aria-expanded="false">+ Add Material</button>
@@ -385,9 +397,13 @@ include __DIR__ . '/../../../admin_sidebar.php';
                     </div>
                 </div>
             </div>
-            <div class="inventory-report-search">
-                <label class="sr-only" for="inventoryReportSearch">Search inventory report</label>
-                <input id="inventoryReportSearch" type="search" placeholder="Search item, description, or unit" data-inventory-report-search>
+            <div class="inventory-report-search" data-shared-list-controls data-shared-list-target=".material-master-table" data-shared-list-item="[data-inventory-report-row]" data-shared-list-empty="[data-inventory-report-empty]">
+                <label class="sr-only" for="inventoryReportSearch">Search inventory</label>
+                <div class="shared-list-search-field">
+                    <input id="inventoryReportSearch" type="search" placeholder="Search item, description, or unit" data-shared-list-search>
+                    <button type="button" class="shared-list-search-clear" data-shared-list-clear aria-label="Clear search" hidden>&times;</button>
+                    <span class="shared-list-search-icon" aria-hidden="true"></span>
+                </div>
             </div>
             <div class="material-list-filters" aria-label="Material status filter">
                 <a class="action-chip<?php echo $materialFilter === 'active' ? ' active-chip' : ''; ?>" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=materials&amp;material_filter=active">Active</a>
@@ -417,7 +433,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         $stockStatus = material_stock_alert_status($material);
                         $description = trim((string)$material['description']);
                         ?>
-                        <tr class="<?php echo $isShortage ? 'material-master-row--shortage' : ''; ?>" data-inventory-report-row>
+                        <tr class="<?php echo $isShortage ? 'material-master-row--shortage' : ''; ?>" data-inventory-report-row data-list-search="<?php echo htmlspecialchars(implode(' ', [(string)$material['material_name'], (string)$material['material_code'], $description, (string)$material['unit']]), ENT_QUOTES, 'UTF-8'); ?>">
                             <td data-label="Item" class="material-item-cell">
                                 <strong><?php echo htmlspecialchars((string)$material['material_name']); ?></strong>
                                 <small><?php echo htmlspecialchars((string)$material['material_code']); ?></small>
@@ -580,8 +596,19 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         </div>
                         <div class="input-group">
                             <label for="category">Category <span class="required-indicator" aria-hidden="true">*</span></label>
-                            <select id="category" name="category" <?php echo $materialFieldError('category') !== '' ? 'aria-invalid="true" aria-describedby="materialCategoryError"' : ''; ?> required><option value="" disabled<?php echo empty($materialFormValues['category']) ? ' selected' : ''; ?>>Select category</option><?php foreach ($materialCategories as $category): ?><option value="<?php echo htmlspecialchars($category); ?>"<?php echo ($materialFormValues['category'] ?? '') === $category ? ' selected' : ''; ?>><?php echo htmlspecialchars($category); ?></option><?php endforeach; ?></select>
+                            <select id="category" name="category" <?php echo $materialFieldError('category') !== '' ? 'aria-invalid="true" aria-describedby="materialCategoryError"' : ''; ?> required><option value="" disabled<?php echo empty($materialFormValues['category']) ? ' selected' : ''; ?>>Select category</option><?php foreach ($materialCategories as $category): ?><option value="<?php echo htmlspecialchars($category); ?>"<?php echo $category === 'Other' ? ' hidden' . ($materialFormMode === 'edit' && ($materialFormValues['category'] ?? '') === 'Other' ? '' : ' disabled') : ''; ?><?php echo ($materialFormValues['category'] ?? '') === $category && ($category !== 'Other' || $materialFormMode === 'edit') ? ' selected' : ''; ?>><?php echo htmlspecialchars($category); ?></option><?php endforeach; ?></select>
                             <small id="materialCategoryError" class="material-form-error" data-material-field-error="category"<?php echo $materialFieldError('category') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('category')); ?></small>
+                            <?php if ($materialCategoryReady): ?>
+                                <button type="button" class="material-category-toggle" data-material-category-toggle aria-expanded="false" aria-controls="materialCategoryAdd">+ Add Category</button>
+                                <div id="materialCategoryAdd" class="material-category-add" data-material-category-add hidden>
+                                    <label for="new_material_category">New category name</label>
+                                    <input id="new_material_category" maxlength="80" placeholder="e.g., Plumbing" data-material-category-name>
+                                    <button type="button" class="btn-primary material-category-save" data-material-category-save disabled>Save Category</button>
+                                    <small class="material-form-error" data-material-category-error role="alert" hidden></small>
+                                </div>
+                            <?php else: ?>
+                                <small class="material-field-hint">Category setup is needed before adding categories.</small>
+                            <?php endif; ?>
                         </div>
                         <div class="input-group material-specific-category" data-material-specific-category-field<?php echo ($materialFormValues['category'] ?? '') === 'Other' ? '' : ' hidden'; ?>>
                             <label for="specific_category">Specific Category <span class="required-indicator" aria-hidden="true">*</span></label>

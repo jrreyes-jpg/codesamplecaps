@@ -12,6 +12,7 @@ function material_detail_suggestion_categories(): array
         'Electrical Components',
         'Network Components',
         'Automation / Control Components',
+        'Uncategorized',
         'Other',
     ];
 }

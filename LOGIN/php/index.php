@@ -677,7 +677,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
             <div class="inquiry-modal-actions">
                 <button class="consult-close inquiry-clear-button shared-clear-action js-clear-inquiry-draft" type="button" disabled>Clear form</button>
                 <span class="inquiry-modal-primary-actions">
-                    <button id="closeInquiryModal" class="consult-close" type="button">Close</button>
+                    <button id="closeInquiryModal" class="consult-close" type="button">Cancel</button>
                     <button type="submit" class="btn btn-primary inquiry-submit shared-ready-submit" disabled>Submit Inquiry</button>
                 </span>
             </div>
@@ -712,6 +712,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
     <script src="/codesamplecaps/SHARED/action-loading/js/action-loading.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/action-loading/js/action-loading.js') ?: 1)); ?>" defer></script>
     <script src="/codesamplecaps/SHARED/email-verification/js/email-verification.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/email-verification/js/email-verification.js') ?: 1)); ?>" defer></script>
     <script src="/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1" defer></script>
+    <script src="/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/form-validation/js/validation-timing.js') ?: 1)); ?>" defer></script>
     <script src="/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1" defer></script>
     <script src="../js/index.js?v=<?php echo rawurlencode($inquiryFormScriptVersion); ?>" defer></script>
 

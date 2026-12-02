@@ -336,6 +336,32 @@ const initConsultationModal = () => {
         }
     };
 
+    const inquiryHasContent = () => {
+        const form = inquiryModal?.querySelector('.js-inquiry-form');
+        return form?.dataset.inquiryDirty === '1';
+    };
+
+    const requestCloseInquiryModal = () => {
+        if (!inquiryModal?.classList.contains('is-open')) return;
+        if (!inquiryHasContent()) {
+            closeInquiryModal();
+            return;
+        }
+
+        window.EdgePublicConfirmation?.open({
+            title: 'Discard inquiry form?',
+            message: 'Your entered inquiry details will be removed.',
+            cancelLabel: 'Continue Editing',
+            confirmLabel: 'Discard and Close',
+            tone: 'danger',
+            onConfirm: function (controls) {
+                inquiryModal.dispatchEvent(new CustomEvent('edge:clear-inquiry-form'));
+                closeInquiryModal();
+                controls.close();
+            },
+        });
+    };
+
     openButtons.forEach((button) => {
         button.addEventListener('click', () => {
             modal.classList.add('is-open');
@@ -356,11 +382,11 @@ const initConsultationModal = () => {
     }
 
     if (closeInquiryButton) {
-        closeInquiryButton.addEventListener('click', closeInquiryModal);
+        closeInquiryButton.addEventListener('click', requestCloseInquiryModal);
     }
 
     if (closeInquiryXButton) {
-        closeInquiryXButton.addEventListener('click', closeInquiryModal);
+        closeInquiryXButton.addEventListener('click', requestCloseInquiryModal);
     }
 
     modal.addEventListener('click', (event) => {
@@ -372,7 +398,7 @@ const initConsultationModal = () => {
     if (inquiryModal) {
         inquiryModal.addEventListener('click', (event) => {
             if (event.target === inquiryModal) {
-                closeInquiryModal();
+                requestCloseInquiryModal();
             }
         });
     }
@@ -383,7 +409,7 @@ const initConsultationModal = () => {
         }
 
         if (event.key === 'Escape' && inquiryModal?.classList.contains('is-open')) {
-            closeInquiryModal();
+            requestCloseInquiryModal();
         }
     });
 
@@ -1520,6 +1546,7 @@ const initInquiryForm = () => {
         };
 
         syncClearActionState = () => {
+            inquiryForm.dataset.inquiryDirty = inquiryFormDirty && hasInquiryContent() ? '1' : '0';
             if (clearDraftButton) clearDraftButton.disabled = !inquiryFormDirty || !hasInquiryContent();
         };
 
@@ -2018,7 +2045,6 @@ const restoreInquiryDraft = () => {
 
         clientNameInput?.addEventListener('input', () => {
             clearContactMismatchFeedback(clientNameInput);
-            validateFullNameText(clientNameInput);
             clearFormMessageIfReady();
             saveInquiryDraft();
         });
@@ -2047,20 +2073,28 @@ const restoreInquiryDraft = () => {
         emailInput?.addEventListener('blur', queueContactCheck);
 
         otherServiceInput?.addEventListener('input', () => {
-            validateMeaningfulTextField(otherServiceInput, 'Other Service Details');
             clearFormMessageIfReady();
             saveInquiryDraft();
         });
 
         const projectDescriptionInput = inquiryForm.querySelector('textarea[name="description"]');
         projectDescriptionInput?.addEventListener('input', (event) => {
-            validateProjectDescription(event.currentTarget);
             clearFormMessageIfReady();
             saveInquiryDraft();
         });
-        projectDescriptionInput?.addEventListener('blur', (event) => {
-            validateProjectDescription(event.currentTarget);
-        });
+
+        const validationTiming = window.EdgeValidationTiming;
+        const isTouched = (field) => validationTiming?.shouldShow(field) || field.dataset.touched === '1';
+        const markTouched = (field) => {
+            validationTiming?.mark(field);
+            field.dataset.touched = '1';
+        };
+        const validateWithTiming = (field) => {
+            const showError = isTouched(field);
+            const isValid = validateLiveField(field, showError);
+            if (!showError && !isValid) resetFieldState(field);
+            return isValid;
+        };
 
         inquiryForm.querySelectorAll('input, select, textarea').forEach((field) => {
             field.addEventListener('focus', () => {
@@ -2068,13 +2102,12 @@ const restoreInquiryDraft = () => {
             });
             field.addEventListener('input', (event) => {
                 if (event.isTrusted) inquiryFormDirty = true;
-                field.dataset.touched = '1';
                 if (field === emailInput) {
                     resetFieldState(field);
                 } else if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
                     validateLocationFieldSoftly(field);
                 } else {
-                    validateLiveField(field, true);
+                    validateWithTiming(field);
                 }
                 clearFormMessageIfReady();
                 saveInquiryDraft();
@@ -2083,24 +2116,16 @@ const restoreInquiryDraft = () => {
             });
             field.addEventListener('change', (event) => {
                 if (event.isTrusted) inquiryFormDirty = true;
-                field.dataset.touched = '1';
-                if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
-                    validateLocationFieldSoftly(field);
-                } else {
-                    validateLiveField(field, true);
-                }
+                markTouched(field);
+                validateLiveField(field, true);
                 clearFormMessageIfReady();
                 saveInquiryDraft();
                 syncSubmitReadyState();
                 syncClearActionState();
             });
             field.addEventListener('blur', () => {
-                field.dataset.touched = '1';
-                if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
-                    validateLocationFieldSoftly(field);
-                } else {
-                    validateLiveField(field, true);
-                }
+                markTouched(field);
+                validateLiveField(field, true);
             });
         });
 
@@ -2137,8 +2162,9 @@ const restoreInquiryDraft = () => {
             clearContactMismatchFeedback();
             syncAreaOptions();
             syncOtherServiceField();
-            inquiryForm.querySelectorAll('.is-invalid, .is-valid, .is-unverified').forEach((field) => {
+            inquiryForm.querySelectorAll('input, select, textarea').forEach((field) => {
                 resetFieldState(field);
+                validationTiming?.clear(field);
                 delete field.dataset.touched;
             });
             message.textContent = '';
@@ -2151,6 +2177,8 @@ const restoreInquiryDraft = () => {
             updateEmailVerification();
             syncClearActionState();
         };
+
+        inquiryModal?.addEventListener('edge:clear-inquiry-form', clearInquiryForm);
 
         clearDraftButton?.addEventListener('click', () => {
             if (isSubmittingInquiry) {

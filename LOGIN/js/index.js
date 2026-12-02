@@ -2116,16 +2116,25 @@ const restoreInquiryDraft = () => {
             });
             field.addEventListener('change', (event) => {
                 if (event.isTrusted) inquiryFormDirty = true;
-                markTouched(field);
-                validateLiveField(field, true);
+                if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
+                    // Light lang habang pumipili. Sa Submit lang ipakita ang red error.
+                    validateLocationFieldSoftly(field);
+                } else {
+                    markTouched(field);
+                    validateLiveField(field, true);
+                }
                 clearFormMessageIfReady();
                 saveInquiryDraft();
                 syncSubmitReadyState();
                 syncClearActionState();
             });
             field.addEventListener('blur', () => {
-                markTouched(field);
-                validateLiveField(field, true);
+                if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
+                    validateLocationFieldSoftly(field);
+                } else {
+                    markTouched(field);
+                    validateLiveField(field, true);
+                }
             });
         });
 

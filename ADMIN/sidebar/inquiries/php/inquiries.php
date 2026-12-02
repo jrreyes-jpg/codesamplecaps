@@ -2906,7 +2906,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <h2 class="shared-workflow-card__title"><?php echo htmlspecialchars((string)$inquiry['client_name'], ENT_QUOTES, 'UTF-8'); ?></h2>
                                 <span class="shared-workflow-card__reference"><?php echo htmlspecialchars(inquiry_reference_number((int)$inquiry['id']), ENT_QUOTES, 'UTF-8'); ?></span>
                             </div>
-                            <span class="inquiry-status shared-workflow-state" data-status="<?php echo htmlspecialchars($displayStatus, ENT_QUOTES, 'UTF-8'); ?>" data-schedule-state="<?php echo htmlspecialchars($inspectionScheduleState, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($displayStatusLabel, ENT_QUOTES, 'UTF-8'); ?></span>
+                            <span class="inquiry-status shared-workflow-state" data-status="<?php echo htmlspecialchars($displayStatus, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($displayStatusLabel, ENT_QUOTES, 'UTF-8'); ?></span>
                         </div>
 
                         <div class="inquiry-card__summary shared-workflow-card__summary">
@@ -2921,7 +2921,12 @@ include __DIR__ . '/../../../admin_sidebar.php';
                             <div class="inquiry-card__info shared-workflow-card__info">
                                 <?php if (($inspectionScheduleState !== '' || in_array($displayStatus, ['For Inspection', 'Inspection Submitted'], true)) && !empty($latestInspection['scheduled_at'])): ?>
                                     <span>Inspection Schedule</span>
-                                    <strong><?php echo htmlspecialchars(site_inspection_format_date($latestInspection['scheduled_at']), ENT_QUOTES, 'UTF-8'); ?></strong>
+                                    <div class="shared-inspection-schedule-value">
+                                        <strong><?php echo htmlspecialchars(site_inspection_format_date($latestInspection['scheduled_at']), ENT_QUOTES, 'UTF-8'); ?></strong>
+                                        <?php if ($inspectionScheduleState === 'overdue_not_started'): ?>
+                                            <span class="shared-inspection-schedule-label" data-schedule-state="overdue_not_started">Overdue - Not Started</span>
+                                        <?php endif; ?>
+                                    </div>
                                 <?php else: ?>
                                     <span>Received</span>
                                     <strong><?php echo htmlspecialchars(inquiry_center_format_compact_datetime($inquiry['created_at'] ?? null), ENT_QUOTES, 'UTF-8'); ?></strong>
@@ -2949,10 +2954,6 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 </span>
                             <?php endif; ?>
                         </div>
-
-                        <?php if ($inspectionScheduleState === 'overdue_not_started'): ?>
-                            <p class="shared-workflow-notice" data-tone="danger" role="alert">The Engineer has not started this inspection. Check the schedule or contact the Engineer.</p>
-                        <?php endif; ?>
 
                         <?php
                         $inquiryModalId = 'inquiryModal' . (int)$inquiry['id'];

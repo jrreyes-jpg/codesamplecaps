@@ -142,6 +142,26 @@
 .shared-workflow-card__info span { color: #64748b; font-size: 0.72rem; font-weight: 700; }
 .shared-workflow-card__info strong { color: #1e293b; font-size: 0.86rem; line-height: 1.35; overflow-wrap: anywhere; }
 
+.shared-inspection-schedule-value {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.shared-workflow-card__info .shared-inspection-schedule-label,
+.inspection-detail .shared-inspection-schedule-label {
+    color: #1d4ed8;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.shared-workflow-card__info .shared-inspection-schedule-label[data-schedule-state="overdue_not_started"],
+.inspection-detail .shared-inspection-schedule-label[data-schedule-state="overdue_not_started"] {
+    color: #b91c1c;
+}
+
 .shared-workflow-state[data-schedule-state="overdue_not_started"] {
     background: #fee2e2 !important;
     color: #b91c1c !important;

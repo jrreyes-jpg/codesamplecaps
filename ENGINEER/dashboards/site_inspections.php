@@ -1607,10 +1607,10 @@ $hasRequestedInspection = $requestedInspectionId > 0 && array_filter(
 ) !== [];
 $engineerPageTitle = 'Site Inspections - Engineer';
 $engineerCssFiles = [
-    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=20261130-4',
+    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=20261202-1',
     '/codesamplecaps/SHARED/dropdown/css/filter-menu.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
-    '/codesamplecaps/SHARED/admin_ui/css/surfaces.css?v=20261123-1',
+    '/codesamplecaps/SHARED/admin_ui/css/surfaces.css?v=20261202-1',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-suggestions/css/material-suggestions.css?v=20261124-13',
     '/codesamplecaps/SHARED/material-row/css/material-row.css?v=20261124-4',
@@ -1753,9 +1753,6 @@ require __DIR__ . '/../layout/header.php';
                         $inspection['started_at'] ?? null
                     );
                     $scheduleStateLabel = site_inspection_schedule_state_label($scheduleState, 'engineer');
-                    if ($scheduleStateLabel !== '') {
-                        $displayInspectionStatus = $scheduleStateLabel;
-                    }
                     $canOpenInspectionReport = $isScheduleDateReached && $isInspectionStarted;
                     $showReportRequiredBadge = $isInspectionStarted && !$isSubmittedToAdmin;
                     $canEditCosting = $inspectionStatus === 'Ongoing' || $isReturnedForRevision || $isLegacyCompletedPending;
@@ -1875,7 +1872,7 @@ require __DIR__ . '/../layout/header.php';
                                 <h2 class="shared-workflow-card__title"><?php echo htmlspecialchars((string)$inspection['client_name'], ENT_QUOTES, 'UTF-8'); ?></h2>
                                 <span class="shared-workflow-card__reference"><?php echo htmlspecialchars($inquiryReference, ENT_QUOTES, 'UTF-8'); ?></span>
                             </div>
-                            <span class="inspection-status shared-workflow-state" data-status="<?php echo htmlspecialchars($displayInspectionStatus, ENT_QUOTES, 'UTF-8'); ?>" data-schedule-state="<?php echo htmlspecialchars($scheduleState, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($displayInspectionStatus, ENT_QUOTES, 'UTF-8'); ?></span>
+                            <span class="inspection-status shared-workflow-state" data-status="<?php echo htmlspecialchars($displayInspectionStatus, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($displayInspectionStatus, ENT_QUOTES, 'UTF-8'); ?></span>
                         </div>
 
                         <div class="inspection-card__summary shared-workflow-card__summary">
@@ -1889,7 +1886,12 @@ require __DIR__ . '/../layout/header.php';
                             </div>
                             <div class="inspection-card__info shared-workflow-card__info">
                                 <span>Inspection Schedule</span>
-                                <strong><?php echo htmlspecialchars(site_inspection_format_date($inspection['scheduled_at'] ?? null), ENT_QUOTES, 'UTF-8'); ?></strong>
+                                <div class="shared-inspection-schedule-value">
+                                    <strong><?php echo htmlspecialchars(site_inspection_format_date($inspection['scheduled_at'] ?? null), ENT_QUOTES, 'UTF-8'); ?></strong>
+                                    <?php if ($scheduleStateLabel !== ''): ?>
+                                        <span class="shared-inspection-schedule-label" data-schedule-state="<?php echo htmlspecialchars($scheduleState, ENT_QUOTES, 'UTF-8'); ?>"><?php echo $scheduleState === 'scheduled_today' ? 'Today' : htmlspecialchars($scheduleStateLabel, ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
 
@@ -1979,16 +1981,19 @@ require __DIR__ . '/../layout/header.php';
                                 </div>
 
                                 <section class="inspection-tab-panel" id="inspectionDetails<?php echo $inspectionId; ?>" role="tabpanel" aria-labelledby="inspectionDetailsTab<?php echo $inspectionId; ?>" data-inspection-tab-panel="details">
-                                <?php if ($scheduleState === 'overdue_not_started'): ?>
-                                    <p class="shared-workflow-notice" data-tone="danger" role="alert">The inspection date has passed. Start the inspection or ask Admin to change the schedule.</p>
-                                <?php elseif ($scheduleState === 'scheduled_today'): ?>
-                                    <p class="shared-workflow-notice" data-tone="info" role="status">This inspection is scheduled today.</p>
-                                <?php endif; ?>
                                 <?php if (!$isInspectionStarted && !$isScheduleDateReached): ?>
                                     <p class="inspection-schedule-waiting" role="status">This inspection starts on <?php echo htmlspecialchars(site_inspection_format_date($inspection['scheduled_at'] ?? null), ENT_QUOTES, 'UTF-8'); ?>. Details are available now.</p>
                                 <?php endif; ?>
                                 <div class="inspection-grid">
-                                    <div class="inspection-detail inspection-detail--basic"><span>Scheduled Inspection Date</span><strong><?php echo htmlspecialchars(site_inspection_format_date($inspection['scheduled_at'] ?? null), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                    <div class="inspection-detail inspection-detail--basic">
+                                        <span>Scheduled Inspection Date</span>
+                                        <div class="shared-inspection-schedule-value">
+                                            <strong><?php echo htmlspecialchars(site_inspection_format_date($inspection['scheduled_at'] ?? null), ENT_QUOTES, 'UTF-8'); ?></strong>
+                                            <?php if ($scheduleStateLabel !== ''): ?>
+                                                <span class="shared-inspection-schedule-label" data-schedule-state="<?php echo htmlspecialchars($scheduleState, ENT_QUOTES, 'UTF-8'); ?>"><?php echo $scheduleState === 'scheduled_today' ? 'Today' : htmlspecialchars($scheduleStateLabel, ENT_QUOTES, 'UTF-8'); ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
                                     <div class="inspection-detail inspection-detail--basic inspection-detail--span-2"><span>Site Address</span><strong><?php echo htmlspecialchars((string)($inspection['complete_site_address'] ?: 'Not set'), ENT_QUOTES, 'UTF-8'); ?></strong></div>
                                     <div class="inspection-detail inspection-detail--basic"><span>Contact Number</span><strong><?php echo htmlspecialchars((string)$inspection['contact_no'], ENT_QUOTES, 'UTF-8'); ?></strong></div>
                                     <div class="inspection-detail inspection-detail--basic"><span>Email Address</span><strong><?php echo htmlspecialchars((string)$inspection['email'], ENT_QUOTES, 'UTF-8'); ?></strong></div>

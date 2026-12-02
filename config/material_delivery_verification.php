@@ -671,6 +671,29 @@ if (!function_exists('material_delivery_verification_confirm')) {
                 throw new RuntimeException('Delivery record changed. Please try again.');
             }
 
+            if (!$isVerified) {
+                $adminResult = $conn->query(
+                    "SELECT id FROM users
+                     WHERE role = 'admin' AND status = 'active' AND deleted_at IS NULL
+                     ORDER BY id ASC LIMIT 1"
+                );
+                $adminId = $adminResult instanceof mysqli_result
+                    ? (int)($adminResult->fetch_assoc()['id'] ?? 0)
+                    : 0;
+                user_notifications_create_if_missing(
+                    $conn,
+                    $adminId,
+                    'material_delivery_count_mismatch',
+                    $deliveryId,
+                    'Delivery count needs review',
+                    (string)$delivery['material_name'] . ' for DR ' . (string)$delivery['delivery_receipt_no']
+                        . ' — Expected: ' . material_delivery_verification_format_quantity($expectedQuantity) . ' ' . (string)$delivery['unit']
+                        . ', Actual: ' . material_delivery_verification_format_quantity($verifiedQuantity) . ' ' . (string)$delivery['unit'] . '.',
+                    '/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=history#delivery-count-history',
+                    'delivery-count-mismatch-' . $deliveryId . '-' . date('YmdHis')
+                );
+            }
+
             $conn->commit();
             return [
                 'material_name' => (string)$delivery['material_name'],

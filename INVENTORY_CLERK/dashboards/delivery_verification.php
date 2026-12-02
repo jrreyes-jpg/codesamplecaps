@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
         $_SESSION[$flashKey] = $result['status'] === 'verified'
             ? ['type' => 'success', 'message' => 'Delivery verified. On-Hand stock was updated.']
-            : ['type' => 'error', 'message' => 'Quantity mismatch found. Stock was not changed. Admin review is needed.'];
+            : ['type' => 'warning', 'message' => 'Count submitted. Actual quantity is different from the expected quantity. Sent to Admin for review.'];
     } catch (Throwable $exception) {
         $_SESSION[$flashKey] = ['type' => 'error', 'message' => $exception->getMessage()];
     }
@@ -51,7 +51,8 @@ inventory_clerk_render_page('Delivery Count', function () use ($flash, $storageR
 ?>
 <div class="shared-page-container delivery-verification-page">
     <?php if ($flash): ?>
-        <div class="shared-toast shared-toast--<?php echo $flash['type'] === 'success' ? 'success' : 'error'; ?>" data-shared-toast role="<?php echo $flash['type'] === 'success' ? 'status' : 'alert'; ?>">
+        <?php $toastType = in_array($flash['type'] ?? '', ['success', 'warning'], true) ? (string)$flash['type'] : 'error'; ?>
+        <div class="shared-toast shared-toast--<?php echo $toastType; ?>" data-shared-toast role="<?php echo $toastType === 'error' ? 'alert' : 'status'; ?>">
             <span><?php echo htmlspecialchars((string)$flash['message']); ?></span>
             <button type="button" class="shared-toast__close" data-shared-toast-close aria-label="Close notification">&times;</button>
             <span class="shared-toast__progress" aria-hidden="true"></span>

@@ -107,7 +107,7 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/form-suggestions/css/text-suggestions.css?v=20261202-1',
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261202-1',
     '/codesamplecaps/SHARED/material-suggestions/css/material-suggestions.css?v=20261202-1',
-    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-5',
+    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-6',
     '/codesamplecaps/SHARED/modal/css/modal-scroll-lock.css?v=20261120-1',
 ];
 $adminJsFiles = [
@@ -126,7 +126,7 @@ $adminJsFiles = [
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
 ?>
-<main class="main-content admin-dashboard-content inventory-main-content inventory-light-main shared-page-surface">
+<main class="main-content admin-dashboard-content inventory-main-content inventory-light-main inventory-secondary-main shared-page-surface">
     <div class="shared-page-container page-stack inventory-page-stack material-stock-in-page">
         <?php if (is_array($flash)): ?>
             <?php $flashType = ($flash['type'] ?? '') === 'success' ? 'success' : 'error'; ?>

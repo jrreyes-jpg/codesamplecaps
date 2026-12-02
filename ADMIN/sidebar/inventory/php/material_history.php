@@ -101,7 +101,7 @@ $adminPageTitle = 'Consumable Stock History - Admin';
 $adminBodyClass = 'admin-light-page';
 $adminCssFiles = [
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-4',
-    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-5',
+    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-6',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
@@ -110,7 +110,7 @@ $adminJsFiles = [
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
 ?>
-<main class="main-content admin-dashboard-content inventory-main-content inventory-light-main shared-page-surface">
+<main class="main-content admin-dashboard-content inventory-main-content inventory-light-main inventory-secondary-main shared-page-surface">
     <div class="shared-page-container page-stack inventory-page-stack material-history-page">
         <?php if (is_array($deliveryReviewFlash)): ?>
             <div class="shared-toast shared-toast--<?php echo $deliveryReviewFlash['type'] === 'success' ? 'success' : 'error'; ?>" role="<?php echo $deliveryReviewFlash['type'] === 'success' ? 'status' : 'alert'; ?>" data-shared-toast>
@@ -136,7 +136,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
             </form>
             <?php if (!$selectedMaterial && isset($_GET['material_id']) && $_GET['material_id'] !== ''): ?><div class="alert alert-error">Selected material was not found.</div><?php endif; ?>
 
-            <h2 class="material-history-subtitle material-history-subtitle--first">Delivery Count History</h2>
+            <h2 id="delivery-count-history" class="material-history-subtitle material-history-subtitle--first">Delivery Count History</h2>
             <div class="table-responsive">
                 <table class="data-table material-history-table material-delivery-history-table mobile-card-table">
                     <thead><tr><th>Date</th><th>DR No.</th><th>Material</th><th>Expected</th><th>Actual</th><th>Variance</th><th>Status</th><th>Counted By</th><th>Clerk Notes</th><th>Action</th></tr></thead>

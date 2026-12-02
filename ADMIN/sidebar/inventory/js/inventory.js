@@ -291,6 +291,17 @@
     const categoryName = modal.querySelector('[data-material-category-name]');
     const categorySave = modal.querySelector('[data-material-category-save]');
     const categoryError = modal.querySelector('[data-material-category-error]');
+    const categoryDropdown = modal.querySelector('[data-category-dropdown]');
+    const categoryTrigger = modal.querySelector('[data-category-trigger]');
+    const categoryValue = modal.querySelector('[data-category-value]');
+    const manageList = modal.querySelector('[data-category-manage-list]');
+    const manageError = modal.querySelector('[data-category-manage-error]');
+    const deleteModal = document.querySelector('[data-category-delete-modal]');
+    const deleteMessage = deleteModal?.querySelector('[data-category-delete-message]');
+    const deleteCancel = deleteModal?.querySelector('[data-category-delete-cancel]');
+    const deleteConfirm = deleteModal?.querySelector('[data-category-delete-confirm]');
+    let categoryToDelete = '';
+    let categoryDeleteTrigger = null;
     const addMenu = document.querySelector('[data-material-add-menu]');
     const addOptions = document.querySelector('[data-material-add-options]');
     const entryChoiceButtons = Array.from(document.querySelectorAll('[data-material-entry-select]'));
@@ -315,6 +326,140 @@
     let returnFocus = openButton;
     let isSubmitting = false;
     let categorySaving = false;
+
+    function renderCategoryList() {
+        if (!manageList || !fields.category) return;
+        manageList.replaceChildren();
+        Array.from(fields.category.options).filter(function (option) {
+            return option.value && option.value !== 'Other';
+        }).forEach(function (option) {
+            const row = document.createElement('div');
+            const name = document.createElement('button');
+            row.className = 'material-category-list__row';
+            name.type = 'button';
+            name.className = 'material-category-list__select';
+            name.textContent = option.textContent;
+            name.setAttribute('aria-pressed', String(option.selected));
+            name.addEventListener('click', function () {
+                fields.category.value = option.value;
+                fields.category.dispatchEvent(new Event('change', { bubbles: true }));
+                categoryDropdown.open = false;
+                categoryTrigger.focus();
+            });
+            row.appendChild(name);
+            if (option.value.toLocaleLowerCase() !== 'uncategorized') {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'material-category-list__delete';
+                button.textContent = '\u{1F5D1}';
+                button.setAttribute('aria-label', 'Delete category ' + option.textContent);
+                if (option.dataset.categoryUsed === 'true') {
+                    button.disabled = true;
+                    button.title = 'Category is in use';
+                    button.setAttribute('aria-label', option.textContent + ': category is in use');
+                    const hint = document.createElement('small');
+                    hint.className = 'material-category-list__used';
+                    hint.textContent = 'In use';
+                    row.appendChild(hint);
+                }
+                button.addEventListener('click', function () {
+                    categoryToDelete = option.value;
+                    categoryDeleteTrigger = button;
+                    deleteMessage.textContent = 'Delete "' + option.textContent + '"? Categories used by materials cannot be deleted.';
+                    deleteModal.hidden = false;
+                    deleteCancel.focus();
+                });
+                row.appendChild(button);
+            }
+            manageList.appendChild(row);
+        });
+    }
+
+    categoryDropdown?.addEventListener('toggle', function () {
+        if (categoryDropdown.open) renderCategoryList();
+        if (manageError) manageError.hidden = true;
+    });
+
+    function syncCategoryDropdown() {
+        if (!categoryValue || !fields.category) return;
+        categoryValue.textContent = fields.category.selectedOptions[0]?.textContent || 'Select category';
+    }
+
+    if (categoryDropdown && fields.category) {
+        fields.category.hidden = true;
+        categoryDropdown.hidden = false;
+        fields.category.addEventListener('change', syncCategoryDropdown);
+        syncCategoryDropdown();
+        document.getElementById('materialCategoryLabel')?.addEventListener('click', function (event) {
+            event.preventDefault();
+            categoryTrigger.focus();
+        });
+        document.addEventListener('click', function (event) {
+            if (categoryDropdown.open && !categoryDropdown.contains(event.target) && !deleteModal?.contains(event.target)) categoryDropdown.open = false;
+        });
+    }
+
+    function closeCategoryDelete() {
+        if (!deleteModal || deleteConfirm.disabled) return;
+        deleteModal.hidden = true;
+        categoryToDelete = '';
+        if (categoryDeleteTrigger?.isConnected) categoryDeleteTrigger.focus();
+        else categoryTrigger?.focus();
+    }
+
+    deleteCancel?.addEventListener('click', closeCategoryDelete);
+    deleteModal?.addEventListener('click', function (event) {
+        if (event.target === deleteModal) closeCategoryDelete();
+    });
+    deleteModal?.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') { event.preventDefault(); closeCategoryDelete(); }
+        if (event.key === 'Tab') {
+            event.preventDefault();
+            (document.activeElement === deleteCancel ? deleteConfirm : deleteCancel).focus();
+        }
+    });
+    deleteConfirm?.addEventListener('click', async function () {
+        if (!categoryToDelete || deleteConfirm.disabled) return;
+        const name = categoryToDelete;
+        deleteConfirm.disabled = true;
+        deleteCancel.disabled = true;
+        try {
+            const data = new FormData();
+            data.append('csrf_token', form.querySelector('[name="csrf_token"]').value);
+            data.append('name', name);
+            const response = await fetch('/codesamplecaps/ADMIN/sidebar/inventory/php/material_category_delete.php', {
+                method: 'POST', body: data, credentials: 'same-origin'
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.error || 'Could not delete the category.');
+            const option = Array.from(fields.category.options).find(function (item) { return item.value === name; });
+            if (option) {
+                const selected = option.selected;
+                option.remove();
+                if (selected) {
+                    fields.category.value = '';
+                    fields.category.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+            if (manageError) manageError.hidden = true;
+            renderCategoryList();
+            updateCategoryValidation();
+        } catch (error) {
+            if (error.message?.includes('used by an active or archived material')) {
+                const option = Array.from(fields.category.options).find(function (item) { return item.value === name; });
+                if (option) option.dataset.categoryUsed = 'true';
+                renderCategoryList();
+            }
+            if (manageError) {
+                manageError.textContent = error.message || 'Could not delete the category.';
+                manageError.hidden = false;
+            }
+        } finally {
+            deleteConfirm.disabled = false;
+            deleteCancel.disabled = false;
+            closeCategoryDelete();
+        }
+    });
 
     function categoryIdentity(value) {
         return value.trim().replace(/\s+/gu, ' ').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
@@ -348,7 +493,7 @@
         if (!categoryAdd.hidden) categoryName.focus();
     });
 
-    categorySave?.addEventListener('click', async function () {
+    async function saveCategory() {
         if (!updateCategoryValidation()) return;
         const name = categoryName.value.trim().replace(/\s+/gu, ' ');
         categoryError.hidden = true;
@@ -367,9 +512,12 @@
             fields.category.add(option, fields.category.querySelector('option[value="Other"]'));
             fields.category.value = result.name;
             fields.category.dispatchEvent(new Event('change', { bubbles: true }));
+            renderCategoryList();
             categoryName.value = '';
             categoryAdd.hidden = true;
             categoryToggle.setAttribute('aria-expanded', 'false');
+            categoryDropdown.open = false;
+            categoryTrigger.focus();
         } catch (error) {
             categoryError.textContent = error.message || 'Could not save the category.';
             categoryError.hidden = false;
@@ -378,9 +526,17 @@
             if (categoryError.hidden) updateCategoryValidation();
             else if (categoryError.textContent !== 'This category already exists.') categorySave.disabled = false;
         }
+    }
+
+    categorySave?.addEventListener('click', saveCategory);
+    categoryName?.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        // Huwag i-submit ang buong material form habang nagdadagdag ng category.
+        event.preventDefault();
+        if (!categorySave.disabled) saveCategory();
     });
 
-    const focusableSelector = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+    const focusableSelector = 'button:not([disabled]), input:not([disabled]), select:not([disabled]):not([hidden]), summary, textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
     const addDraftFieldNames = ['material_name', 'category', 'specific_category', 'unit', 'reorder_level', 'maximum_stock_level', 'opening_stock_expected', 'description'];
     const draftScope = String(modal.dataset.draftScope || 'unknown');
     const draftKeyPrefix = 'edge:admin:add-material-draft:';
@@ -493,6 +649,11 @@
         const error = fieldErrors[name];
         if (!field || !error) return;
         const hasError = message !== '';
+        if (name === 'category' && categoryTrigger) {
+            categoryTrigger.setAttribute('aria-invalid', String(hasError));
+            if (hasError) categoryTrigger.setAttribute('aria-describedby', 'materialCategoryError');
+            else categoryTrigger.removeAttribute('aria-describedby');
+        }
         error.textContent = message;
         error.hidden = !hasError;
         if (hasError) {
@@ -580,7 +741,7 @@
             }
             if (value === '' || /^-/.test(value)) {
                 message = name === 'maximum_stock_level'
-                    ? 'Enter a maximum stock level greater than zero.'
+                    ? 'Enter a value above zero.'
                     : (name === 'opening_stock_expected'
                         ? 'Enter expected opening stock above zero.'
                         : 'Enter a low stock alert level greater than zero.');
@@ -601,13 +762,13 @@
                 } else if (name === 'reorder_level' && Number(value) <= 0) {
                     message = 'Enter a low stock alert level greater than zero.';
                 } else if (name === 'maximum_stock_level' && Number(value) <= 0) {
-                    message = 'Enter a maximum stock level greater than zero.';
+                    message = 'Enter a value above zero.';
                 } else if (name === 'opening_stock_expected' && Number(value) <= 0) {
                     message = 'Enter expected opening stock above zero.';
                 } else if (name === 'opening_stock_expected' && Number(value) > Number(fields.maximum_stock_level.value || 0)) {
                     message = 'Expected opening stock cannot exceed the maximum stock level.';
                 } else if (name === 'maximum_stock_level' && Number(value) <= Number(fields.reorder_level.value || 0)) {
-                    message = 'Maximum stock must be greater than the low stock alert level.';
+                    message = 'Must be higher than low stock.';
                 }
             }
         } else if (name === 'description') {
@@ -738,6 +899,7 @@
         }
         updateSpecificCategoryField();
         updateReorderStep();
+        syncCategoryDropdown();
     }
 
     function clearAddForm(clearDraft) {
@@ -762,6 +924,7 @@
         configureUnitLock(true);
         updateSpecificCategoryField();
         updateReorderStep();
+        syncCategoryDropdown();
         if (entryType) entryType.value = 'new';
         if (openingStockGroup) openingStockGroup.hidden = true;
         if (fields.opening_stock_expected) fields.opening_stock_expected.disabled = true;
@@ -784,6 +947,7 @@
         });
         updateSpecificCategoryField();
         updateReorderStep();
+        syncCategoryDropdown();
         setEntryType(draft.stock_entry_type === 'existing' ? 'existing' : 'new');
         addDraftFieldNames.forEach(function (name) {
             if (!fields[name] || fields[name].value.trim() === '') return;
@@ -804,11 +968,12 @@
     function openModal(showServerError, preferredReturnFocus) {
         returnFocus = preferredReturnFocus || (document.activeElement instanceof HTMLElement ? document.activeElement : openButton);
         modal.hidden = false;
+        panel.scrollTop = 0;
         setStoredModalOpen(true);
         document.body.classList.add('material-create-modal-open');
         window.requestAnimationFrame(function () {
             const firstInvalid = showServerError ? form.querySelector('[aria-invalid="true"]') : null;
-            const target = firstInvalid || (showServerError ? generalError : null) || panel;
+            const target = (firstInvalid === fields.category && categoryTrigger ? categoryTrigger : firstInvalid) || (showServerError ? generalError : null) || panel;
             if (target) {
                 target.focus({ preventScroll: true });
                 if (showServerError && target !== panel) {
@@ -904,6 +1069,11 @@
                 return wrapper.classList.contains('is-open');
             });
             event.preventDefault();
+            if (categoryDropdown?.open) {
+                categoryDropdown.open = false;
+                categoryTrigger?.focus();
+                return;
+            }
             if (hasOpenTooltip) {
                 closeTooltips(true);
                 return;
@@ -915,7 +1085,7 @@
             return;
         }
 
-        const focusable = Array.from(modal.querySelectorAll(focusableSelector));
+        const focusable = Array.from(modal.querySelectorAll(focusableSelector)).filter(function (element) { return element.getClientRects().length > 0; });
         if (focusable.length === 0) {
             event.preventDefault();
             return;
@@ -978,8 +1148,9 @@
             const firstInvalid = validateForm();
             if (firstInvalid) {
                 event.preventDefault();
-                firstInvalid.focus({ preventScroll: true });
-                firstInvalid.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                const focusTarget = firstInvalid === fields.category && categoryTrigger ? categoryTrigger : firstInvalid;
+                focusTarget.focus({ preventScroll: true });
+                focusTarget.scrollIntoView({ block: 'center', behavior: 'smooth' });
                 return;
             }
             isSubmitting = true;

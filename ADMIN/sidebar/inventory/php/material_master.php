@@ -112,9 +112,9 @@ $validateMaterialValues = static function (array $values) use (
     }
     $maximumError = material_stock_threshold_error($maximumRaw, $thresholdUnit);
     if ($maximumError !== null || (float)$maximumRaw <= 0) {
-        $fieldErrors['maximum_stock_level'] = 'Enter a maximum stock level greater than zero.';
+        $fieldErrors['maximum_stock_level'] = 'Enter a value above zero.';
     } elseif ($thresholdError === null && (float)$reorderRaw > 0 && (float)$maximumRaw <= (float)$reorderRaw) {
-        $fieldErrors['maximum_stock_level'] = 'Maximum stock must be greater than the low stock alert level.';
+        $fieldErrors['maximum_stock_level'] = 'Must be higher than low stock.';
     }
 
     if ($materialTextLength($description) > $materialDescriptionMaxLength) {
@@ -287,6 +287,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'Security check failed. Please try again.',
                 'This material was already submitted. Please try again.',
                 'Material not found. Refresh the report and try again.',
+                'Category no longer exists. Please select another category.',
             ], true)
                 ? $exception->getMessage()
                 : 'We could not save the material. Please try again.';
@@ -327,6 +328,13 @@ $materialFormMaterialId = (int)($materialFormState['material_id'] ?? 0);
 $materialCreateRequestToken = material_stock_issue_once_token('admin_material_create');
 $materialUpdateRequestToken = material_stock_issue_once_token('admin_material_update');
 $materials = material_stock_fetch_materials($conn, $materialFilter);
+$allMaterials = material_stock_fetch_materials($conn, 'all');
+$usedMaterialCategories = [];
+foreach ($allMaterials as $savedMaterial) {
+    $savedCategory = (string)($savedMaterial['category'] ?? '');
+    $effectiveCategory = $savedCategory === 'Other' ? (string)($savedMaterial['specific_category'] ?? '') : $savedCategory;
+    if (trim($effectiveCategory) !== '') $usedMaterialCategories[material_detail_name_identity($effectiveCategory)] = true;
+}
 $materialNameIndex = array_map(
     static fn(array $material): array => [
         'id' => (int)$material['id'],
@@ -336,7 +344,7 @@ $materialNameIndex = array_map(
         'unit' => (string)$material['unit'],
         'status' => (string)$material['status'],
     ],
-    material_stock_fetch_materials($conn, 'all')
+    $allMaterials
 );
 $archiveBlockReasons = $materialFilter === 'active'
     ? material_stock_fetch_archive_block_reasons($conn, $materials)
@@ -351,15 +359,16 @@ $adminPageTitle = 'Consumable Material Master - Admin';
 $adminBodyClass = 'admin-light-page';
 $adminCssFiles = [
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-4',
+    '/codesamplecaps/SHARED/form-validation/css/form-validation.css?v=20261202-1',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css',
-    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261130-4',
+    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261202-6',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
     '/codesamplecaps/SHARED/action-loading/js/action-loading.js',
     '/codesamplecaps/SHARED/list-controls/js/list-controls.js?v=20261130-1',
-    '/codesamplecaps/ADMIN/sidebar/inventory/js/inventory.js?v=20261130-4',
+    '/codesamplecaps/ADMIN/sidebar/inventory/js/inventory.js?v=20261202-5',
 ];
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
@@ -592,28 +601,35 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         <div class="input-group material-master-name">
                             <label for="material_name">Material Name <span class="required-indicator" aria-hidden="true">*</span></label>
                             <input id="material_name" name="material_name" maxlength="180" placeholder="e.g., CAT6 Cable or PVC Pipe 1/2&quot;" value="<?php echo htmlspecialchars((string)($materialFormValues['material_name'] ?? '')); ?>" <?php echo $materialFieldError('material_name') !== '' ? 'aria-invalid="true" aria-describedby="materialNameError"' : ''; ?> required>
-                            <small id="materialNameError" class="material-form-error" data-material-field-error="material_name"<?php echo $materialFieldError('material_name') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('material_name')); ?></small>
+                            <small id="materialNameError" class="material-form-error shared-field-error shared-field-error--reserved" data-material-field-error="material_name"<?php echo $materialFieldError('material_name') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('material_name')); ?></small>
                         </div>
                         <div class="input-group">
-                            <label for="category">Category <span class="required-indicator" aria-hidden="true">*</span></label>
-                            <select id="category" name="category" <?php echo $materialFieldError('category') !== '' ? 'aria-invalid="true" aria-describedby="materialCategoryError"' : ''; ?> required><option value="" disabled<?php echo empty($materialFormValues['category']) ? ' selected' : ''; ?>>Select category</option><?php foreach ($materialCategories as $category): ?><option value="<?php echo htmlspecialchars($category); ?>"<?php echo $category === 'Other' ? ' hidden' . ($materialFormMode === 'edit' && ($materialFormValues['category'] ?? '') === 'Other' ? '' : ' disabled') : ''; ?><?php echo ($materialFormValues['category'] ?? '') === $category && ($category !== 'Other' || $materialFormMode === 'edit') ? ' selected' : ''; ?>><?php echo htmlspecialchars($category); ?></option><?php endforeach; ?></select>
-                            <small id="materialCategoryError" class="material-form-error" data-material-field-error="category"<?php echo $materialFieldError('category') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('category')); ?></small>
+                            <label for="category" id="materialCategoryLabel">Category <span class="required-indicator" aria-hidden="true">*</span></label>
+                            <select id="category" name="category" <?php echo $materialFieldError('category') !== '' ? 'aria-invalid="true" aria-describedby="materialCategoryError"' : ''; ?> required><option value="" disabled<?php echo empty($materialFormValues['category']) ? ' selected' : ''; ?>>Select category</option><?php foreach ($materialCategories as $category): ?><option value="<?php echo htmlspecialchars($category); ?>" data-category-used="<?php echo isset($usedMaterialCategories[material_detail_name_identity($category)]) ? 'true' : 'false'; ?>"<?php echo $category === 'Other' ? ' hidden' . ($materialFormMode === 'edit' && ($materialFormValues['category'] ?? '') === 'Other' ? '' : ' disabled') : ''; ?><?php echo ($materialFormValues['category'] ?? '') === $category && ($category !== 'Other' || $materialFormMode === 'edit') ? ' selected' : ''; ?>><?php echo htmlspecialchars($category); ?></option><?php endforeach; ?></select>
                             <?php if ($materialCategoryReady): ?>
-                                <button type="button" class="material-category-toggle" data-material-category-toggle aria-expanded="false" aria-controls="materialCategoryAdd">+ Add Category</button>
-                                <div id="materialCategoryAdd" class="material-category-add" data-material-category-add hidden>
-                                    <label for="new_material_category">New category name</label>
-                                    <input id="new_material_category" maxlength="80" placeholder="e.g., Plumbing" data-material-category-name>
-                                    <button type="button" class="btn-primary material-category-save" data-material-category-save disabled>Save Category</button>
-                                    <small class="material-form-error" data-material-category-error role="alert" hidden></small>
-                                </div>
+                                <details class="material-category-dropdown" data-category-dropdown hidden>
+                                    <summary data-category-trigger aria-labelledby="materialCategoryLabel materialCategoryValue"><span id="materialCategoryValue" data-category-value>Select category</span><span aria-hidden="true">&#9662;</span></summary>
+                                    <div class="material-category-dropdown__panel">
+                                        <div id="materialCategoryList" class="material-category-list" data-category-manage-list></div>
+                                        <button type="button" class="material-category-toggle" data-material-category-toggle aria-expanded="false" aria-controls="materialCategoryAdd">+ Add Category</button>
+                                        <div id="materialCategoryAdd" class="material-category-add" data-material-category-add hidden>
+                                            <label for="new_material_category">New category name</label>
+                                            <input id="new_material_category" maxlength="80" placeholder="e.g., Plumbing" data-material-category-name>
+                                            <button type="button" class="btn-primary material-category-save" data-material-category-save disabled>Save Category</button>
+                                            <small class="material-form-error" data-material-category-error role="alert" hidden></small>
+                                        </div>
+                                        <small class="material-form-error" data-category-manage-error role="alert" hidden></small>
+                                    </div>
+                                </details>
                             <?php else: ?>
                                 <small class="material-field-hint">Category setup is needed before adding categories.</small>
                             <?php endif; ?>
+                            <small id="materialCategoryError" class="material-form-error shared-field-error shared-field-error--reserved" data-material-field-error="category"<?php echo $materialFieldError('category') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('category')); ?></small>
                         </div>
                         <div class="input-group material-specific-category" data-material-specific-category-field<?php echo ($materialFormValues['category'] ?? '') === 'Other' ? '' : ' hidden'; ?>>
                             <label for="specific_category">Specific Category <span class="required-indicator" aria-hidden="true">*</span></label>
                             <input id="specific_category" name="specific_category" maxlength="80" placeholder="e.g., Abrasives and Cutting Accessories" value="<?php echo htmlspecialchars((string)($materialFormValues['specific_category'] ?? '')); ?>" <?php echo $materialFieldError('specific_category') !== '' ? 'aria-invalid="true" aria-describedby="materialSpecificCategoryError"' : ''; ?> <?php echo ($materialFormValues['category'] ?? '') === 'Other' ? 'required' : 'disabled'; ?>>
-                            <small id="materialSpecificCategoryError" class="material-form-error" data-material-field-error="specific_category"<?php echo $materialFieldError('specific_category') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('specific_category')); ?></small>
+                            <small id="materialSpecificCategoryError" class="material-form-error shared-field-error shared-field-error--reserved" data-material-field-error="specific_category"<?php echo $materialFieldError('specific_category') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('specific_category')); ?></small>
                             <small class="material-field-hint">Use a short and clear category name.</small>
                         </div>
                         <div class="input-group">
@@ -621,7 +637,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                             <?php $materialUnitDescriptions = trim(($materialFormUnitEditable ? '' : 'materialUnitLockReason ') . ($materialFieldError('unit') !== '' ? 'materialUnitError' : '')); ?>
                             <select id="unit" name="unit" <?php echo $materialFormUnitEditable ? '' : 'disabled '; ?><?php echo $materialFieldError('unit') !== '' ? 'aria-invalid="true" ' : ''; ?><?php echo $materialUnitDescriptions !== '' ? 'aria-describedby="' . htmlspecialchars($materialUnitDescriptions) . '" ' : ''; ?>required><option value="" disabled<?php echo empty($materialFormValues['unit']) ? ' selected' : ''; ?>>Select unit</option><?php foreach ($materialUnits as $unit): ?><option value="<?php echo htmlspecialchars($unit); ?>" data-whole-number="<?php echo in_array($unit, $wholeCountUnits, true) ? 'true' : 'false'; ?>"<?php echo ($materialFormValues['unit'] ?? '') === $unit ? ' selected' : ''; ?>><?php echo htmlspecialchars($unit); ?></option><?php endforeach; ?></select>
                             <small id="materialUnitLockReason" class="material-field-hint" data-material-unit-lock<?php echo $materialFormUnitEditable ? ' hidden' : ''; ?>>Unit cannot be changed because this material has stock or history.</small>
-                            <small id="materialUnitError" class="material-form-error" data-material-field-error="unit"<?php echo $materialFieldError('unit') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('unit')); ?></small>
+                            <small id="materialUnitError" class="material-form-error shared-field-error shared-field-error--reserved" data-material-field-error="unit"<?php echo $materialFieldError('unit') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('unit')); ?></small>
                         </div>
                         <div class="input-group material-master-reorder">
                             <div class="material-field-label-row">
@@ -632,7 +648,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 </span>
                             </div>
                             <input id="reorder_level" name="reorder_level" type="number" min="<?php echo material_stock_unit_requires_whole_number((string)($materialFormValues['unit'] ?? '')) ? '1' : '0.01'; ?>" max="<?php echo htmlspecialchars(material_stock_threshold_max_for_unit((string)($materialFormValues['unit'] ?? ''))); ?>" step="<?php echo material_stock_unit_requires_whole_number((string)($materialFormValues['unit'] ?? '')) ? '1' : '0.01'; ?>" value="<?php echo htmlspecialchars((string)($materialFormValues['reorder_level'] ?? '')); ?>" placeholder="Enter alert level" <?php echo $materialFieldError('reorder_level') !== '' ? 'aria-invalid="true" aria-describedby="materialReorderError"' : ''; ?> required>
-                            <small id="materialReorderError" class="material-form-error" data-material-field-error="reorder_level"<?php echo $materialFieldError('reorder_level') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('reorder_level')); ?></small>
+                            <small id="materialReorderError" class="material-form-error shared-field-error shared-field-error--reserved" data-material-field-error="reorder_level"<?php echo $materialFieldError('reorder_level') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('reorder_level')); ?></small>
                         </div>
                         <div class="input-group material-master-maximum">
                             <div class="material-field-label-row">
@@ -643,17 +659,17 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 </span>
                             </div>
                             <input id="maximum_stock_level" name="maximum_stock_level" type="number" min="0.01" max="<?php echo htmlspecialchars(material_stock_threshold_max_for_unit((string)($materialFormValues['unit'] ?? ''))); ?>" step="<?php echo material_stock_unit_requires_whole_number((string)($materialFormValues['unit'] ?? '')) ? '1' : '0.01'; ?>" value="<?php echo htmlspecialchars((string)($materialFormValues['maximum_stock_level'] ?? '')); ?>" <?php echo $materialFieldError('maximum_stock_level') !== '' ? 'aria-invalid="true" aria-describedby="materialMaximumError"' : ''; ?> required>
-                            <small id="materialMaximumError" class="material-form-error" data-material-field-error="maximum_stock_level"<?php echo $materialFieldError('maximum_stock_level') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('maximum_stock_level')); ?></small>
+                            <small id="materialMaximumError" class="material-form-error shared-field-error shared-field-error--reserved" data-material-field-error="maximum_stock_level"<?php echo $materialFieldError('maximum_stock_level') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('maximum_stock_level')); ?></small>
                         </div>
                         <div class="input-group material-opening-stock" data-material-opening-stock-field<?php echo ($materialFormValues['stock_entry_type'] ?? 'new') === 'existing' ? '' : ' hidden'; ?>>
                             <label for="opening_stock_expected">Expected Opening Stock <span class="required-indicator" aria-hidden="true">*</span></label>
                             <input id="opening_stock_expected" name="opening_stock_expected" type="number" min="0.01" max="<?php echo htmlspecialchars(material_stock_decimal_max()); ?>" step="0.01" value="<?php echo htmlspecialchars((string)($materialFormValues['opening_stock_expected'] ?? '')); ?>" placeholder="Enter expected stock" <?php echo $materialFieldError('opening_stock_expected') !== '' ? 'aria-invalid="true" aria-describedby="materialOpeningStockError"' : ''; ?> <?php echo ($materialFormValues['stock_entry_type'] ?? 'new') === 'existing' ? 'required' : 'disabled'; ?>>
-                            <small id="materialOpeningStockError" class="material-form-error" data-material-field-error="opening_stock_expected"<?php echo $materialFieldError('opening_stock_expected') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('opening_stock_expected')); ?></small>
+                            <small id="materialOpeningStockError" class="material-form-error shared-field-error shared-field-error--reserved" data-material-field-error="opening_stock_expected"<?php echo $materialFieldError('opening_stock_expected') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('opening_stock_expected')); ?></small>
                         </div>
                         <div class="input-group material-master-description">
                             <label for="description">Description (Optional)</label>
                             <textarea id="description" name="description" maxlength="255" rows="3" placeholder="e.g., Blue cable for indoor network runs" <?php echo $materialFieldError('description') !== '' ? 'aria-invalid="true" aria-describedby="materialDescriptionError"' : ''; ?>><?php echo htmlspecialchars((string)($materialFormValues['description'] ?? '')); ?></textarea>
-                            <small id="materialDescriptionError" class="material-form-error" data-material-field-error="description"<?php echo $materialFieldError('description') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('description')); ?></small>
+                            <small id="materialDescriptionError" class="material-form-error shared-field-error shared-field-error--reserved" data-material-field-error="description"<?php echo $materialFieldError('description') === '' ? ' hidden' : ''; ?>><?php echo htmlspecialchars($materialFieldError('description')); ?></small>
                         </div>
                     </div>
                     <div class="material-create-modal__actions">
@@ -673,6 +689,17 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <div class="material-remove-modal__actions">
                     <button type="button" class="btn-secondary" data-material-discard-continue>Continue Editing</button>
                     <button type="button" class="btn-danger" data-material-discard-confirm>Discard</button>
+                </div>
+            </section>
+        </div>
+
+        <div class="material-remove-modal" data-category-delete-modal hidden>
+            <section class="material-remove-modal__panel" role="dialog" aria-modal="true" aria-labelledby="categoryDeleteTitle" aria-describedby="categoryDeleteMessage">
+                <h2 id="categoryDeleteTitle">Delete category?</h2>
+                <p id="categoryDeleteMessage" data-category-delete-message></p>
+                <div class="material-remove-modal__actions">
+                    <button type="button" class="btn-secondary" data-category-delete-cancel>Cancel</button>
+                    <button type="button" class="btn-danger" data-category-delete-confirm>Delete</button>
                 </div>
             </section>
         </div>

@@ -636,6 +636,8 @@ if (!function_exists('material_stock_create_material')) {
         $conn->begin_transaction();
         try {
             // Temporary code lang ito habang kumukuha ng auto-increment ID.
+            require_once __DIR__ . '/material_category_service.php';
+            material_category_lock_for_use($conn, $category, $specificCategory);
             $temporaryCode = 'MAT-TEMP-' . bin2hex(random_bytes(12));
             $reorderValue = $reorderLevel === null ? '' : (string)$reorderLevel;
             $maximumValue = $maximumStockLevel === null ? '' : (string)$maximumStockLevel;
@@ -721,6 +723,8 @@ if (!function_exists('material_stock_update_material')) {
 
         $conn->begin_transaction();
         try {
+            require_once __DIR__ . '/material_category_service.php';
+            material_category_lock_for_use($conn, $category, $specificCategory);
             $lock = $conn->prepare(
                 "SELECT id, material_name, description, category, specific_category, unit, reorder_level, maximum_stock_level, physical_quantity, reserved_quantity
                  FROM materials

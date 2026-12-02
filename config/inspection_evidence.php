@@ -99,6 +99,53 @@ function inspection_evidence_validate_photo(array $file): array
     ];
 }
 
+// Parehong file content lang ang ituturing na duplicate sa inspection na ito.
+function inspection_evidence_photo_conflict(mysqli $conn, int $inspectionId, array $photos): string
+{
+    if ($photos === []) return '';
+    $statement = $conn->prepare("SELECT file_path FROM site_inspection_evidence WHERE inspection_id = ? AND evidence_type = 'photo'");
+    $statement->bind_param('i', $inspectionId);
+    $statement->execute();
+    $rows = $statement->get_result()->fetch_all(MYSQLI_ASSOC);
+    $statement->close();
+    $hashes = [];
+    foreach ($rows as $row) {
+        $name = (string)($row['file_path'] ?? '');
+        $path = inspection_evidence_storage_directory() . DIRECTORY_SEPARATOR . basename($name);
+        if ($name === '' || basename($name) !== $name || !is_file($path) || !is_readable($path)) {
+            return 'Unable to check an existing photo. Please contact Admin.';
+        }
+        $hash = hash_file('sha256', $path);
+        if ($hash === false) return 'Unable to check an existing photo. Please contact Admin.';
+        $hashes[$hash] = true;
+    }
+    foreach ($photos as $photo) {
+        $hash = hash_file('sha256', (string)$photo['tmp_name']);
+        if ($hash === false) return 'Unable to check the selected photo. Please try again.';
+        if (isset($hashes[$hash])) return 'This photo is already added.';
+        $hashes[$hash] = true;
+    }
+    return '';
+}
+
+// Tawagin sa loob ng transaction para hindi sabay ang photo uploads.
+function inspection_evidence_locked_photo_check(mysqli $conn, int $inspectionId, array $photos): string
+{
+    if ($photos === []) return '';
+    $lock = $conn->prepare('SELECT id FROM site_inspections WHERE id = ? FOR UPDATE');
+    $lock->bind_param('i', $inspectionId);
+    $lock->execute();
+    $lock->close();
+    $statement = $conn->prepare("SELECT COUNT(*) AS photo_count FROM site_inspection_evidence WHERE inspection_id = ? AND evidence_type = 'photo'");
+    $statement->bind_param('i', $inspectionId);
+    $statement->execute();
+    $savedCount = (int)($statement->get_result()->fetch_assoc()['photo_count'] ?? 0);
+    $statement->close();
+    return $savedCount + count($photos) > 3
+        ? 'You can save up to 3 inspection photos only.'
+        : inspection_evidence_photo_conflict($conn, $inspectionId, $photos);
+}
+
 function inspection_evidence_store_photo(array $photo, int $inspectionId): array
 {
     $directory = inspection_evidence_storage_directory();

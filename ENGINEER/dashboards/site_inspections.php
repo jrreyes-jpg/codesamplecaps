@@ -564,6 +564,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($error === '') {
             $conn->begin_transaction();
             try {
+                $duplicateError = inspection_evidence_locked_photo_check($conn, $inspectionId, $validatedPhotos);
+                if ($duplicateError !== '') throw new RuntimeException($duplicateError);
                 $insertPhotoStmt = $conn->prepare(
                     "INSERT INTO site_inspection_evidence
                      (inspection_id, evidence_type, file_path, original_name, mime_type, file_size, uploaded_by)
@@ -600,7 +602,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         @unlink($newEvidenceFile);
                     }
                 }
-                $error = 'Unable to save the photo. Please try again.';
+                $safePhotoErrors = ['This photo is already added.', 'You can save up to 3 inspection photos only.', 'Unable to check an existing photo. Please contact Admin.', 'Unable to check the selected photo. Please try again.'];
+                $error = in_array($exception->getMessage(), $safePhotoErrors, true) ? $exception->getMessage() : 'Unable to save the photo. Please try again.';
             }
         }
 
@@ -1188,6 +1191,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->begin_transaction();
 
             try {
+                $duplicateError = inspection_evidence_locked_photo_check($conn, $inspectionId, $preparedPhotos);
+                if ($duplicateError !== '') throw new RuntimeException($duplicateError);
                 $deleteStmt = $conn->prepare('DELETE FROM site_inspection_cost_items WHERE inspection_id = ?');
                 if (!$deleteStmt) {
                     throw new RuntimeException('Failed to prepare old costing cleanup.');
@@ -1394,7 +1399,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         @unlink($newEvidenceFile);
                     }
                 }
-                $error = 'Failed to save costing.';
+                $safePhotoErrors = ['This photo is already added.', 'You can save up to 3 inspection photos only.', 'Unable to check an existing photo. Please contact Admin.', 'Unable to check the selected photo. Please try again.'];
+                $error = in_array($exception->getMessage(), $safePhotoErrors, true) ? $exception->getMessage() : 'Failed to save costing.';
             }
         }
     }
@@ -1607,10 +1613,10 @@ $hasRequestedInspection = $requestedInspectionId > 0 && array_filter(
 ) !== [];
 $engineerPageTitle = 'Site Inspections - Engineer';
 $engineerCssFiles = [
-    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=20261202-1',
+    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=20261202-5',
     '/codesamplecaps/SHARED/dropdown/css/filter-menu.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
-    '/codesamplecaps/SHARED/admin_ui/css/surfaces.css?v=20261202-1',
+    '/codesamplecaps/SHARED/admin_ui/css/surfaces.css?v=20261202-2',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-suggestions/css/material-suggestions.css?v=20261124-13',
     '/codesamplecaps/SHARED/material-row/css/material-row.css?v=20261124-4',
@@ -1952,9 +1958,9 @@ require __DIR__ . '/../layout/header.php';
 
                                 <div class="inspection-tab-toolbar">
                                     <div class="inspection-tabs" role="tablist" aria-label="Site inspection sections">
-                                        <button type="button" class="inspection-tabs__button is-active" role="tab" aria-selected="true" aria-controls="inspectionDetails<?php echo $inspectionId; ?>" id="inspectionDetailsTab<?php echo $inspectionId; ?>" data-inspection-tab="details">Details</button>
-                                        <button type="button" class="inspection-tabs__button" role="tab" aria-selected="false" aria-controls="inspectionReport<?php echo $inspectionId; ?>" id="inspectionReportTab<?php echo $inspectionId; ?>" data-inspection-tab="report" <?php echo !$canOpenInspectionReport ? 'disabled aria-disabled="true" title="Start the inspection on its scheduled date to open this report."' : ''; ?>>
-                                            <span>Inspection Report</span>
+                                        <button type="button" class="inspection-tabs__button is-active" role="tab" aria-selected="true" aria-controls="inspectionDetails<?php echo $inspectionId; ?>" id="inspectionDetailsTab<?php echo $inspectionId; ?>" data-inspection-tab="details"><span class="shared-workflow-marker" aria-hidden="true">1</span><span>Details</span></button>
+                                        <button type="button" class="inspection-tabs__button<?php echo $showReportRequiredBadge ? ' inspection-tabs__button--required' : ''; ?>" role="tab" aria-selected="false" aria-controls="inspectionReport<?php echo $inspectionId; ?>" id="inspectionReportTab<?php echo $inspectionId; ?>" data-inspection-tab="report" <?php echo !$canOpenInspectionReport ? 'disabled aria-disabled="true" title="Start the inspection on its scheduled date to open this report."' : ''; ?>>
+                                            <span class="shared-workflow-marker" aria-hidden="true">2</span><span>Inspection Report</span>
                                             <?php if ($showReportRequiredBadge): ?><small class="inspection-tabs__required">Required</small><?php endif; ?>
                                         </button>
                                     </div>
@@ -2086,7 +2092,7 @@ require __DIR__ . '/../layout/header.php';
                             <?php endif; ?>
 
                             <?php if ($canEditCosting || $inspectionPhotos || $inspectionDriveLink !== ''): ?>
-                            <section class="inspection-evidence" data-inspection-evidence data-inspection-evidence-gallery data-saved-photo-count="<?php echo count($inspectionPhotos); ?>">
+                            <section class="inspection-evidence shared-flat-panel" data-inspection-evidence data-inspection-evidence-gallery data-saved-photo-count="<?php echo count($inspectionPhotos); ?>">
                                 <div class="inspection-evidence__head">
                                     <div>
                                         <strong>Inspection Evidence <span>(Optional)</span></strong>
@@ -2113,7 +2119,8 @@ require __DIR__ . '/../layout/header.php';
                                             <span>Upload Photos</span>
                                             <input type="file" name="inspection_photos[]" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple data-inspection-photo-input<?php echo count($inspectionPhotos) >= 3 ? ' disabled' : ''; ?>>
                                             <small>JPG, PNG, WEBP &bull; Max 2 MB</small>
-                                            <small class="inspection-evidence__limit" data-inspection-photo-limit role="status"<?php echo count($inspectionPhotos) >= 3 ? '' : ' hidden'; ?>>Maximum of 3 photos reached.</small>
+                                            <small class="inspection-evidence__limit" data-inspection-photo-limit role="status"<?php echo count($inspectionPhotos) >= 3 ? '' : ' hidden'; ?>>3 of 3 photos added.</small>
+                                            <small class="inspection-evidence__feedback" data-inspection-photo-feedback role="status" aria-live="polite" hidden></small>
                                         </label>
                                     <?php endif; ?>
 
@@ -2131,7 +2138,6 @@ require __DIR__ . '/../layout/header.php';
                                 </div>
 
                                 <?php if ($canEditCosting): ?>
-                                    <div class="inspection-evidence__feedback" data-inspection-photo-feedback hidden></div>
                                     <div class="inspection-evidence__preview" data-inspection-photo-preview></div>
                                 <?php endif; ?>
                             </section>
@@ -2281,8 +2287,8 @@ require __DIR__ . '/../layout/header.php';
                                             <select name="unit[]" required <?php echo $materialDetailsDisabled; ?>>
                                                 <option value="" disabled<?php echo trim((string)($item['unit'] ?? '')) === '' ? ' selected' : ''; ?>>Select unit</option>
                                                 <?php foreach (['unit', 'pc', 'pcs', 'roll', 'box', 'pack', 'set', 'lot', 'bundle', 'sheet', 'pair', 'tube', 'meter', 'kg', 'liter'] as $unitOption): ?>
-                                                    <option value="<?php echo htmlspecialchars($unitOption, ENT_QUOTES, 'UTF-8'); ?>" <?php echo ($item['unit'] ?? '') === $unitOption ? 'selected' : ''; ?>>
-                                                        <?php echo htmlspecialchars(ucfirst($unitOption), ENT_QUOTES, 'UTF-8'); ?>
+                                                    <option value="<?php echo htmlspecialchars($unitOption, ENT_QUOTES, 'UTF-8'); ?>"<?php echo $unitOption === 'pc' ? ' hidden' : ''; ?> <?php echo ($item['unit'] ?? '') === $unitOption ? 'selected' : ''; ?>>
+                                                        <?php echo htmlspecialchars($unitOption === 'pc' ? 'Pcs (legacy)' : ucfirst($unitOption), ENT_QUOTES, 'UTF-8'); ?>
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>
@@ -2545,7 +2551,9 @@ $engineerJsFiles = [
     '/codesamplecaps/SHARED/costing/js/costing-values.js?v=20261123-1',
     '/codesamplecaps/SHARED/modal/js/modal-scroll-lock.js?v=20261120-1',
     '/codesamplecaps/SHARED/modal/js/modal-controller.js?v=20261120-1',
-    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261130-2',
+    '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=20261202-1',
+    '/codesamplecaps/SHARED/feedback/js/inline-feedback.js?v=20261202-1',
+    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261202-3',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
 ];
 require __DIR__ . '/../layout/footer.php';

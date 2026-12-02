@@ -2626,7 +2626,7 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/toast/css/toast.css',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css?v=20261103-3',
     '/codesamplecaps/ADMIN/sidebar/projects/css/projects.css?v=20261117-2',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=20261130-3',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=20261202-1',
     '/codesamplecaps/SHARED/dropdown/css/filter-menu.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
     '/codesamplecaps/SHARED/inquiry-form/css/inquiry-form.css?v=20261117-2',
@@ -3029,12 +3029,12 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <?php if (!$isDetailsPage || $showInspectionTab): ?>
                                 <div class="inquiry-modal-tabs inquiry-workflow inquiry-workflow--admin<?php echo $showInspectionTab ? ' has-inspection-tab' : ''; ?>" role="tablist" aria-label="Inquiry details tabs">
                                     <a href="?details=<?php echo (int)$inquiry['id']; ?>&amp;tab=client<?php echo !empty($inquiry['archived_at']) ? '&amp;view=archive' : ''; ?>" class="inquiry-modal-tab inquiry-workflow__step<?php echo $serverOpenTab === 'client' ? ' is-active is-current' : ''; ?>" data-inquiry-tab="client" aria-selected="<?php echo $serverOpenTab === 'client' ? 'true' : 'false'; ?>" aria-current="<?php echo $serverOpenTab === 'client' ? 'step' : 'false'; ?>">
-                                        <span class="inquiry-workflow__marker" aria-hidden="true"><span>1</span><b>&#10003;</b></span>
+                                        <span class="shared-workflow-marker" aria-hidden="true"><span>1</span><b>&#10003;</b></span>
                                         <span class="inquiry-workflow__label">Contact &amp; Request</span>
                                     </a>
                                     <?php if ($showInspectionTab): ?>
                                         <a href="?details=<?php echo (int)$inquiry['id']; ?>&amp;tab=inspection<?php echo !empty($inquiry['archived_at']) ? '&amp;view=archive' : ''; ?>" class="inquiry-modal-tab inquiry-workflow__step<?php echo $serverOpenTab === 'inspection' ? ' is-active is-current' : ''; ?>" data-inquiry-tab="inspection" data-inquiry-stage="inspection" aria-selected="<?php echo $serverOpenTab === 'inspection' ? 'true' : 'false'; ?>" aria-current="<?php echo $serverOpenTab === 'inspection' ? 'step' : 'false'; ?>">
-                                            <span class="inquiry-workflow__marker" aria-hidden="true"><span>2</span><b>&#10003;</b></span>
+                                            <span class="shared-workflow-marker" aria-hidden="true"><span>2</span><b>&#10003;</b></span>
                                             <span class="inquiry-workflow__label">
                                                 Inspection Schedule
                                             </span>

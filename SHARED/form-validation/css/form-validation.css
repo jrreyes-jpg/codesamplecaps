@@ -18,3 +18,13 @@
 .shared-field-error:empty {
     display: none;
 }
+
+/* May fixed na maliit na space para hindi gumalaw ang form kapag may error. */
+.shared-field-error.shared-field-error--reserved {
+    min-height: 1.4em;
+}
+
+.shared-field-error.shared-field-error--reserved[hidden] {
+    display: block;
+    visibility: hidden;
+}

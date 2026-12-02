@@ -106,10 +106,101 @@
 
 .material-category-add:not([hidden]) {
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
     gap: 8px;
 }
 
 .material-category-add button { justify-self: start; }
+.material-category-add label,
+.material-category-add .material-form-error { grid-column: 1 / -1; }
+
+.material-category-dropdown {
+    position: relative;
+    min-width: 0;
+}
+
+.material-category-dropdown[hidden] { display: none; }
+#category[hidden] { display: none; }
+.material-category-dropdown summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+.material-category-dropdown summary::-webkit-details-marker { display: none; }
+.material-category-dropdown summary[aria-invalid="true"] { border-color: #dc2626; }
+.material-category-dropdown summary:focus-visible { outline: 3px solid rgba(22, 163, 74, .25); }
+.material-category-dropdown__panel {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    display: grid;
+    gap: 6px;
+    max-height: min(360px, calc(100dvh - 180px));
+    overflow-y: auto;
+    padding: 8px;
+    border: 1px solid #dbe5e1;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.material-category-list {
+    display: grid;
+    gap: 4px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 6px;
+    border: 1px solid #dbe5e1;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.material-category-list__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px;
+}
+
+.material-category-list__select {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #1e293b;
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.material-category-list__select:hover { background: #ecfdf5; color: #166534; }
+.material-category-list__delete {
+    flex: 0 0 auto;
+    padding: 5px 8px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fff1f2;
+    color: #b91c1c;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.material-category-list__delete:disabled { background: #f1f5f9; border-color: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+.material-category-list__used { color: #64748b; font-size: 0.7rem; }
 
 .material-master-reorder,
 .material-master-maximum {
@@ -819,11 +910,17 @@
 }
 
 .material-create-modal__header {
+    position: sticky;
+    z-index: 5;
+    top: -24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 18px;
+    margin: -24px -24px 18px;
+    padding: 20px 24px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
 }
 
 .material-create-modal__header h2 {
@@ -912,11 +1009,17 @@
 }
 
 .material-create-modal__actions {
+    position: sticky;
+    z-index: 4;
+    bottom: -24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-top: 20px;
+    margin: 20px -24px -24px;
+    padding: 14px 24px 20px;
+    border-top: 1px solid #e2e8f0;
+    background: #fff;
 }
 
 .material-create-modal__actions-end {
@@ -1566,6 +1669,25 @@ body.material-create-modal-open {
         padding: 16px;
         border-radius: 14px;
     }
+
+    .material-create-modal__header {
+        top: -16px;
+        margin: -16px -16px 16px;
+        padding: 14px 16px 12px;
+    }
+
+    .material-create-modal__actions {
+        bottom: -16px;
+        margin: 18px -16px -16px;
+        padding: 12px 16px 16px;
+    }
+
+    .material-category-add:not([hidden]) {
+        grid-template-columns: 1fr;
+    }
+
+    .material-category-add label,
+    .material-category-add .material-form-error { grid-column: auto; }
 
     .material-create-modal__actions {
         align-items: stretch;

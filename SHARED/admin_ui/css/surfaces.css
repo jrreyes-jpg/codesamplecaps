@@ -142,6 +142,21 @@
 .shared-workflow-card__info span { color: #64748b; font-size: 0.72rem; font-weight: 700; }
 .shared-workflow-card__info strong { color: #1e293b; font-size: 0.86rem; line-height: 1.35; overflow-wrap: anywhere; }
 
+.shared-workflow-marker {
+    display: inline-grid;
+    flex: 0 0 23px;
+    width: 23px;
+    height: 23px;
+    place-items: center;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #64748b;
+    font-size: 0.72rem;
+    line-height: 1;
+}
+
+.shared-workflow-marker b { display: none; font-size: 0.75rem; }
+
 .shared-inspection-schedule-value {
     display: flex;
     align-items: center;

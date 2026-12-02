@@ -376,6 +376,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const picker = row.querySelector('[data-asset-requirement-picker]');
         const quantity = row.querySelector('input[name="asset_requirement_quantity[]"]');
         const notes = row.querySelector('input[name="asset_requirement_notes[]"]');
+        window.EdgeValidationTiming?.bind(quantity);
 
         updateAssetRequirementAvailability(row);
 
@@ -396,7 +397,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
         [quantity, notes].forEach(function (field) {
             field?.addEventListener('input', function () {
-                clearFieldError(field);
+                if (field === quantity && window.EdgeValidationTiming?.shouldShow(field) && !/^[1-9]\d*$/.test(field.value.trim())) {
+                    setFieldError(field, 'Enter 1 or more.');
+                } else {
+                    clearFieldError(field);
+                    if (field === quantity) field.classList.toggle('is-valid', /^[1-9]\d*$/.test(field.value.trim()));
+                }
                 clearCostingErrorWhenResolved(form);
                 updateAssetRequirementAvailability(row);
                 saveFormDraft(form);
@@ -643,6 +649,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        window.EdgeValidationTiming?.mark(field);
         setFieldState(field, true);
 
         const holder = field.closest('label') || field.parentElement;
@@ -911,6 +918,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const showFindingsError = function (field) {
         if (!field) return;
+        window.EdgeValidationTiming?.mark(field);
         clearFindingsSuccess(field);
         field.classList.add('is-invalid');
         const reminder = field.closest('label')?.querySelector('[data-findings-reminder]');
@@ -1408,6 +1416,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         row.querySelectorAll('[data-costing-decimal]').forEach(function (field) {
+            window.EdgeValidationTiming?.bind(field);
             field.addEventListener('input', function () {
                 if (field.name === 'quantity[]') {
                     const unit = row.querySelector('select[name="unit[]"]')?.value || '';
@@ -1416,15 +1425,26 @@ document.addEventListener('DOMContentLoaded', function () {
                     const removedInvalidText = formatMoneyFieldWhileTyping(field);
                     const value = field.value.trim();
                     clearFieldError(field);
-                    if (removedInvalidText) {
+                    field.classList.remove('is-valid');
+                    if (removedInvalidText && window.EdgeValidationTiming?.shouldShow(field)) {
                         setFieldError(field, 'Numbers only. Use up to 2 decimal places.');
                     } else if (isValidDraftCostText(value)) {
                         clearFieldError(field);
-                    } else {
+                        field.classList.toggle('is-valid', value !== '');
+                    } else if (window.EdgeValidationTiming?.shouldShow(field)) {
                         setFieldError(field, 'Enter 0 or a valid amount with up to 2 decimal places.');
                     }
                 }
-                if (field.name !== 'unit_cost[]') clearFieldError(field);
+                if (field.name === 'quantity[]') {
+                    const value = field.value.trim();
+                    const unit = row.querySelector('select[name="unit[]"]')?.value || '';
+                    if (!isValidQuantityText(value, unit) && window.EdgeValidationTiming?.shouldShow(field) && rowHasMeaningfulData(row)) {
+                        setFieldError(field, quantityErrorMessage(value, unit));
+                    } else {
+                        clearFieldError(field);
+                        field.classList.toggle('is-valid', value !== '' && isValidQuantityText(value, unit));
+                    }
+                }
                 clearCostingErrorWhenResolved(form);
                 syncTotal(form);
                 updateMaterialAvailability(row);
@@ -1514,10 +1534,10 @@ document.addEventListener('DOMContentLoaded', function () {
             field.addEventListener('input', function () {
                 if (field.name === 'item_name[]' || field.name === 'notes[]') {
                     updateManualMaterialNameState(row, field.dataset.validationTouched === 'true');
-                } else {
+                } else if (!field.matches('[data-costing-decimal]')) {
                     clearFieldError(field);
                 }
-                if (field.name === 'item_name[]') validateDuplicateMaterials(form, true);
+                if (field.name === 'item_name[]' && (field.dataset.validationTouched === 'true' || form.querySelector('[data-duplicate-material-error]'))) validateDuplicateMaterials(form, true);
                 clearCostingErrorWhenResolved(form);
                 updateMaterialAvailability(row);
                 saveFormDraft(form);
@@ -1723,20 +1743,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     evidence.dataset.savedPhotoCount = String(savedPhotoCount);
                     if (savedBox && !savedBox.querySelector('figure')) savedBox.remove();
                     syncPhotoUploadState();
-                    if (feedback) {
-                        feedback.className = 'inspection-evidence__feedback is-saved';
-                        feedback.textContent = payload.message || 'Photo removed.';
-                        feedback.hidden = false;
-                    }
+                    window.EdgeInlineFeedback?.show(feedback, payload.message || 'Photo removed.', 'inspection-evidence__feedback is-saved', 4000);
                 })
                 .catch(function (error) {
                     button.disabled = false;
                     button.textContent = 'Remove';
-                    if (feedback) {
-                        feedback.className = 'inspection-evidence__feedback is-error';
-                        feedback.textContent = error.message || 'Unable to remove the photo.';
-                        feedback.hidden = false;
-                    }
+                    window.EdgeInlineFeedback?.show(feedback, error.message || 'Unable to remove the photo.', 'inspection-evidence__feedback is-error');
                 });
         };
 
@@ -1771,13 +1783,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (message !== '') {
                 photoInput.value = '';
-                if (feedback) {
-                    feedback.textContent = message;
-                    feedback.hidden = false;
-                }
-            } else if (feedback) {
-                feedback.textContent = '';
-                feedback.hidden = true;
+                window.EdgeInlineFeedback?.show(feedback, message, 'inspection-evidence__feedback is-error');
+            } else {
+                window.EdgeInlineFeedback?.hide(feedback);
             }
             renderPhotoPreview();
             updateSaveDraftState(form);
@@ -1799,11 +1807,7 @@ document.addEventListener('DOMContentLoaded', function () {
             evidence.dataset.photoUploading = 'true';
             photoInput.disabled = true;
             setPhotoUploadNavigationState(true);
-            if (feedback) {
-                feedback.className = 'inspection-evidence__feedback is-saving';
-                feedback.textContent = 'Saving photo...';
-                feedback.hidden = false;
-            }
+            window.EdgeInlineFeedback?.show(feedback, 'Saving photo...', 'inspection-evidence__feedback is-saving');
 
             return fetch(form.getAttribute('action') || window.location.href, {
                 method: 'POST',
@@ -1824,19 +1828,20 @@ document.addEventListener('DOMContentLoaded', function () {
                     photoInput.value = '';
                     clearPreviewUrls();
                     if (preview) preview.innerHTML = '';
-                    if (feedback) {
-                        feedback.className = 'inspection-evidence__feedback is-saved';
-                        feedback.textContent = payload.message || 'Photo saved as draft.';
-                        feedback.hidden = false;
-                    }
+                    window.EdgeInlineFeedback?.show(feedback, payload.message || 'Photo saved as draft.', 'inspection-evidence__feedback is-saved', 4000);
                     return true;
                 })
                 .catch(function (error) {
-                    if (feedback) {
-                        feedback.className = 'inspection-evidence__feedback is-error';
-                        feedback.textContent = error.message || 'Unable to save the selected photo.';
-                        feedback.hidden = false;
+                    const isDuplicate = error.message === 'This photo is already added.';
+                    if (isDuplicate) {
+                        photoInput.value = '';
+                        clearPreviewUrls();
+                        if (preview) preview.innerHTML = '';
+                        updateSaveDraftState(form);
                     }
+                    window.EdgeInlineFeedback?.show(feedback, isDuplicate
+                        ? error.message
+                        : 'Photo not saved. ' + (error.message || 'Please try again.'), 'inspection-evidence__feedback is-error');
                     return false;
                 })
                 .finally(function () {
@@ -1847,8 +1852,9 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         syncPhotoUploadState();
+        window.EdgeValidationTiming?.bind(driveUrl);
         driveUrl?.addEventListener('input', function () {
-            updateDriveUrlState(driveUrl, driveUrl.value.trim() !== '');
+            updateDriveUrlState(driveUrl, window.EdgeValidationTiming?.shouldShow(driveUrl));
             saveFormDraft(form);
             updateSaveDraftState(form);
         });
@@ -1913,15 +1919,18 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         form.querySelectorAll('[data-direct-cost]').forEach(function (field) {
+            window.EdgeValidationTiming?.bind(field);
             field.addEventListener('input', function () {
                 const removedInvalidText = formatMoneyFieldWhileTyping(field);
                 const amount = field.value.trim();
                 clearFieldError(field);
-                if (removedInvalidText) {
+                field.classList.remove('is-valid');
+                if (removedInvalidText && window.EdgeValidationTiming?.shouldShow(field)) {
                     setFieldError(field, 'Numbers only. Use up to 2 decimal places.');
                 } else if (isValidDirectCostText(amount)) {
                     clearFieldError(field);
-                } else {
+                    field.classList.toggle('is-valid', amount !== '');
+                } else if (window.EdgeValidationTiming?.shouldShow(field)) {
                     setFieldError(field, 'Enter 0 or a valid amount with up to 2 decimal places.');
                 }
                 clearCostingErrorWhenResolved(form);
@@ -1985,6 +1994,7 @@ document.addEventListener('DOMContentLoaded', function () {
         updateFindingsCount(form);
 
         const findings = form.querySelector('textarea[name="engineer_findings"]');
+        window.EdgeValidationTiming?.bind(findings);
         findings?.addEventListener('blur', function () {
             findings.dataset.touched = 'true';
             validateFindingsField(findings, true);

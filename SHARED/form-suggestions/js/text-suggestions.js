@@ -43,7 +43,9 @@
         list.hidden = false;
     };
 
-    document.querySelectorAll('[data-text-suggestion]').forEach(function (component) {
+    const bind = function (component) {
+        if (!component || component.dataset.textSuggestionBound === 'true') return;
+        component.dataset.textSuggestionBound = 'true';
         const input = component.querySelector('[data-text-suggestion-input]');
         const toggle = component.querySelector('[data-text-suggestion-toggle]');
         input?.addEventListener('input', function () { render(component, false); });
@@ -56,11 +58,15 @@
             input?.focus();
             render(component, true);
         });
-    });
+    };
+
+    document.querySelectorAll('[data-text-suggestion]').forEach(bind);
 
     document.addEventListener('click', function (event) {
         document.querySelectorAll('[data-text-suggestion]').forEach(function (component) {
             if (!component.contains(event.target)) close(component);
         });
     });
+
+    window.EdgeTextSuggestions = { bind: bind };
 }());

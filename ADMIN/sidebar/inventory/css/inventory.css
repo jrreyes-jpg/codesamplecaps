@@ -32,7 +32,31 @@
 
 /* Delivery list: simple status for Admin and Clerk flow. */
 .admin-material-delivery-list .data-table {
-    min-width: 780px;
+    min-width: 920px;
+}
+
+.admin-material-delivery-list .data-table th {
+    text-align: left;
+    vertical-align: middle;
+}
+
+.admin-material-delivery-list .data-table th:nth-child(n + 5) {
+    text-align: center;
+}
+
+.admin-material-delivery-list .material-delivery-centered-cell {
+    text-align: center;
+    vertical-align: middle;
+}
+
+.admin-material-delivery-list .material-delivery-centered-cell .material-delivery-status,
+.admin-material-delivery-list .material-delivery-centered-cell .material-delivery-details-toggle {
+    margin-inline: auto;
+}
+
+.material-delivery-name-cell strong {
+    display: block;
+    overflow-wrap: anywhere;
 }
 
 .admin-material-delivery-list small {
@@ -397,7 +421,7 @@
 }
 
 .material-delivery-details-modal__panel.is-editing {
-    width: min(100%, 720px);
+    width: min(100%, 760px);
 }
 
 .material-delivery-details-modal__header {
@@ -433,6 +457,10 @@
 
 .material-delivery-details-modal__content {
     padding: 16px 18px 18px;
+}
+
+.material-delivery-details-modal__panel.is-editing .material-delivery-details-modal__content {
+    padding: 12px 16px 16px;
 }
 
 .material-delivery-details-meta {
@@ -580,6 +608,12 @@
     border-top: 1px solid #e2e8f0;
 }
 
+.material-delivery-details-modal__panel.is-editing .material-delivery-edit-form {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
 [data-delivery-details-view][hidden] {
     display: none;
 }
@@ -588,11 +622,10 @@
     display: none;
 }
 
-.material-delivery-edit-grid,
-.material-delivery-edit-quantities {
+.material-delivery-edit-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px 10px;
 }
 
 .material-delivery-edit-form label {
@@ -601,6 +634,12 @@
     color: #334155;
     font-size: .78rem;
     font-weight: 700;
+}
+
+.material-delivery-field-label {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
 }
 
 .material-delivery-edit-form input,
@@ -616,7 +655,8 @@
 }
 
 .material-delivery-edit-form textarea {
-    min-height: 70px;
+    min-height: 58px;
+    max-height: 120px;
     resize: vertical;
 }
 
@@ -624,27 +664,23 @@
     grid-column: 1 / -1;
 }
 
-.material-delivery-edit-quantities {
-    margin: 12px 0;
-}
-
-.material-delivery-edit-quantities label span {
+.material-delivery-edit-rows {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
 }
 
-.material-delivery-edit-quantities b {
-    padding: 9px;
-    border: 1px solid #cbd5e1;
-    border-left: 0;
-    border-radius: 0 8px 8px 0;
-    background: #f0fdf4;
-    color: #166534;
+.material-delivery-edit-add {
+    margin: 0 0 2px;
 }
 
-.material-delivery-edit-quantities input {
-    border-radius: 8px 0 0 8px;
+.material-delivery-edit-rows .shared-field-error--reserved,
+.material-delivery-edit-rows .shared-field-feedback--reserved {
+    min-height: 2.35em;
+    margin-top: 3px;
+    font-size: .72rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
 }
 
 .material-delivery-edit-footer {
@@ -653,15 +689,15 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    margin: 14px -18px -18px;
-    padding: 12px 18px;
+    margin: 10px -16px -16px;
+    padding: 10px 16px;
     border-top: 1px solid #e2e8f0;
     background: #ffffff;
 }
 
 @media (max-width: 520px) {
     .material-delivery-edit-grid,
-    .material-delivery-edit-quantities {
+    .material-delivery-edit-rows .material-delivery-row {
         grid-template-columns: minmax(0, 1fr);
     }
 
@@ -681,8 +717,9 @@
 }
 
 .material-delivery-row {
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
     gap: 10px;
     align-items: start;
     padding: 0;
@@ -791,11 +828,12 @@
 }
 
 .material-row-remove {
-    grid-column: 1 / -1;
+    grid-column: 3;
+    align-self: start;
     justify-self: end;
     width: 44px;
     height: 44px;
-    margin-top: 0;
+    margin-top: 26px;
     border: 1px solid #fecaca;
     border-radius: 10px;
     background: #fee2e2;
@@ -1904,8 +1942,14 @@ body.material-create-modal-open {
     }
 
     .material-row-remove {
-        justify-self: end;
+        position: absolute;
+        top: 0;
+        right: 0;
         margin-top: 0;
+    }
+
+    .material-delivery-row {
+        padding-right: 54px;
     }
 
     .material-delivery-action-bar {

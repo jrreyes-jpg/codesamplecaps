@@ -32,7 +32,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Security check failed. Please try again.');
         }
         if ($action === 'update_pending_delivery') {
+            $postedEditMaterialIds = is_array($_POST['edit_material_ids'] ?? null) ? $_POST['edit_material_ids'] : [];
             $postedEditQuantities = is_array($_POST['edit_quantities'] ?? null) ? $_POST['edit_quantities'] : [];
+            $editMaterialRows = [];
+            foreach ($postedEditMaterialIds as $index => $postedEditMaterialId) {
+                $editMaterialRows[] = [
+                    'material_id' => filter_var($postText($postedEditMaterialId), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0,
+                    'expected_quantity' => $postText($postedEditQuantities[$index] ?? ''),
+                ];
+            }
             material_delivery_verification_update_pending(
                 $conn,
                 $postText($_POST['original_receipt_no'] ?? ''),
@@ -40,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $supplierName,
                 $deliveryDate,
                 $remarks,
-                $postedEditQuantities,
+                $editMaterialRows,
                 (int)$_SESSION['user_id']
             );
             $_SESSION[$flashKey] = ['type' => 'success', 'message' => 'Pending receipt was updated.'];
@@ -99,7 +107,7 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/form-suggestions/css/text-suggestions.css?v=20261202-1',
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261202-1',
     '/codesamplecaps/SHARED/material-suggestions/css/material-suggestions.css?v=20261202-1',
-    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261202-11',
+    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-1',
     '/codesamplecaps/SHARED/modal/css/modal-scroll-lock.css?v=20261120-1',
 ];
 $adminJsFiles = [
@@ -109,9 +117,11 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/form-validation/js/form-validation.js?v=20261202-1',
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261202-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=20261202-1',
-    '/codesamplecaps/SHARED/form-suggestions/js/text-suggestions.js?v=20261202-1',
+    '/codesamplecaps/SHARED/form-suggestions/js/text-suggestions.js?v=20261203-1',
     '/codesamplecaps/SHARED/material-suggestions/js/material-suggestions.js?v=20261202-1',
-    '/codesamplecaps/ADMIN/sidebar/inventory/js/material_stock_in.js?v=20261202-7',
+    '/codesamplecaps/SHARED/material-delivery/js/delivery-receipt-validation.js?v=20261203-1',
+    '/codesamplecaps/SHARED/material-delivery/js/material-delivery-rows.js?v=20261203-2',
+    '/codesamplecaps/ADMIN/sidebar/inventory/js/material_stock_in.js?v=20261203-2',
 ];
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
@@ -288,26 +298,32 @@ include __DIR__ . '/../../../admin_sidebar.php';
         <section class="form-panel admin-material-delivery-list">
             <div class="inventory-report-heading">
                 <div>
-                    <h2 class="section-title-inline">Delivery Verification</h2>
+                    <h2 class="section-title-inline">Pending Stock Verification</h2>
                 </div>
             </div>
             <div class="table-responsive">
                 <table class="data-table">
-                    <thead><tr><th>DR Number</th><th>Supplier</th><th>Delivery Date</th><th>Items</th><th>Status</th><th>Details</th></tr></thead>
+                    <thead><tr><th>DR Number</th><th>Material</th><th>Supplier</th><th>Date Received</th><th>Items</th><th>Status</th><th>Details</th></tr></thead>
                     <tbody>
                     <?php if ($deliverySummaries === []): ?>
-                        <tr><td colspan="6" class="table-empty-cell">No delivery records yet.</td></tr>
+                        <tr><td colspan="7" class="table-empty-cell">No pending stock verification.</td></tr>
                     <?php endif; ?>
                     <?php foreach ($deliverySummaries as $deliveryIndex => $delivery): ?>
                         <?php $status = (string)$delivery['status']; ?>
                         <?php $detailTemplateId = 'deliveryDetails' . (int)$deliveryIndex; ?>
+                        <?php $firstMaterial = (string)($delivery['items'][0]['material_name'] ?? 'Unknown material'); ?>
+                        <?php $moreMaterialCount = max(0, count($delivery['items']) - 1); ?>
                         <tr class="material-delivery-summary-row">
                             <td data-label="DR Number"><strong><?php echo htmlspecialchars((string)$delivery['delivery_receipt_no']); ?></strong></td>
+                            <td data-label="Material" class="material-delivery-name-cell">
+                                <strong><?php echo htmlspecialchars($firstMaterial); ?></strong>
+                                <?php if ($moreMaterialCount > 0): ?><small>+<?php echo $moreMaterialCount; ?> more</small><?php endif; ?>
+                            </td>
                             <td data-label="Supplier"><?php echo htmlspecialchars((string)$delivery['supplier_name']); ?></td>
-                            <td data-label="Delivery Date"><?php echo htmlspecialchars(date('M j, Y', strtotime((string)$delivery['delivery_date']))); ?></td>
-                            <td data-label="Items"><?php echo count($delivery['items']); ?></td>
-                            <td data-label="Status"><span class="material-delivery-status material-delivery-status--<?php echo htmlspecialchars($status); ?>"><?php echo match ($status) { 'verified' => 'Verified', 'discrepancy' => 'Discrepancy', default => 'Pending Verification' }; ?></span></td>
-                            <td data-label="Details">
+                            <td data-label="Date Received"><?php echo htmlspecialchars(date('M j, Y', strtotime((string)$delivery['delivery_date']))); ?></td>
+                            <td data-label="Items" class="material-delivery-centered-cell"><?php echo count($delivery['items']); ?></td>
+                            <td data-label="Status" class="material-delivery-centered-cell"><span class="material-delivery-status material-delivery-status--<?php echo htmlspecialchars($status); ?>"><?php echo match ($status) { 'verified' => 'Verified', 'discrepancy' => 'Discrepancy', default => 'Pending Verification' }; ?></span></td>
+                            <td data-label="Details" class="material-delivery-centered-cell">
                                 <button type="button" class="material-delivery-details-toggle" data-delivery-details-toggle data-delivery-details-template="<?php echo $detailTemplateId; ?>">View Details</button>
                                 <template id="<?php echo $detailTemplateId; ?>">
                                     <div data-delivery-details-view>
@@ -354,18 +370,86 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                             <input type="hidden" name="action" value="update_pending_delivery">
                                             <input type="hidden" name="original_receipt_no" value="<?php echo htmlspecialchars((string)$delivery['delivery_receipt_no']); ?>">
                                             <div class="material-delivery-edit-grid">
-                                                <label>DR Number<input name="receipt_no" value="<?php echo htmlspecialchars((string)$delivery['delivery_receipt_no']); ?>" required maxlength="120"></label>
-                                                <label>Supplier<input name="supplier_name" value="<?php echo htmlspecialchars((string)$delivery['supplier_name']); ?>" required maxlength="180"></label>
-                                                <label>Delivery Date<input type="date" name="delivery_date" value="<?php echo htmlspecialchars((string)$delivery['delivery_date']); ?>" required max="<?php echo date('Y-m-d'); ?>"></label>
-                                                <label class="material-delivery-edit-notes">Notes<textarea name="remarks" maxlength="500"><?php echo htmlspecialchars((string)$delivery['admin_notes']); ?></textarea></label>
+                                                <label><span class="material-delivery-field-label">DR Number <span class="required-indicator" aria-hidden="true">*</span></span><input name="receipt_no" value="<?php echo htmlspecialchars((string)$delivery['delivery_receipt_no']); ?>" required maxlength="120"><small class="shared-field-error shared-field-error--reserved" data-delivery-receipt-error="receipt_no" hidden></small></label>
+                                                <label><span class="material-delivery-field-label">Supplier <span class="required-indicator" aria-hidden="true">*</span></span>
+                                                    <span class="shared-text-suggestion" data-text-suggestion>
+                                                        <input name="supplier_name" value="<?php echo htmlspecialchars((string)$delivery['supplier_name']); ?>" required minlength="2" maxlength="180" autocomplete="off" placeholder="Search or enter supplier" data-text-suggestion-input>
+                                                        <button type="button" class="shared-text-suggestion__toggle" data-text-suggestion-toggle aria-label="Search suppliers" title="Search suppliers"></button>
+                                                        <span class="shared-text-suggestion__list" data-text-suggestion-list hidden></span>
+                                                        <select data-text-suggestion-source hidden aria-hidden="true" tabindex="-1">
+                                                            <option value=""></option>
+                                                            <?php foreach ($supplierNames as $supplierName): ?>
+                                                                <option value="<?php echo htmlspecialchars((string)$supplierName, ENT_QUOTES, 'UTF-8'); ?>"></option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                    </span>
+                                                    <small class="shared-field-error shared-field-error--reserved" data-delivery-receipt-error="supplier_name" hidden></small>
+                                                </label>
+                                                <label><span class="material-delivery-field-label">Delivery Date <span class="required-indicator" aria-hidden="true">*</span></span><input type="date" name="delivery_date" value="<?php echo htmlspecialchars((string)$delivery['delivery_date']); ?>" required max="<?php echo date('Y-m-d'); ?>"><small class="shared-field-error shared-field-error--reserved" data-delivery-receipt-error="delivery_date" hidden></small></label>
+                                                <label class="material-delivery-edit-notes">Notes (Optional)<textarea name="remarks" maxlength="500"><?php echo htmlspecialchars((string)$delivery['admin_notes']); ?></textarea><small class="shared-field-error shared-field-error--reserved" data-delivery-receipt-error="remarks" hidden></small></label>
                                             </div>
-                                            <div class="material-delivery-edit-quantities">
+                                            <?php $receiptMaterialIds = array_fill_keys(array_map(static fn(array $item): int => (int)$item['material_id'], $delivery['items']), true); ?>
+                                            <div class="material-delivery-edit-rows" data-delivery-row-scope data-delivery-edit-rows>
                                                 <?php foreach ($delivery['items'] as $item): ?>
-                                                    <label><?php echo htmlspecialchars((string)$item['material_name']); ?>
-                                                        <span><input type="number" name="edit_quantities[<?php echo (int)$item['id']; ?>]" value="<?php echo htmlspecialchars(material_delivery_verification_format_quantity((float)$item['expected_quantity'])); ?>" min="<?php echo material_stock_unit_requires_whole_number((string)$item['unit']) ? '1' : '0.01'; ?>" step="<?php echo material_stock_unit_requires_whole_number((string)$item['unit']) ? '1' : '0.01'; ?>" required><b><?php echo htmlspecialchars((string)$item['unit']); ?></b></span>
-                                                    </label>
+                                                    <div class="material-delivery-row" data-stock-in-row data-material-suggestion-scope>
+                                                        <div class="input-group">
+                                                            <label><span class="material-delivery-field-label">Material <span class="required-indicator" aria-hidden="true">*</span></span></label>
+                                                            <span class="material-combobox" data-material-combobox>
+                                                                <input type="text" data-material-combobox-input placeholder="Search or select material" autocomplete="off" aria-label="Search or select material">
+                                                                <button type="button" data-material-combobox-toggle aria-label="Search materials"></button>
+                                                                <span class="material-combobox__list" data-material-combobox-list></span>
+                                                            </span>
+                                                            <select class="material-picker-source" name="edit_material_ids[]" data-stock-in-material data-material-suggestion-source required tabindex="-1" aria-hidden="true">
+                                                                <option value="" disabled>Select material</option>
+                                                                <?php foreach ($materials as $material): ?>
+                                                                    <?php $isPendingElsewhere = isset($pendingMaterialIds[(int)$material['id']]) && !isset($receiptMaterialIds[(int)$material['id']]); ?>
+                                                                    <option value="<?php echo (int)$material['id']; ?>" data-material-unit="<?php echo htmlspecialchars((string)$material['unit'], ENT_QUOTES, 'UTF-8'); ?>" data-whole-number="<?php echo material_stock_unit_requires_whole_number((string)$material['unit']) ? 'true' : 'false'; ?>" data-current-stock="<?php echo htmlspecialchars((string)($material['physical_quantity'] ?? 0), ENT_QUOTES, 'UTF-8'); ?>" data-maximum-stock="<?php echo htmlspecialchars((string)($material['maximum_stock_level'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $isPendingElsewhere ? ' disabled data-pending-verification="true"' : ''; ?><?php echo (int)$item['material_id'] === (int)$material['id'] ? ' selected' : ''; ?>><?php echo htmlspecialchars((string)$material['material_code'] . ' | ' . (string)$material['material_name'] . ' | ' . (string)$material['unit'] . ($isPendingElsewhere ? ' - Pending Clerk Verification' : '')); ?></option>
+                                                                <?php endforeach; ?>
+                                                            </select>
+                                                            <small class="shared-field-error shared-field-error--reserved" data-stock-in-material-error aria-live="polite" hidden></small>
+                                                        </div>
+                                                        <div class="input-group">
+                                                            <label><span class="material-delivery-field-label">Expected Qty <span class="required-indicator" aria-hidden="true">*</span></span></label>
+                                                            <div class="material-quantity-control">
+                                                                <input type="number" name="edit_quantities[]" value="<?php echo htmlspecialchars(material_delivery_verification_format_quantity((float)$item['expected_quantity'])); ?>" min="0.01" max="<?php echo htmlspecialchars(material_stock_decimal_max()); ?>" step="0.01" data-stock-in-quantity required>
+                                                                <span data-stock-in-unit>Unit</span>
+                                                            </div>
+                                                            <small class="material-stock-limit-warning shared-field-feedback--reserved" data-stock-limit-warning aria-live="polite"></small>
+                                                        </div>
+                                                        <button type="button" class="material-row-remove" data-stock-in-row-remove aria-label="Remove material">&times;</button>
+                                                    </div>
                                                 <?php endforeach; ?>
                                             </div>
+                                            <template data-delivery-edit-row-template>
+                                                <div class="material-delivery-row" data-stock-in-row data-material-suggestion-scope>
+                                                    <div class="input-group">
+                                                        <label><span class="material-delivery-field-label">Material <span class="required-indicator" aria-hidden="true">*</span></span></label>
+                                                        <span class="material-combobox" data-material-combobox>
+                                                            <input type="text" data-material-combobox-input placeholder="Search or select material" autocomplete="off" aria-label="Search or select material">
+                                                            <button type="button" data-material-combobox-toggle aria-label="Search materials"></button>
+                                                            <span class="material-combobox__list" data-material-combobox-list></span>
+                                                        </span>
+                                                        <select class="material-picker-source" name="edit_material_ids[]" data-stock-in-material data-material-suggestion-source required tabindex="-1" aria-hidden="true">
+                                                            <option value="" disabled selected>Select material</option>
+                                                            <?php foreach ($materials as $material): ?>
+                                                                <?php $isPendingElsewhere = isset($pendingMaterialIds[(int)$material['id']]) && !isset($receiptMaterialIds[(int)$material['id']]); ?>
+                                                                <option value="<?php echo (int)$material['id']; ?>" data-material-unit="<?php echo htmlspecialchars((string)$material['unit'], ENT_QUOTES, 'UTF-8'); ?>" data-whole-number="<?php echo material_stock_unit_requires_whole_number((string)$material['unit']) ? 'true' : 'false'; ?>" data-current-stock="<?php echo htmlspecialchars((string)($material['physical_quantity'] ?? 0), ENT_QUOTES, 'UTF-8'); ?>" data-maximum-stock="<?php echo htmlspecialchars((string)($material['maximum_stock_level'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $isPendingElsewhere ? ' disabled data-pending-verification="true"' : ''; ?>><?php echo htmlspecialchars((string)$material['material_code'] . ' | ' . (string)$material['material_name'] . ' | ' . (string)$material['unit'] . ($isPendingElsewhere ? ' - Pending Clerk Verification' : '')); ?></option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                        <small class="shared-field-error shared-field-error--reserved" data-stock-in-material-error aria-live="polite" hidden></small>
+                                                    </div>
+                                                    <div class="input-group">
+                                                        <label><span class="material-delivery-field-label">Expected Qty <span class="required-indicator" aria-hidden="true">*</span></span></label>
+                                                        <div class="material-quantity-control">
+                                                            <input type="number" name="edit_quantities[]" min="0.01" max="<?php echo htmlspecialchars(material_stock_decimal_max()); ?>" step="0.01" data-stock-in-quantity required>
+                                                            <span data-stock-in-unit>Unit</span>
+                                                        </div>
+                                                        <small class="material-stock-limit-warning shared-field-feedback--reserved" data-stock-limit-warning aria-live="polite"></small>
+                                                    </div>
+                                                    <button type="button" class="material-row-remove" data-stock-in-row-remove aria-label="Remove material">&times;</button>
+                                                </div>
+                                            </template>
+                                            <button type="button" class="btn-secondary material-delivery-edit-add" data-delivery-edit-add>+ Add Material</button>
                                             <div class="material-delivery-edit-footer">
                                                 <button type="button" class="btn-secondary" data-delivery-edit-cancel>Cancel Editing</button>
                                                 <button type="submit" class="btn-primary">Save Changes</button>

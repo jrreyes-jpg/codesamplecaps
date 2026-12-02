@@ -28,10 +28,9 @@
     let confirmed = false;
     let submitAttempted = false;
     let allowPageLeave = false;
-    let receiptCheckTimer = 0;
-    let receiptCheckRequest = 0;
-    let duplicateReceiptValue = '';
+    let receiptValidator = null;
     let pendingDeliveryActionForm = null;
+    let pendingDeliveryActionCallback = null;
 
     if (!form || !modal || !rowsContainer || !rowTemplate || !addButton || !formSubmitButton || !clearButton || !closeButton || !submitButton || !clearModal || !clearCloseButton || !clearConfirmButton || !detailsModal || !detailsCloseButton || !detailsContent || !detailsTitle || !actionModal || !actionModalTitle || !actionModalMessage || !actionModalClose || !actionModalConfirm) return;
 
@@ -61,6 +60,7 @@
         onClose: function () {
             document.body.classList.remove('material-create-modal-open');
             pendingDeliveryActionForm = null;
+            pendingDeliveryActionCallback = null;
         },
     });
 
@@ -73,11 +73,12 @@
     }
 
     function bindStaticValidation() {
-        ['receipt_no', 'supplier_name', 'delivery_date', 'remarks'].forEach(function (name) {
-            window.EdgeValidationTiming.bind(form.elements[name], updateSubmitState);
+        receiptValidator = window.EdgeDeliveryReceiptValidation?.create({
+            form: form,
+            endpoint: '/codesamplecaps/ADMIN/sidebar/inventory/php/check_delivery_receipt.php',
+            submitAttempted: function () { return submitAttempted; },
+            onChange: updateSubmitState,
         });
-        form.elements.receipt_no.addEventListener('input', scheduleReceiptCheck);
-        form.elements.receipt_no.addEventListener('blur', function () { scheduleReceiptCheck(true); });
     }
 
     function bindRowValidation(row) {
@@ -106,52 +107,8 @@
             });
     }
 
-    function showFieldError(field, message) {
-        const errorBox = form.querySelector('[data-stock-in-error="' + field.name + '"]');
-        const showState = shouldShowValidation(field);
-        const showError = showState && message !== '';
-        const showValid = showState && message === '' && hasValue(field);
-        field.classList.toggle('shared-field-invalid', showError);
-        field.classList.toggle('shared-field-valid', showValid);
-        field.setAttribute('aria-invalid', showError ? 'true' : 'false');
-        if (errorBox) {
-            errorBox.textContent = showError ? message : '';
-            errorBox.hidden = !showError;
-        }
-    }
-
     function validateStaticFields() {
-        const receipt = form.elements.receipt_no;
-        const supplier = form.elements.supplier_name;
-        const notes = form.elements.remarks;
-        const deliveryDate = form.elements.delivery_date;
-        const receiptValue = receipt.value.trim();
-        const supplierValue = supplier.value.trim();
-
-        let receiptError = '';
-        if (receiptValue === '') receiptError = 'Enter the DR number.';
-        else if (window.EdgeFormValidation.countNonSpaceCharacters(receiptValue) < 3) receiptError = 'Enter at least 3 characters.';
-        else if (!/^[\p{L}\p{N}/-]+$/u.test(receiptValue) || !/[\p{L}\p{N}]/u.test(receiptValue)) receiptError = 'Use letters, numbers, dash, and slash only.';
-        else if (receiptValue.toLocaleLowerCase() === duplicateReceiptValue) receiptError = 'This DR number already exists.';
-
-        let supplierError = '';
-        if (supplierValue === '') supplierError = 'Enter the supplier name.';
-        else if (window.EdgeFormValidation.countNonSpaceCharacters(supplierValue) < 2) supplierError = 'Enter at least 2 characters.';
-        else if (!/^[\p{L}\p{N} &.,-]+$/u.test(supplierValue) || !/[\p{L}\p{N}]/u.test(supplierValue)) supplierError = 'Include a letter or number. Spaces, &, period, dash, and comma are allowed.';
-
-        const notesError = /\p{C}/u.test(notes.value) ? 'Enter valid note text only.' : '';
-        let dateError = '';
-        if (deliveryDate.value === '') dateError = 'Choose the delivery date.';
-        else if (deliveryDate.value < deliveryDate.min || deliveryDate.value > deliveryDate.max) dateError = 'Choose a date within the last 30 days, up to today.';
-
-        receipt.setCustomValidity(receiptError);
-        supplier.setCustomValidity(supplierError);
-        notes.setCustomValidity(notesError);
-        deliveryDate.setCustomValidity(dateError);
-        showFieldError(receipt, receiptError);
-        showFieldError(supplier, supplierError);
-        showFieldError(notes, notesError);
-        showFieldError(deliveryDate, dateError);
+        receiptValidator?.validate();
     }
 
     function validateRows() {
@@ -231,36 +188,6 @@
         clearButton.classList.toggle('btn-danger-soft', hasDraft);
     }
 
-    function scheduleReceiptCheck(runNow) {
-        window.clearTimeout(receiptCheckTimer);
-        const receipt = form.elements.receipt_no;
-        const value = receipt.value.trim();
-        duplicateReceiptValue = '';
-        updateSubmitState();
-        if (window.EdgeFormValidation.countNonSpaceCharacters(value) < 3
-            || !/^[\p{L}\p{N}/-]+$/u.test(value)) return;
-        const requestId = ++receiptCheckRequest;
-        const check = function () {
-            fetch('/codesamplecaps/ADMIN/sidebar/inventory/php/check_delivery_receipt.php?receipt_no=' + encodeURIComponent(value), {
-                credentials: 'same-origin',
-                cache: 'no-store',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            })
-                .then(function (response) { return response.ok ? response.json() : Promise.reject(); })
-                .then(function (result) {
-                    if (requestId !== receiptCheckRequest || receipt.value.trim() !== value) return;
-                    duplicateReceiptValue = result.exists ? value.toLocaleLowerCase() : '';
-                    if (result.exists) window.EdgeValidationTiming.mark(receipt);
-                    updateSubmitState();
-                })
-                .catch(function () {
-                    // Server validation pa rin ang huling proteksyon.
-                });
-        };
-        if (runNow) check();
-        else receiptCheckTimer = window.setTimeout(check, 300);
-    }
-
     function saveDraft() {
         const rows = Array.from(rowsContainer.querySelectorAll('[data-stock-in-row]')).map(function (row) {
             return {
@@ -318,40 +245,11 @@
     }
 
     function updateRow(row) {
-        const materialSelect = row.querySelector('[data-stock-in-material]');
-        const quantityInput = row.querySelector('[data-stock-in-quantity]');
-        const unitText = row.querySelector('[data-stock-in-unit]');
-        const warning = row.querySelector('[data-stock-limit-warning]');
-        const option = materialSelect?.options[materialSelect.selectedIndex];
-        const unit = option?.dataset.materialUnit || 'Unit';
-        const wholeNumber = option?.dataset.wholeNumber === 'true';
-
-        if (unitText) unitText.textContent = unit;
-        if (quantityInput) {
-            quantityInput.min = wholeNumber ? '1' : '0.01';
-            quantityInput.step = wholeNumber ? '1' : '0.01';
-        }
-        if (warning) {
-            const current = Number(option?.dataset.currentStock || 0);
-            const maximum = Number(option?.dataset.maximumStock || 0);
-            const delivery = Number(quantityInput?.value || 0);
-            const projected = current + delivery;
-            const overLimit = maximum > 0 && delivery > 0 && projected > maximum;
-            warning.textContent = overLimit
-                ? 'Warning: projected stock is ' + projected.toLocaleString() + ' ' + unit + ', above the ' + maximum.toLocaleString() + ' maximum.'
-                : '';
-        }
+        window.EdgeMaterialDeliveryRows?.updateRow(row);
     }
 
     function refreshRemoveButtons() {
-        const rows = rowsContainer.querySelectorAll('[data-stock-in-row]');
-        rows.forEach(function (row) {
-            const removeButton = row.querySelector('[data-stock-in-row-remove]');
-            if (removeButton) {
-                removeButton.disabled = rows.length === 1;
-                removeButton.hidden = rows.length === 1;
-            }
-        });
+        window.EdgeMaterialDeliveryRows?.refreshRemoveButtons(rowsContainer);
     }
 
     bindStaticValidation();
@@ -359,7 +257,7 @@
         draftStatus.textContent = 'Draft restored.';
         draftStatus.hidden = false;
     }
-    scheduleReceiptCheck();
+    receiptValidator?.checkDuplicate(false);
     rowsContainer.querySelectorAll('[data-stock-in-row]').forEach(function (row) {
         bindRowValidation(row);
         updateRow(row);
@@ -392,10 +290,24 @@
     rowsContainer.addEventListener('click', function (event) {
         const removeButton = event.target.closest('[data-stock-in-row-remove]');
         if (!removeButton || removeButton.disabled) return;
-        removeButton.closest('[data-stock-in-row]')?.remove();
-        refreshRemoveButtons();
-        updateSubmitState();
-        saveDraft();
+        window.EdgeMaterialDeliveryRows?.removeRow({
+            row: removeButton.closest('[data-stock-in-row]'),
+            scope: rowsContainer,
+            button: removeButton,
+            confirmRemove: function (row, remove, button) {
+                pendingDeliveryActionCallback = remove;
+                actionModalTitle.textContent = 'Remove this material?';
+                actionModalMessage.textContent = 'The entered material details will be removed.';
+                actionModalConfirm.textContent = 'Remove Material';
+                actionModalConfirm.classList.add('btn-danger');
+                actionModalController?.open({ trigger: button, focus: actionModalClose });
+            },
+            afterRemove: function () {
+                refreshRemoveButtons();
+                updateSubmitState();
+                saveDraft();
+            },
+        });
     });
 
     form.addEventListener('input', function (event) {
@@ -522,6 +434,33 @@
             editForm.hidden = false;
             detailsTitle.textContent = 'Edit Receipt';
             detailsModal.querySelector('.material-delivery-details-modal__panel')?.classList.add('is-editing');
+            editForm.querySelectorAll('[data-text-suggestion]').forEach(function (component) {
+                window.EdgeTextSuggestions?.bind(component);
+            });
+            if (editForm.dataset.deliveryRowsBound !== 'true') {
+                editForm.dataset.deliveryRowsBound = 'true';
+                editForm.deliveryReceiptValidator = window.EdgeDeliveryReceiptValidation?.create({
+                    form: editForm,
+                    endpoint: '/codesamplecaps/ADMIN/sidebar/inventory/php/check_delivery_receipt.php',
+                    originalReceiptNo: editForm.elements.original_receipt_no.value,
+                    submitAttempted: function () { return editForm.dataset.submitAttempted === 'true'; },
+                });
+                editForm.deliveryRowsController = window.EdgeMaterialDeliveryRows?.bind({
+                    scope: editForm,
+                    container: editForm.querySelector('[data-delivery-edit-rows]'),
+                    template: editForm.querySelector('[data-delivery-edit-row-template]'),
+                    addButton: editForm.querySelector('[data-delivery-edit-add]'),
+                    maximumRows: 50,
+                    confirmRemove: function (row, remove, button) {
+                        pendingDeliveryActionCallback = remove;
+                        actionModalTitle.textContent = 'Remove this material?';
+                        actionModalMessage.textContent = 'This material will be removed from the pending receipt.';
+                        actionModalConfirm.textContent = 'Remove Material';
+                        actionModalConfirm.classList.add('btn-danger');
+                        actionModalController?.open({ trigger: button, focus: actionModalClose });
+                    },
+                });
+            }
             editForm.querySelector('input:not([type="hidden"])')?.focus();
             return;
         }
@@ -542,6 +481,7 @@
         const cancelButton = event.target.closest('[data-delivery-cancel-open]');
         if (!cancelButton || cancelButton.disabled) return;
         pendingDeliveryActionForm = detailsContent.querySelector('[data-delivery-cancel-form]');
+        pendingDeliveryActionCallback = null;
         actionModalTitle.textContent = 'Void this receipt entry?';
         actionModalMessage.textContent = 'Use this only if the receipt was entered by mistake. The record will remain in history.';
         actionModalConfirm.textContent = 'Void Receipt';
@@ -552,8 +492,15 @@
         const editForm = event.target.closest('[data-delivery-edit-form]');
         if (!editForm) return;
         event.preventDefault();
+        editForm.dataset.submitAttempted = 'true';
+        ['receipt_no', 'supplier_name', 'delivery_date', 'remarks'].forEach(function (name) {
+            window.EdgeValidationTiming.mark(editForm.elements[name]);
+        });
+        editForm.deliveryReceiptValidator?.validate();
+        editForm.deliveryRowsController?.validate(true);
         if (!editForm.reportValidity()) return;
         pendingDeliveryActionForm = editForm;
+        pendingDeliveryActionCallback = null;
         actionModalTitle.textContent = 'Save receipt changes?';
         actionModalMessage.textContent = 'The Clerk will see the updated pending details.';
         actionModalConfirm.textContent = 'Save Changes';
@@ -562,6 +509,12 @@
     });
     actionModalClose.addEventListener('click', function () { actionModalController?.close(); });
     actionModalConfirm.addEventListener('click', function () {
+        if (pendingDeliveryActionCallback) {
+            const callback = pendingDeliveryActionCallback;
+            actionModalController?.close();
+            callback();
+            return;
+        }
         if (!pendingDeliveryActionForm) return;
         allowPageLeave = true;
         HTMLFormElement.prototype.submit.call(pendingDeliveryActionForm);

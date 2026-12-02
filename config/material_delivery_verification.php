@@ -354,7 +354,7 @@ if (!function_exists('material_delivery_verification_update_pending')) {
         string $supplierName,
         string $deliveryDate,
         string $adminNotes,
-        array $quantities,
+        array $materialRows,
         int $adminUserId
     ): void {
         $originalReceiptNo = trim($originalReceiptNo);
@@ -388,11 +388,12 @@ if (!function_exists('material_delivery_verification_update_pending')) {
         $conn->begin_transaction();
         try {
             $statement = $conn->prepare(
-                "SELECT d.id, d.expected_quantity, d.supplier_name, d.delivery_date, d.admin_notes, m.unit
+                "SELECT d.id, d.material_id, d.expected_quantity, d.supplier_name, d.delivery_date,
+                        d.admin_notes, d.status, d.created_by, m.unit, m.material_name
                  FROM material_delivery_verifications d
                  INNER JOIN materials m ON m.id = d.material_id
                  WHERE LOWER(TRIM(d.delivery_receipt_no)) = LOWER(?)
-                   AND d.status = 'for_verification'
+                 ORDER BY d.id ASC
                  FOR UPDATE"
             );
             $statement->bind_param('s', $originalReceiptNo);
@@ -401,9 +402,66 @@ if (!function_exists('material_delivery_verification_update_pending')) {
             if ($rows === []) {
                 throw new RuntimeException('This delivery is no longer pending verification.');
             }
+            foreach ($rows as $row) {
+                if ((string)$row['status'] !== 'for_verification') {
+                    throw new RuntimeException('This receipt already has a Clerk result and can no longer be edited.');
+                }
+            }
+            if ($materialRows === [] || count($materialRows) > 50) {
+                throw new RuntimeException('Keep 1 to 50 materials in the receipt.');
+            }
 
             if (strcasecmp($receiptNo, $originalReceiptNo) !== 0 && material_delivery_verification_receipt_exists($conn, $receiptNo)) {
                 throw new RuntimeException('This DR number already exists.');
+            }
+
+            $submittedIds = [];
+            foreach ($materialRows as $materialRow) {
+                $materialId = filter_var($materialRow['material_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+                if ($materialId === 0) {
+                    throw new RuntimeException('Pick an active material for every row.');
+                }
+                if (isset($submittedIds[$materialId])) {
+                    throw new RuntimeException('Do not add the same material twice.');
+                }
+                $submittedIds[$materialId] = true;
+            }
+
+            $ids = array_keys($submittedIds);
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $materialStatement = $conn->prepare("SELECT id, material_name, unit FROM materials WHERE id IN ({$placeholders}) AND status = 'active'");
+            if (!$materialStatement) {
+                throw new RuntimeException('Unable to check the receipt materials.');
+            }
+            $bindValues = [str_repeat('i', count($ids))];
+            foreach ($ids as $index => $id) {
+                $bindValues[] = &$ids[$index];
+            }
+            call_user_func_array([$materialStatement, 'bind_param'], $bindValues);
+            $materialStatement->execute();
+            $availableMaterials = [];
+            foreach ($materialStatement->get_result()->fetch_all(MYSQLI_ASSOC) as $material) {
+                $availableMaterials[(int)$material['id']] = $material;
+            }
+            if (count($availableMaterials) !== count($ids)) {
+                throw new RuntimeException('Pick active materials only.');
+            }
+
+            $pendingStatement = $conn->prepare(
+                "SELECT DISTINCT material_id FROM material_delivery_verifications
+                 WHERE status = 'for_verification'
+                   AND LOWER(TRIM(delivery_receipt_no)) <> LOWER(?)"
+            );
+            if (!$pendingStatement) {
+                throw new RuntimeException('Unable to check pending materials.');
+            }
+            $pendingStatement->bind_param('s', $originalReceiptNo);
+            $pendingStatement->execute();
+            $pendingIds = array_fill_keys(array_map('intval', array_column($pendingStatement->get_result()->fetch_all(MYSQLI_ASSOC), 'material_id')), true);
+            foreach ($ids as $id) {
+                if (isset($pendingIds[$id])) {
+                    throw new RuntimeException((string)$availableMaterials[$id]['material_name'] . ' is still pending Clerk verification.');
+                }
             }
 
             $oldValues = [
@@ -411,24 +469,59 @@ if (!function_exists('material_delivery_verification_update_pending')) {
                 'supplier_name' => (string)$rows[0]['supplier_name'],
                 'delivery_date' => (string)$rows[0]['delivery_date'],
                 'admin_notes' => (string)$rows[0]['admin_notes'],
-                'quantities' => [],
+                'materials' => array_map(static fn(array $row): array => [
+                    'material_id' => (int)$row['material_id'],
+                    'expected_quantity' => (float)$row['expected_quantity'],
+                ], $rows),
             ];
             $update = $conn->prepare(
                 "UPDATE material_delivery_verifications
-                 SET delivery_receipt_no = ?, supplier_name = ?, delivery_date = ?, admin_notes = NULLIF(?, ''), expected_quantity = ?
+                 SET delivery_receipt_no = ?, supplier_name = ?, delivery_date = ?, admin_notes = NULLIF(?, ''),
+                     material_id = ?, expected_quantity = ?
                  WHERE id = ? AND status = 'for_verification'"
             );
-            foreach ($rows as $row) {
-                $id = (int)$row['id'];
-                if (!array_key_exists((string)$id, $quantities) && !array_key_exists($id, $quantities)) {
-                    throw new RuntimeException('Enter a quantity for every material.');
+            $insert = $conn->prepare(
+                "INSERT INTO material_delivery_verifications
+                    (material_id, expected_quantity, supplier_name, delivery_receipt_no, delivery_date, admin_notes, status, created_by)
+                 VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), 'for_verification', ?)"
+            );
+            if (!$update || !$insert) {
+                throw new RuntimeException('Unable to prepare the receipt update.');
+            }
+            foreach ($materialRows as $index => $materialRow) {
+                $materialId = (int)$materialRow['material_id'];
+                $quantity = material_delivery_verification_validate_quantity($materialRow['expected_quantity'] ?? '', (string)$availableMaterials[$materialId]['unit']);
+                if (isset($rows[$index])) {
+                    $rowId = (int)$rows[$index]['id'];
+                    $update->bind_param('ssssidi', $receiptNo, $supplierName, $deliveryDate, $adminNotes, $materialId, $quantity, $rowId);
+                    if (!$update->execute() || $update->affected_rows > 1) {
+                        throw new RuntimeException('Unable to update the receipt materials.');
+                    }
+                } else {
+                    $createdBy = (int)$rows[0]['created_by'];
+                    $insert->bind_param('idssssi', $materialId, $quantity, $supplierName, $receiptNo, $deliveryDate, $adminNotes, $createdBy);
+                    if (!$insert->execute()) {
+                        throw new RuntimeException('Unable to add the receipt material.');
+                    }
                 }
-                $quantity = material_delivery_verification_validate_quantity($quantities[(string)$id] ?? $quantities[$id], (string)$row['unit']);
-                $oldValues['quantities'][(string)$id] = (float)$row['expected_quantity'];
-                $update->bind_param('ssssdi', $receiptNo, $supplierName, $deliveryDate, $adminNotes, $quantity, $id);
-                if (!$update->execute() || $update->affected_rows > 1) {
+            }
+
+            if (count($rows) > count($materialRows)) {
+                $delete = $conn->prepare("DELETE FROM material_delivery_verifications WHERE id = ? AND status = 'for_verification'");
+                if (!$delete) {
+                    throw new RuntimeException('Unable to prepare material removal.');
+                }
+                for ($index = count($materialRows); $index < count($rows); $index++) {
+                    $rowId = (int)$rows[$index]['id'];
+                    $delete->bind_param('i', $rowId);
+                    if (!$delete->execute() || $delete->affected_rows !== 1) {
+                        throw new RuntimeException('Unable to remove the receipt material.');
+                    }
+                }
+            }
+
+            if ($update->errno || $insert->errno) {
                     throw new RuntimeException('Unable to update the delivery.');
-                }
             }
 
             audit_log_event($conn, $adminUserId, 'delivery_updated', 'material_delivery', (int)$rows[0]['id'], $oldValues, [
@@ -436,7 +529,7 @@ if (!function_exists('material_delivery_verification_update_pending')) {
                 'supplier_name' => $supplierName,
                 'delivery_date' => $deliveryDate,
                 'admin_notes' => $adminNotes,
-                'quantities' => $quantities,
+                'materials' => $materialRows,
             ]);
             $conn->commit();
         } catch (Throwable $exception) {

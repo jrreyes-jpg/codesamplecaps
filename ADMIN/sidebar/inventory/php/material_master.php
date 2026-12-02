@@ -362,7 +362,7 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/form-validation/css/form-validation.css?v=20261202-1',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css',
-    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261202-7',
+    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-2',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
@@ -421,18 +421,14 @@ include __DIR__ . '/../../../admin_sidebar.php';
             <div class="table-responsive">
                 <table class="data-table material-master-table mobile-card-table">
                     <colgroup>
-                        <col class="material-col-item"><col class="material-col-unit"><col class="material-col-stock"><col class="material-col-stock"><col class="material-col-stock"><col class="material-col-count"><col class="material-col-variance"><col class="material-col-status"><col class="material-col-remarks"><col class="material-col-actions">
+                        <col class="material-col-item"><col class="material-col-unit"><col class="material-col-stock"><col class="material-col-stock"><col class="material-col-stock"><col class="material-col-remarks"><col class="material-col-actions">
                     </colgroup>
-                    <thead><tr><th>Item</th><th>Unit</th><th>On-Hand</th><th>Reserved</th><th>Available</th><th>Clerk Count</th><th>Variance</th><th>Count Status</th><th>Remarks</th><th><span class="sr-only">More actions</span></th></tr></thead>
+                    <thead><tr><th>Item</th><th>Unit</th><th>On-Hand</th><th>Reserved</th><th>Available</th><th>Remarks</th><th><span class="sr-only">More actions</span></th></tr></thead>
                     <tbody>
-                    <?php if ($materials === []): ?><tr><td colspan="10" class="empty-state"><?php echo $materialFilter === 'inactive' ? 'No archived materials.' : 'No active materials yet.'; ?></td></tr><?php endif; ?>
+                    <?php if ($materials === []): ?><tr><td colspan="7" class="empty-state"><?php echo $materialFilter === 'inactive' ? 'No archived materials.' : 'No active materials yet.'; ?></td></tr><?php endif; ?>
                     <?php foreach ($materials as $material): ?>
                         <?php
                         $latestCount = $latestPhysicalCounts[(int)$material['id']] ?? null;
-                        $variance = $latestCount === null
-                            ? null
-                            : (float)$latestCount['counted_quantity'] - (float)$latestCount['expected_quantity_snapshot'];
-                        $isShortage = $variance !== null && $variance < -0.005;
                         $archiveBlockReason = $archiveBlockReasons[(int)$material['id']] ?? '';
                         $canArchive = $archiveBlockReason === '';
                         $archiveHelpText = str_contains($archiveBlockReason, 'Clerk count is pending')
@@ -442,7 +438,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         $stockStatus = material_stock_alert_status($material);
                         $description = trim((string)$material['description']);
                         ?>
-                        <tr class="<?php echo $isShortage ? 'material-master-row--shortage' : ''; ?>" data-inventory-report-row data-list-search="<?php echo htmlspecialchars(implode(' ', [(string)$material['material_name'], (string)$material['material_code'], $description, (string)$material['unit']]), ENT_QUOTES, 'UTF-8'); ?>">
+                        <tr data-inventory-report-row data-list-search="<?php echo htmlspecialchars(implode(' ', [(string)$material['material_name'], (string)$material['material_code'], $description, (string)$material['unit']]), ENT_QUOTES, 'UTF-8'); ?>">
                             <td data-label="Item" class="material-item-cell">
                                 <strong><?php echo htmlspecialchars((string)$material['material_name']); ?></strong>
                                 <small><?php echo htmlspecialchars((string)$material['material_code']); ?></small>
@@ -462,37 +458,6 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                     <span class="material-stock-status material-stock-status--<?php echo htmlspecialchars($stockStatus); ?>"><?php echo $stockStatus === 'out-of-stock' ? 'Out of Stock' : 'Low Stock'; ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td data-label="Clerk Physical Count" class="material-master-count">
-                                <?php if ($latestCount === null): ?>
-                                    <span class="material-audit-pending">Not yet counted</span>
-                                <?php else: ?>
-                                    <strong><?php echo htmlspecialchars($displayMaterialQuantity((float)$latestCount['counted_quantity'])); ?></strong>
-                                <?php endif; ?>
-                            </td>
-                            <td data-label="Variance" class="material-master-number material-variance<?php echo $isShortage ? ' material-variance--shortage' : ''; ?>">
-                                <?php echo $variance === null ? '&mdash;' : htmlspecialchars($displayMaterialQuantity($variance)); ?>
-                            </td>
-                            <td data-label="Count Status" class="material-count-review">
-                                <span class="material-count-status material-count-status--<?php echo htmlspecialchars($countStatus['tone'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($countStatus['label']); ?></span>
-                                <?php if ($latestCount && $countStatus['needs_review']): ?>
-                                    <div class="material-count-review__actions">
-                                        <form method="POST" data-material-confirm-form data-confirm-title="Accept physical count?" data-confirm-message="System stock will be changed to the Clerk count." data-confirm-label="Accept Count">
-                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($materialCsrfToken); ?>">
-                                            <input type="hidden" name="material_action" value="accept_physical_count">
-                                            <input type="hidden" name="count_id" value="<?php echo (int)$latestCount['id']; ?>">
-                                            <input type="hidden" name="material_filter" value="active">
-                                            <button type="submit" class="material-count-action material-count-action--accept">Accept Count</button>
-                                        </form>
-                                        <form method="POST">
-                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($materialCsrfToken); ?>">
-                                            <input type="hidden" name="material_action" value="request_physical_recount">
-                                            <input type="hidden" name="count_id" value="<?php echo (int)$latestCount['id']; ?>">
-                                            <input type="hidden" name="material_filter" value="active">
-                                            <button type="submit" class="material-count-action material-count-action--recount">Request Recount</button>
-                                        </form>
-                                    </div>
-                                <?php endif; ?>
-                            </td>
                             <td data-label="Remarks" class="material-report-remarks">
                                 <?php echo $latestCount === null || trim((string)($latestCount['remarks'] ?? '')) === '' ? '&mdash;' : nl2br(htmlspecialchars((string)$latestCount['remarks'])); ?>
                             </td>
@@ -500,6 +465,22 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <div class="material-row-menu" data-material-row-menu>
                                     <button type="button" class="material-row-menu__toggle" data-material-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="More actions for <?php echo htmlspecialchars((string)$material['material_name']); ?>">&#8942;</button>
                                     <div class="material-row-menu__panel" data-material-menu-panel role="menu" hidden>
+                                        <?php if ($materialFilter === 'active' && $latestCount && $countStatus['needs_review']): ?>
+                                            <form method="POST" data-material-confirm-form data-confirm-title="Accept physical count?" data-confirm-message="System stock will be changed to the Clerk count." data-confirm-label="Accept Count">
+                                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($materialCsrfToken); ?>">
+                                                <input type="hidden" name="material_action" value="accept_physical_count">
+                                                <input type="hidden" name="count_id" value="<?php echo (int)$latestCount['id']; ?>">
+                                                <input type="hidden" name="material_filter" value="active">
+                                                <button type="submit" class="material-row-menu__edit" role="menuitem">Accept Count</button>
+                                            </form>
+                                            <form method="POST">
+                                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($materialCsrfToken); ?>">
+                                                <input type="hidden" name="material_action" value="request_physical_recount">
+                                                <input type="hidden" name="count_id" value="<?php echo (int)$latestCount['id']; ?>">
+                                                <input type="hidden" name="material_filter" value="active">
+                                                <button type="submit" class="material-row-menu__archive" role="menuitem">Request Recount</button>
+                                            </form>
+                                        <?php endif; ?>
                                         <?php if ($materialFilter === 'active'): ?>
                                             <button
                                                 type="button"
@@ -562,7 +543,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                             </td>
                         </tr>
                     <?php endforeach; ?>
-                    <tr data-inventory-report-empty hidden><td colspan="<?php echo $materialFilter === 'active' ? '10' : '9'; ?>" class="empty-state">No matching materials.</td></tr>
+                    <tr data-inventory-report-empty hidden><td colspan="7" class="empty-state">No matching materials.</td></tr>
                     </tbody>
                 </table>
             </div>

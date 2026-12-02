@@ -685,3 +685,154 @@ if (!function_exists('material_delivery_verification_confirm')) {
         }
     }
 }
+
+if (!function_exists('material_delivery_verification_accept_discrepancy')) {
+    function material_delivery_verification_accept_discrepancy(mysqli $conn, int $deliveryId, int $adminUserId): void
+    {
+        if (!material_delivery_verification_is_ready($conn)) {
+            throw new RuntimeException('Delivery verification setup is not ready.');
+        }
+
+        $conn->begin_transaction();
+        try {
+            $find = $conn->prepare(
+                "SELECT d.id, d.material_id, d.delivery_receipt_no, d.expected_quantity,
+                        d.verified_quantity, m.material_name, m.unit, m.physical_quantity
+                 FROM material_delivery_verifications d
+                 INNER JOIN materials m ON m.id = d.material_id
+                 WHERE d.id = ? AND d.status = 'discrepancy' AND m.status = 'active'
+                 FOR UPDATE"
+            );
+            if (!$find) {
+                throw new RuntimeException('Unable to open the delivery count.');
+            }
+            $find->bind_param('i', $deliveryId);
+            $find->execute();
+            $delivery = $find->get_result()->fetch_assoc();
+            if (!$delivery || $delivery['verified_quantity'] === null) {
+                throw new RuntimeException('This delivery count is no longer waiting for review.');
+            }
+
+            $before = (float)$delivery['physical_quantity'];
+            $actual = (float)$delivery['verified_quantity'];
+            $after = $before + $actual;
+            $materialUpdate = $conn->prepare('UPDATE materials SET physical_quantity = ? WHERE id = ?');
+            if (!$materialUpdate) {
+                throw new RuntimeException('Unable to update stock.');
+            }
+            $materialId = (int)$delivery['material_id'];
+            $materialUpdate->bind_param('di', $after, $materialId);
+            if (!$materialUpdate->execute()) {
+                throw new RuntimeException('Unable to update stock.');
+            }
+
+            material_stock_log_movement(
+                $conn,
+                $materialId,
+                'stock_in',
+                $actual,
+                $before,
+                $after,
+                'DR ' . (string)$delivery['delivery_receipt_no'] . ' | Admin accepted actual Clerk count.',
+                $adminUserId
+            );
+
+            $update = $conn->prepare(
+                "UPDATE material_delivery_verifications
+                 SET status = 'verified'
+                 WHERE id = ? AND status = 'discrepancy'"
+            );
+            $update->bind_param('i', $deliveryId);
+            if (!$update->execute() || $update->affected_rows !== 1) {
+                throw new RuntimeException('Delivery count changed. Please try again.');
+            }
+
+            audit_log_event($conn, $adminUserId, 'delivery_count_accepted', 'material_delivery', $deliveryId, [
+                'status' => 'discrepancy',
+                'expected_quantity' => (float)$delivery['expected_quantity'],
+                'actual_quantity' => $actual,
+            ], [
+                'status' => 'verified',
+                'stock_before' => $before,
+                'stock_after' => $after,
+            ]);
+            $conn->commit();
+        } catch (Throwable $exception) {
+            $conn->rollback();
+            throw $exception;
+        }
+    }
+}
+
+if (!function_exists('material_delivery_verification_request_recount')) {
+    function material_delivery_verification_request_recount(mysqli $conn, int $deliveryId, int $adminUserId): void
+    {
+        if (!material_delivery_verification_is_ready($conn)) {
+            throw new RuntimeException('Delivery verification setup is not ready.');
+        }
+
+        $conn->begin_transaction();
+        try {
+            $find = $conn->prepare(
+                "SELECT d.id, d.delivery_receipt_no, d.expected_quantity, d.verified_quantity, d.verified_by,
+                        d.clerk_notes, d.material_id, m.material_name
+                 FROM material_delivery_verifications d
+                 INNER JOIN materials m ON m.id = d.material_id
+                 WHERE d.id = ? AND d.status = 'discrepancy'
+                 FOR UPDATE"
+            );
+            if (!$find) {
+                throw new RuntimeException('Unable to open the delivery count.');
+            }
+            $find->bind_param('i', $deliveryId);
+            $find->execute();
+            $delivery = $find->get_result()->fetch_assoc();
+            if (!$delivery) {
+                throw new RuntimeException('This delivery count is no longer waiting for review.');
+            }
+
+            $update = $conn->prepare(
+                "UPDATE material_delivery_verifications
+                 SET status = 'for_verification', verified_quantity = NULL, clerk_notes = NULL,
+                     verified_by = NULL, verified_at = NULL
+                 WHERE id = ? AND status = 'discrepancy'"
+            );
+            $update->bind_param('i', $deliveryId);
+            if (!$update->execute() || $update->affected_rows !== 1) {
+                throw new RuntimeException('Delivery count changed. Please try again.');
+            }
+
+            $clerkResult = $conn->query(
+                "SELECT id FROM users
+                 WHERE role = 'inventory_clerk' AND status = 'active' AND deleted_at IS NULL
+                 ORDER BY id ASC"
+            );
+            if ($clerkResult instanceof mysqli_result) {
+                foreach ($clerkResult->fetch_all(MYSQLI_ASSOC) as $clerk) {
+                    $clerkId = (int)$clerk['id'];
+                    user_notifications_create_if_missing(
+                        $conn,
+                        $clerkId,
+                        'material_delivery_recount',
+                        $deliveryId,
+                        'Delivery Recount Needed',
+                        (string)$delivery['material_name'] . ' needs another count for DR ' . (string)$delivery['delivery_receipt_no'] . '.',
+                        '/codesamplecaps/INVENTORY_CLERK/dashboards/delivery_verification.php',
+                        'delivery-recount-' . $deliveryId . '-user-' . $clerkId . '-' . time()
+                    );
+                }
+            }
+
+            audit_log_event($conn, $adminUserId, 'delivery_recount_requested', 'material_delivery', $deliveryId, [
+                'status' => 'discrepancy',
+                'actual_quantity' => $delivery['verified_quantity'] !== null ? (float)$delivery['verified_quantity'] : null,
+                'clerk_notes' => (string)($delivery['clerk_notes'] ?? ''),
+                'verified_by' => $delivery['verified_by'] !== null ? (int)$delivery['verified_by'] : null,
+            ], ['status' => 'for_verification']);
+            $conn->commit();
+        } catch (Throwable $exception) {
+            $conn->rollback();
+            throw $exception;
+        }
+    }
+}

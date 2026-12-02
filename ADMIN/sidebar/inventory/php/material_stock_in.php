@@ -107,7 +107,7 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/form-suggestions/css/text-suggestions.css?v=20261202-1',
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261202-1',
     '/codesamplecaps/SHARED/material-suggestions/css/material-suggestions.css?v=20261202-1',
-    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-1',
+    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-5',
     '/codesamplecaps/SHARED/modal/css/modal-scroll-lock.css?v=20261120-1',
 ];
 $adminJsFiles = [
@@ -138,12 +138,12 @@ include __DIR__ . '/../../../admin_sidebar.php';
         <?php endif; ?>
 
         <section class="form-panel admin-material-stock-in-panel">
-            <a class="admin-sticky-back-button material-stock-in-back" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php">&larr; Back to Inventory</a>
-            <div class="inventory-report-heading material-stock-in-heading">
-                <div class="material-stock-in-title">
-                    <h1 class="section-title-inline">Log Delivery Receipt</h1>
+            <div class="inventory-centered-header material-stock-in-heading">
+                <a class="admin-sticky-back-button inventory-centered-header__back" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php">&larr; Back to Inventory</a>
+                <h1 class="section-title-inline inventory-centered-header__title">Log Delivery Receipt</h1>
+                <div class="inventory-centered-header__action">
+                    <a class="btn-secondary material-stock-in-history" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=history&amp;return=delivery">Stock History</a>
                 </div>
-                <a class="btn-secondary material-stock-in-history" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=history&amp;return=delivery">Stock History</a>
             </div>
 
             <?php if (!$deliveryReady): ?>

@@ -428,6 +428,10 @@
     line-height: 1.35;
 }
 
+.material-stock-limit-warning.is-error {
+    color: #dc2626;
+}
+
 .material-quantity-control {
     display: flex;
     min-width: 0;
@@ -462,6 +466,18 @@
 
 .material-quantity-control:focus-within {
     border-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
+}
+
+.material-quantity-control.shared-field-invalid,
+.material-quantity-control.shared-field-invalid:focus-within {
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+}
+
+.material-quantity-control.shared-field-valid,
+.material-quantity-control.shared-field-valid:focus-within {
+    border-color: #16a34a !important;
     box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
 }
 
@@ -523,6 +539,19 @@
     justify-content: space-between;
     gap: 12px;
     margin-top: 10px;
+}
+
+.material-delivery-action-bar__start {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.material-delivery-draft-status {
+    color: #15803d;
+    font-size: 0.82rem;
+    font-weight: 700;
 }
 
 .material-delivery-action-bar__submit {
@@ -674,6 +703,15 @@
     overflow-wrap: anywhere;
 }
 
+/* Gitna ang stock numbers para mas madaling ikumpara. */
+.material-master-table th:nth-child(3),
+.material-master-table th:nth-child(4),
+.material-master-table th:nth-child(5),
+.material-master-table th:nth-child(7),
+.material-master-number {
+    text-align: center;
+}
+
 .material-stock-cell strong,
 .material-stock-cell .material-stock-status {
     display: block;
@@ -681,7 +719,7 @@
 
 .material-stock-status {
     width: fit-content;
-    margin-top: 5px;
+    margin: 5px auto 0;
     padding: 3px 7px;
     border-radius: 999px;
     font-size: .66rem;

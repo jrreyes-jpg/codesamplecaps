@@ -72,17 +72,21 @@ $deliverySummaries = material_delivery_verification_summarize($deliveries);
 $adminPageTitle = 'Log Delivery Receipt - Admin';
 $adminBodyClass = 'admin-light-page';
 $adminCssFiles = [
-    '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-4',
+    '/codesamplecaps/SHARED/form-validation/css/form-validation.css?v=20261202-3',
+    '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261202-1',
     '/codesamplecaps/SHARED/material-suggestions/css/material-suggestions.css?v=20261120-12',
-    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261123-11',
+    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261202-9',
     '/codesamplecaps/SHARED/modal/css/modal-scroll-lock.css?v=20261120-1',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
     '/codesamplecaps/SHARED/modal/js/modal-scroll-lock.js?v=20261120-1',
     '/codesamplecaps/SHARED/modal/js/modal-controller.js?v=20261120-1',
+    '/codesamplecaps/SHARED/form-validation/js/form-validation.js?v=20261202-1',
+    '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261202-1',
+    '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=20261202-1',
     '/codesamplecaps/SHARED/material-suggestions/js/material-suggestions.js?v=20261120-13',
-    '/codesamplecaps/ADMIN/sidebar/inventory/js/material_stock_in.js?v=20261123-10',
+    '/codesamplecaps/ADMIN/sidebar/inventory/js/material_stock_in.js?v=20261202-4',
 ];
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
@@ -111,31 +115,35 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <div class="alert alert-error">Delivery verification setup is not ready. Run the new database migration first.</div>
             <?php endif; ?>
 
-            <form method="POST" data-stock-in-form data-delivery-ready="<?php echo $deliveryReady ? 'true' : 'false'; ?>" novalidate>
+            <form method="POST" data-stock-in-form data-delivery-ready="<?php echo $deliveryReady ? 'true' : 'false'; ?>" data-draft-scope="<?php echo (int)($_SESSION['user_id'] ?? 0); ?>" novalidate>
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken); ?>">
                 <input type="hidden" name="request_token" value="<?php echo htmlspecialchars($requestToken); ?>">
                 <div class="material-delivery-meta-grid">
                     <div class="input-group">
                         <label for="receipt_no">DR No. <span class="required-indicator" aria-hidden="true">*</span></label>
-                        <input id="receipt_no" name="receipt_no" maxlength="120" required placeholder="Example: DR-1001" title="Use letters, numbers, dash, and slash only." value="<?php echo htmlspecialchars((string)$values['receipt_no']); ?>">
+                        <input id="receipt_no" name="receipt_no" minlength="3" maxlength="120" required aria-describedby="receiptNoError" placeholder="Example: DR-1001" title="Use at least 3 characters. Dash and slash are allowed." value="<?php echo htmlspecialchars((string)$values['receipt_no']); ?>">
+                        <small id="receiptNoError" class="shared-field-error shared-field-error--reserved" data-stock-in-error="receipt_no" aria-live="polite" hidden></small>
                     </div>
                     <div class="input-group">
                         <label for="supplier_name">Supplier <span class="required-indicator" aria-hidden="true">*</span></label>
-                        <input id="supplier_name" name="supplier_name" maxlength="180" required placeholder="Supplier name" title="Use letters, numbers, spaces, &amp;, period, dash, and comma only." value="<?php echo htmlspecialchars((string)$values['supplier_name']); ?>">
+                        <input id="supplier_name" name="supplier_name" minlength="2" maxlength="180" required aria-describedby="supplierNameError" placeholder="Supplier name" title="Use at least 2 characters." value="<?php echo htmlspecialchars((string)$values['supplier_name']); ?>">
+                        <small id="supplierNameError" class="shared-field-error shared-field-error--reserved" data-stock-in-error="supplier_name" aria-live="polite" hidden></small>
                     </div>
                     <div class="input-group">
                         <label for="delivery_date">Delivery Date <span class="required-indicator" aria-hidden="true">*</span></label>
-                        <input id="delivery_date" name="delivery_date" type="date" min="<?php echo (new DateTimeImmutable('today'))->modify('-30 days')->format('Y-m-d'); ?>" max="<?php echo date('Y-m-d'); ?>" required value="<?php echo htmlspecialchars((string)($values['delivery_date'] ?? date('Y-m-d'))); ?>">
+                        <input id="delivery_date" name="delivery_date" type="date" min="<?php echo (new DateTimeImmutable('today'))->modify('-30 days')->format('Y-m-d'); ?>" max="<?php echo date('Y-m-d'); ?>" required aria-describedby="deliveryDateError" value="<?php echo htmlspecialchars((string)($values['delivery_date'] ?? date('Y-m-d'))); ?>">
+                        <small id="deliveryDateError" class="shared-field-error shared-field-error--reserved" data-stock-in-error="delivery_date" aria-live="polite" hidden></small>
                     </div>
                     <div class="input-group">
                         <label for="remarks">Notes (Optional)</label>
-                        <input id="remarks" name="remarks" maxlength="500" placeholder="Optional delivery note" value="<?php echo htmlspecialchars((string)$values['remarks']); ?>">
+                        <input id="remarks" name="remarks" maxlength="500" aria-describedby="deliveryNotesError" placeholder="Optional delivery note" value="<?php echo htmlspecialchars((string)$values['remarks']); ?>">
+                        <small id="deliveryNotesError" class="shared-field-error shared-field-error--reserved" data-stock-in-error="remarks" aria-live="polite" hidden></small>
                     </div>
                 </div>
 
                 <div class="material-delivery-rows" data-stock-in-rows>
                     <?php foreach ($materialRows as $rowIndex => $row): ?>
-                    <div class="material-delivery-row" data-stock-in-row data-material-suggestion-scope>
+                    <div class="material-delivery-row" data-stock-in-row data-material-suggestion-scope data-invalid-focus-scope>
                         <div class="input-group">
                             <label for="material_search_<?php echo $rowIndex; ?>">Material <span class="required-indicator" aria-hidden="true">*</span></label>
                             <span class="material-combobox" data-material-combobox>
@@ -143,7 +151,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <button type="button" data-material-combobox-toggle aria-label="Search materials"></button>
                                 <span class="material-combobox__list" data-material-combobox-list></span>
                             </span>
-                            <select class="material-picker-source" name="material_ids[]" data-stock-in-material data-material-suggestion-source required tabindex="-1" aria-hidden="true">
+                            <select class="material-picker-source" name="material_ids[]" data-stock-in-material data-material-suggestion-source data-invalid-focus-target="[data-material-combobox-input]" required tabindex="-1" aria-hidden="true">
                                 <option value="" disabled<?php echo (int)($row['material_id'] ?? 0) === 0 ? ' selected' : ''; ?>>Select material</option>
                             <?php foreach ($materials as $material): ?>
                                 <option value="<?php echo (int)$material['id']; ?>" data-material-unit="<?php echo htmlspecialchars((string)$material['unit'], ENT_QUOTES, 'UTF-8'); ?>" data-whole-number="<?php echo material_stock_unit_requires_whole_number((string)$material['unit']) ? 'true' : 'false'; ?>" data-current-stock="<?php echo htmlspecialchars((string)($material['physical_quantity'] ?? 0), ENT_QUOTES, 'UTF-8'); ?>" data-maximum-stock="<?php echo htmlspecialchars((string)($material['maximum_stock_level'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"<?php echo (int)($row['material_id'] ?? 0) === (int)$material['id'] ? ' selected' : ''; ?>>
@@ -151,6 +159,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 </option>
                             <?php endforeach; ?>
                             </select>
+                            <small class="shared-field-error shared-field-error--reserved" data-stock-in-material-error aria-live="polite" hidden></small>
                         </div>
                         <div class="input-group">
                             <label for="quantity_<?php echo $rowIndex; ?>">Expected Qty <span class="required-indicator" aria-hidden="true">*</span></label>
@@ -158,7 +167,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <input id="quantity_<?php echo $rowIndex; ?>" name="expected_quantities[]" type="number" min="0.01" max="<?php echo htmlspecialchars(material_stock_decimal_max()); ?>" step="0.01" inputmode="decimal" data-stock-in-quantity required value="<?php echo htmlspecialchars((string)($row['expected_quantity'] ?? '')); ?>">
                                 <span data-stock-in-unit>Unit</span>
                             </div>
-                            <small class="material-stock-limit-warning" data-stock-limit-warning hidden></small>
+                            <small class="material-stock-limit-warning shared-field-feedback--reserved" data-stock-limit-warning aria-live="polite"></small>
                         </div>
                         <button type="button" class="material-row-remove" data-stock-in-row-remove aria-label="Remove material"<?php echo count($materialRows) === 1 ? ' disabled hidden' : ''; ?>>&times;</button>
                     </div>
@@ -166,7 +175,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 </div>
 
                 <template data-stock-in-row-template>
-                    <div class="material-delivery-row" data-stock-in-row data-material-suggestion-scope>
+                    <div class="material-delivery-row" data-stock-in-row data-material-suggestion-scope data-invalid-focus-scope>
                         <div class="input-group">
                             <label>Material <span class="required-indicator" aria-hidden="true">*</span></label>
                             <span class="material-combobox" data-material-combobox>
@@ -174,12 +183,13 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <button type="button" data-material-combobox-toggle aria-label="Search materials"></button>
                                 <span class="material-combobox__list" data-material-combobox-list></span>
                             </span>
-                            <select class="material-picker-source" name="material_ids[]" data-stock-in-material data-material-suggestion-source required tabindex="-1" aria-hidden="true">
+                            <select class="material-picker-source" name="material_ids[]" data-stock-in-material data-material-suggestion-source data-invalid-focus-target="[data-material-combobox-input]" required tabindex="-1" aria-hidden="true">
                                 <option value="" disabled selected>Select material</option>
                                 <?php foreach ($materials as $material): ?>
                                 <option value="<?php echo (int)$material['id']; ?>" data-material-unit="<?php echo htmlspecialchars((string)$material['unit'], ENT_QUOTES, 'UTF-8'); ?>" data-whole-number="<?php echo material_stock_unit_requires_whole_number((string)$material['unit']) ? 'true' : 'false'; ?>" data-current-stock="<?php echo htmlspecialchars((string)($material['physical_quantity'] ?? 0), ENT_QUOTES, 'UTF-8'); ?>" data-maximum-stock="<?php echo htmlspecialchars((string)($material['maximum_stock_level'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars((string)$material['material_code'] . ' | ' . (string)$material['material_name'] . ' | ' . (string)$material['unit']); ?></option>
                                 <?php endforeach; ?>
                             </select>
+                            <small class="shared-field-error shared-field-error--reserved" data-stock-in-material-error aria-live="polite" hidden></small>
                         </div>
                         <div class="input-group">
                             <label>Expected Qty <span class="required-indicator" aria-hidden="true">*</span></label>
@@ -187,17 +197,20 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <input name="expected_quantities[]" type="number" min="0.01" max="<?php echo htmlspecialchars(material_stock_decimal_max()); ?>" step="0.01" inputmode="decimal" data-stock-in-quantity required>
                                 <span data-stock-in-unit>Unit</span>
                             </div>
-                            <small class="material-stock-limit-warning" data-stock-limit-warning hidden></small>
+                            <small class="material-stock-limit-warning shared-field-feedback--reserved" data-stock-limit-warning aria-live="polite"></small>
                         </div>
                         <button type="button" class="material-row-remove" data-stock-in-row-remove aria-label="Remove material">&times;</button>
                     </div>
                 </template>
 
                 <div class="material-delivery-action-bar">
-                    <button type="button" class="btn-secondary" data-stock-in-add>+ Add Material</button>
+                    <div class="material-delivery-action-bar__start">
+                        <button type="button" class="btn-secondary" data-stock-in-add>+ Add Material</button>
+                        <small class="material-delivery-draft-status" data-stock-in-draft-status role="status" aria-live="polite" hidden></small>
+                    </div>
                     <div class="material-delivery-action-bar__submit">
                         <button type="button" class="btn-secondary" data-stock-in-clear disabled>Clear Form</button>
-                        <button type="submit" class="btn-primary" data-stock-in-submit disabled>Send for Verification</button>
+                        <button type="submit" class="btn-primary" data-stock-in-submit<?php echo $deliveryReady ? '' : ' disabled'; ?>>Send for Verification</button>
                     </div>
                 </div>
             </form>

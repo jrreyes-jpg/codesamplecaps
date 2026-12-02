@@ -8,15 +8,22 @@
         if (field) touched.add(field);
     }
 
-    function bind(field) {
+    function bind(field, onBlur) {
         if (!field || bound.has(field)) return;
         bound.add(field);
-        field.addEventListener('blur', function () { mark(field); });
+        field.addEventListener('blur', function () {
+            mark(field);
+            if (typeof onBlur === 'function') onBlur(field);
+        });
     }
 
     function shouldShow(field) {
         return Boolean(field && touched.has(field));
     }
 
-    window.EdgeValidationTiming = Object.freeze({ bind, mark, shouldShow });
+    function clear(field) {
+        if (field) touched.delete(field);
+    }
+
+    window.EdgeValidationTiming = Object.freeze({ bind, mark, shouldShow, clear });
 })();

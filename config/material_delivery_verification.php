@@ -106,13 +106,19 @@ if (!function_exists('material_delivery_verification_create_batch')) {
         if ($supplierName === '') {
             throw new RuntimeException('Enter supplier name.');
         }
-        if ($textLength($supplierName) > 180 || !preg_match('/^[\p{L}\p{N} &.,-]+$/u', $supplierName)) {
+        if ($textLength(preg_replace('/\s+/u', '', $supplierName) ?? '') < 2) {
+            throw new RuntimeException('Supplier name must have at least 2 characters.');
+        }
+        if ($textLength($supplierName) > 180 || !preg_match('/^[\p{L}\p{N} &.,-]+$/u', $supplierName) || !preg_match('/[\p{L}\p{N}]/u', $supplierName)) {
             throw new RuntimeException('Supplier may use letters, numbers, spaces, &, period, dash, and comma only.');
         }
         if ($receiptNo === '') {
             throw new RuntimeException('Enter delivery receipt number.');
         }
-        if ($textLength($receiptNo) > 120 || !preg_match('/^[\p{L}\p{N}\/-]+$/u', $receiptNo)) {
+        if ($textLength(preg_replace('/\s+/u', '', $receiptNo) ?? '') < 3) {
+            throw new RuntimeException('DR number must have at least 3 characters.');
+        }
+        if ($textLength($receiptNo) > 120 || !preg_match('/^[\p{L}\p{N}\/-]+$/u', $receiptNo) || !preg_match('/[\p{L}\p{N}]/u', $receiptNo)) {
             throw new RuntimeException('DR number may use letters, numbers, dash, and slash only.');
         }
         if ($textLength($adminNotes) > 500 || preg_match('/\p{C}/u', $adminNotes)) {

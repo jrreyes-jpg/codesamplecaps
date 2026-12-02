@@ -11,9 +11,19 @@
         return field;
     };
 
-    const focusFirstInvalid = function (form) {
-        return focus(form?.querySelector(':invalid:not(:disabled)'));
+    const resolveVisibleField = function (field) {
+        const selector = field?.dataset.invalidFocusTarget;
+        if (!selector) return field;
+        return field.closest('[data-invalid-focus-scope]')?.querySelector(selector) || field;
     };
 
-    window.EdgeFormValidation = { focus, focusFirstInvalid };
+    const focusFirstInvalid = function (form) {
+        return focus(resolveVisibleField(form?.querySelector(':invalid:not(:disabled)')));
+    };
+
+    window.EdgeFormValidation = Object.freeze({
+        ...(window.EdgeFormValidation || {}),
+        focus,
+        focusFirstInvalid,
+    });
 }());

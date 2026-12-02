@@ -362,7 +362,7 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/form-validation/css/form-validation.css?v=20261202-1',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css',
-    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261202-6',
+    '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261202-7',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',

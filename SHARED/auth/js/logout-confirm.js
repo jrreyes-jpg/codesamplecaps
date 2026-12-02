@@ -16,7 +16,7 @@
     modal.innerHTML = [
         '<div class="shared-logout-confirm__panel" role="dialog" aria-modal="true" aria-labelledby="sharedLogoutConfirmTitle">',
         '<h2 id="sharedLogoutConfirmTitle">Log out?</h2>',
-        '<p>Are you sure you want to log out of your account?</p>',
+        '<p data-logout-confirm-message>Are you sure you want to log out of your account?</p>',
         '<p class="shared-logout-confirm__error" data-logout-confirm-error role="alert" hidden></p>',
         '<div class="shared-logout-confirm__actions">',
         '<button type="button" class="shared-logout-confirm__cancel" data-logout-confirm-cancel>Cancel</button>',
@@ -36,6 +36,10 @@
     var showModal = function (logoutUrl) {
         pendingLogoutUrl = logoutUrl;
         var errorBox = modal.querySelector('[data-logout-confirm-error]');
+        var messageBox = modal.querySelector('[data-logout-confirm-message]');
+        var messageDetail = { message: 'Are you sure you want to log out of your account?' };
+        window.dispatchEvent(new CustomEvent('edge:logout-confirm-open', { detail: messageDetail }));
+        messageBox.textContent = messageDetail.message;
         errorBox.hidden = true;
         errorBox.textContent = '';
         modal.hidden = false;

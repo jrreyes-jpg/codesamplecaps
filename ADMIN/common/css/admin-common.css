@@ -1351,6 +1351,18 @@ tbody tr:hover {
     background: #b91c1c;
 }
 
+/* Light red para sa action na may confirmation pa. */
+.btn-danger-soft {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+    box-shadow: none;
+}
+
+.btn-danger-soft:hover {
+    background: #fee2e2;
+}
+
 .btn-restore {
     background: #dcfce7;
     color: #166534;

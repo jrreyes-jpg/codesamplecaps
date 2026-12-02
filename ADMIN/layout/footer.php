@@ -10,7 +10,7 @@ $sharedAdminJsFiles = [
     '/codesamplecaps/SHARED/header/core/operations-header.js?v=20261103-2',
     '/codesamplecaps/SHARED/toast/js/toast.js',
     '/codesamplecaps/SHARED/auth/js/session-timeout.js',
-    '/codesamplecaps/SHARED/auth/js/logout-confirm.js',
+    '/codesamplecaps/SHARED/auth/js/logout-confirm.js?v=20261202-1',
 ];
 
 $adminJsFiles = array_values(array_unique(array_merge($sharedAdminJsFiles, $adminJsFiles)));

@@ -13,9 +13,12 @@
     const clearModal = document.querySelector('[data-stock-in-clear-modal]');
     const clearCloseButton = clearModal?.querySelector('[data-stock-in-clear-close]');
     const clearConfirmButton = clearModal?.querySelector('[data-stock-in-clear-confirm]');
+    const draftStatus = form?.querySelector('[data-stock-in-draft-status]');
     const maximumRows = 50;
-    const draftStorageKey = 'admin_material_delivery_draft';
+    const draftStorageKey = 'admin_material_delivery_draft:' + (form?.dataset.draftScope || 'guest');
     let confirmed = false;
+    let submitAttempted = false;
+    let allowPageLeave = false;
 
     if (!form || !modal || !rowsContainer || !rowTemplate || !addButton || !formSubmitButton || !clearButton || !closeButton || !submitButton || !clearModal || !clearCloseButton || !clearConfirmButton) return;
 
@@ -30,6 +33,34 @@
         onClose: function () { document.body.classList.remove('material-create-modal-open'); },
     });
 
+    function shouldShowValidation(field) {
+        return submitAttempted || window.EdgeValidationTiming.shouldShow(field);
+    }
+
+    function hasValue(field) {
+        return String(field?.value || '').trim() !== '';
+    }
+
+    function bindStaticValidation() {
+        ['receipt_no', 'supplier_name', 'delivery_date', 'remarks'].forEach(function (name) {
+            window.EdgeValidationTiming.bind(form.elements[name], updateSubmitState);
+        });
+    }
+
+    function bindRowValidation(row) {
+        const select = row.querySelector('[data-stock-in-material]');
+        const materialInput = row.querySelector('[data-material-combobox-input]');
+        const quantity = row.querySelector('[data-stock-in-quantity]');
+        window.EdgeValidationTiming.bind(quantity, updateSubmitState);
+        if (materialInput && materialInput.dataset.validationTimingBound !== 'true') {
+            materialInput.dataset.validationTimingBound = 'true';
+            materialInput.addEventListener('blur', function () {
+                window.EdgeValidationTiming.mark(select);
+                updateSubmitState();
+            });
+        }
+    }
+
     function hasEnteredDetails() {
         const rows = Array.from(rowsContainer.querySelectorAll('[data-stock-in-row]'));
         return form.elements.receipt_no.value.trim() !== ''
@@ -42,6 +73,20 @@
             });
     }
 
+    function showFieldError(field, message) {
+        const errorBox = form.querySelector('[data-stock-in-error="' + field.name + '"]');
+        const showState = shouldShowValidation(field);
+        const showError = showState && message !== '';
+        const showValid = showState && message === '' && hasValue(field);
+        field.classList.toggle('shared-field-invalid', showError);
+        field.classList.toggle('shared-field-valid', showValid);
+        field.setAttribute('aria-invalid', showError ? 'true' : 'false');
+        if (errorBox) {
+            errorBox.textContent = showError ? message : '';
+            errorBox.hidden = !showError;
+        }
+    }
+
     function validateStaticFields() {
         const receipt = form.elements.receipt_no;
         const supplier = form.elements.supplier_name;
@@ -50,20 +95,29 @@
         const receiptValue = receipt.value.trim();
         const supplierValue = supplier.value.trim();
 
-        receipt.setCustomValidity(receiptValue !== '' && !/^[\p{L}\p{N}/-]+$/u.test(receiptValue)
-            ? 'Use letters, numbers, dash, and slash only.'
-            : '');
-        supplier.setCustomValidity(supplierValue !== '' && !/^[\p{L}\p{N} &.,-]+$/u.test(supplierValue)
-            ? 'Use letters, numbers, spaces, &, period, dash, and comma only.'
-            : '');
-        notes.setCustomValidity(/\p{C}/u.test(notes.value)
-            ? 'Enter valid note text only.'
-            : '');
-        deliveryDate.setCustomValidity(
-            deliveryDate.value !== '' && (deliveryDate.value < deliveryDate.min || deliveryDate.value > deliveryDate.max)
-                ? 'Choose a date within the last 30 days, up to today.'
-                : ''
-        );
+        let receiptError = '';
+        if (receiptValue === '') receiptError = 'Enter the DR number.';
+        else if (window.EdgeFormValidation.countNonSpaceCharacters(receiptValue) < 3) receiptError = 'Enter at least 3 characters.';
+        else if (!/^[\p{L}\p{N}/-]+$/u.test(receiptValue) || !/[\p{L}\p{N}]/u.test(receiptValue)) receiptError = 'Use letters, numbers, dash, and slash only.';
+
+        let supplierError = '';
+        if (supplierValue === '') supplierError = 'Enter the supplier name.';
+        else if (window.EdgeFormValidation.countNonSpaceCharacters(supplierValue) < 2) supplierError = 'Enter at least 2 characters.';
+        else if (!/^[\p{L}\p{N} &.,-]+$/u.test(supplierValue) || !/[\p{L}\p{N}]/u.test(supplierValue)) supplierError = 'Include a letter or number. Spaces, &, period, dash, and comma are allowed.';
+
+        const notesError = /\p{C}/u.test(notes.value) ? 'Enter valid note text only.' : '';
+        let dateError = '';
+        if (deliveryDate.value === '') dateError = 'Choose the delivery date.';
+        else if (deliveryDate.value < deliveryDate.min || deliveryDate.value > deliveryDate.max) dateError = 'Choose a date within the last 30 days, up to today.';
+
+        receipt.setCustomValidity(receiptError);
+        supplier.setCustomValidity(supplierError);
+        notes.setCustomValidity(notesError);
+        deliveryDate.setCustomValidity(dateError);
+        showFieldError(receipt, receiptError);
+        showFieldError(supplier, supplierError);
+        showFieldError(notes, notesError);
+        showFieldError(deliveryDate, dateError);
     }
 
     function validateRows() {
@@ -77,15 +131,55 @@
         rows.forEach(function (row) {
             const select = row.querySelector('[data-stock-in-material]');
             const quantity = row.querySelector('[data-stock-in-quantity]');
+            const quantityControl = row.querySelector('.material-quantity-control');
             const option = select?.options[select.selectedIndex];
             const wholeNumber = option?.dataset.wholeNumber === 'true';
             const quantityValue = Number(quantity?.value || 0);
             select?.setCustomValidity(select.value && counts.get(select.value) > 1
                 ? 'Do not add the same material twice.'
                 : '');
-            quantity?.setCustomValidity(quantity.value !== '' && wholeNumber && !Number.isInteger(quantityValue)
-                ? 'Use a whole number for this unit.'
-                : '');
+            const materialError = select?.value
+                ? (counts.get(select.value) > 1 ? 'Do not add the same material twice.' : '')
+                : 'Select a material.';
+            const materialErrorBox = row.querySelector('[data-stock-in-material-error]');
+            const materialInput = row.querySelector('[data-material-combobox-input]');
+            const showMaterialState = shouldShowValidation(select);
+            const showMaterialError = showMaterialState && materialError !== '';
+            const showMaterialValid = showMaterialState && materialError === '' && Boolean(select?.value);
+            materialInput?.classList.toggle('shared-field-invalid', showMaterialError);
+            materialInput?.classList.toggle('shared-field-valid', showMaterialValid);
+            if (materialInput) materialInput.setAttribute('aria-invalid', showMaterialError ? 'true' : 'false');
+            if (materialErrorBox) {
+                materialErrorBox.textContent = showMaterialError ? materialError : '';
+                materialErrorBox.hidden = !showMaterialError;
+            }
+            let quantityError = '';
+            if (quantity) {
+                if (quantity.value === '' && !quantity.validity.badInput) {
+                    quantityError = 'Enter the expected quantity.';
+                } else if (quantity.validity.badInput || !Number.isFinite(quantityValue) || quantityValue <= 0) {
+                    quantityError = 'Enter a valid quantity greater than zero.';
+                } else if (quantityValue > Number(quantity.max)) {
+                    quantityError = 'Quantity is above the allowed limit.';
+                } else if (wholeNumber && !Number.isInteger(quantityValue)) {
+                    quantityError = 'Use a whole number for ' + (option?.dataset.materialUnit || 'this unit') + '.';
+                } else if (!wholeNumber && quantity.validity.stepMismatch) {
+                    quantityError = 'Use up to 2 decimal places.';
+                }
+            }
+            quantity?.setCustomValidity(quantityError);
+            const feedback = row.querySelector('[data-stock-limit-warning]');
+            const showQuantityState = shouldShowValidation(quantity);
+            const showQuantityError = showQuantityState && quantityError !== '';
+            const showQuantityValid = showQuantityState && quantityError === '' && hasValue(quantity);
+            if (feedback) {
+                feedback.classList.toggle('is-error', showQuantityError);
+                if (showQuantityError) feedback.textContent = quantityError;
+            }
+            quantity?.classList.remove('shared-field-invalid', 'shared-field-valid');
+            quantityControl?.classList.toggle('shared-field-invalid', showQuantityError);
+            quantityControl?.classList.toggle('shared-field-valid', showQuantityValid);
+            if (quantity) quantity.setAttribute('aria-invalid', showQuantityError ? 'true' : 'false');
         });
 
         addButton.disabled = rows.length >= maximumRows;
@@ -95,36 +189,11 @@
 
     function updateSubmitState() {
         validateStaticFields();
-        const rows = validateRows();
-        const receiptValue = form.elements.receipt_no.value.trim();
-        const supplierValue = form.elements.supplier_name.value.trim();
-        const deliveryDate = form.elements.delivery_date;
-        const notesValue = form.elements.remarks.value;
-        const staticFieldsReady = /^[\p{L}\p{N}/-]+$/u.test(receiptValue)
-            && /^[\p{L}\p{N} &.,-]+$/u.test(supplierValue)
-            && deliveryDate.value !== ''
-            && deliveryDate.value >= deliveryDate.min
-            && deliveryDate.value <= deliveryDate.max
-            && !/\p{C}/u.test(notesValue);
-        const selectedMaterialIds = rows.map(function (row) {
-            return row.querySelector('[data-stock-in-material]').value;
-        }).filter(Boolean);
-        const materialsAreUnique = new Set(selectedMaterialIds).size === selectedMaterialIds.length;
-        const materialsReady = rows.length > 0 && materialsAreUnique && rows.every(function (row) {
-            const material = row.querySelector('[data-stock-in-material]');
-            const quantity = row.querySelector('[data-stock-in-quantity]');
-            const option = material.options[material.selectedIndex];
-            const quantityValue = Number(quantity.value);
-            const wholeNumber = option?.dataset.wholeNumber === 'true';
-            return material.value !== ''
-                && quantity.value !== ''
-                && Number.isFinite(quantityValue)
-                && quantityValue > 0
-                && quantityValue <= Number(quantity.max)
-                && (!wholeNumber || Number.isInteger(quantityValue));
-        });
-        formSubmitButton.disabled = form.dataset.deliveryReady !== 'true' || !staticFieldsReady || !materialsReady;
-        clearButton.disabled = !hasEnteredDetails();
+        validateRows();
+        formSubmitButton.disabled = form.dataset.deliveryReady !== 'true';
+        const hasDraft = hasEnteredDetails();
+        clearButton.disabled = !hasDraft;
+        clearButton.classList.toggle('btn-danger-soft', hasDraft);
     }
 
     function saveDraft() {
@@ -154,9 +223,9 @@
             draft = JSON.parse(sessionStorage.getItem(draftStorageKey) || 'null');
         } catch (error) {
             sessionStorage.removeItem(draftStorageKey);
-            return;
+            return false;
         }
-        if (!draft || !Array.isArray(draft.rows)) return;
+        if (!draft || !Array.isArray(draft.rows)) return false;
 
         form.elements.receipt_no.value = draft.receiptNo || '';
         form.elements.supplier_name.value = draft.supplierName || '';
@@ -180,6 +249,7 @@
             row.querySelector('[data-stock-in-quantity]').value = savedRow.quantity || '';
             updateRow(row);
         });
+        return hasEnteredDetails();
     }
 
     function updateRow(row) {
@@ -202,7 +272,6 @@
             const delivery = Number(quantityInput?.value || 0);
             const projected = current + delivery;
             const overLimit = maximum > 0 && delivery > 0 && projected > maximum;
-            warning.hidden = !overLimit;
             warning.textContent = overLimit
                 ? 'Warning: projected stock is ' + projected.toLocaleString() + ' ' + unit + ', above the ' + maximum.toLocaleString() + ' maximum.'
                 : '';
@@ -220,8 +289,15 @@
         });
     }
 
-    restoreDraft();
-    rowsContainer.querySelectorAll('[data-stock-in-row]').forEach(updateRow);
+    bindStaticValidation();
+    if (restoreDraft() && draftStatus) {
+        draftStatus.textContent = 'Draft restored.';
+        draftStatus.hidden = false;
+    }
+    rowsContainer.querySelectorAll('[data-stock-in-row]').forEach(function (row) {
+        bindRowValidation(row);
+        updateRow(row);
+    });
     refreshRemoveButtons();
     updateSubmitState();
 
@@ -231,6 +307,7 @@
         const row = fragment.querySelector('[data-stock-in-row]');
         rowsContainer.appendChild(fragment);
         window.EdgeMaterialSuggestions?.bind(row);
+        bindRowValidation(row);
         updateRow(row);
         refreshRemoveButtons();
         updateSubmitState();
@@ -240,6 +317,7 @@
 
     rowsContainer.addEventListener('change', function (event) {
         if (!event.target.matches('[data-stock-in-material]')) return;
+        window.EdgeValidationTiming.mark(event.target);
         updateRow(event.target.closest('[data-stock-in-row]'));
         updateSubmitState();
         saveDraft();
@@ -273,12 +351,15 @@
     form.addEventListener('submit', function (event) {
         if (confirmed) {
             confirmed = false;
+            allowPageLeave = true;
             return;
         }
         updateSubmitState();
         if (!form.checkValidity()) {
             event.preventDefault();
-            form.reportValidity();
+            submitAttempted = true;
+            updateSubmitState();
+            window.EdgeFormValidation.focusFirstInvalid(form);
             return;
         }
 
@@ -292,6 +373,7 @@
     closeButton.addEventListener('click', closeModal);
     submitButton.addEventListener('click', function () {
         confirmed = true;
+        allowPageLeave = true;
         sessionStorage.removeItem(draftStorageKey);
         form.requestSubmit();
     });
@@ -312,10 +394,46 @@
         rowsContainer.replaceChildren(rowTemplate.content.cloneNode(true));
         const row = rowsContainer.querySelector('[data-stock-in-row]');
         window.EdgeMaterialSuggestions?.bind(row);
+        bindRowValidation(row);
+        submitAttempted = false;
+        ['receipt_no', 'supplier_name', 'delivery_date', 'remarks'].forEach(function (name) {
+            window.EdgeValidationTiming.clear(form.elements[name]);
+        });
         updateRow(row);
         refreshRemoveButtons();
         updateSubmitState();
         clearModalController?.close();
         form.elements.receipt_no.focus();
+    });
+
+    document.addEventListener('click', function (event) {
+        const link = event.target.closest('a[href]');
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        try {
+            const destination = new URL(link.href, window.location.href);
+            if (destination.origin === window.location.origin && destination.pathname !== '/codesamplecaps/LOGIN/php/logout.php') {
+                saveDraft();
+                allowPageLeave = true;
+            }
+        } catch (error) {
+            // Huwag pigilan ang link kapag hindi mabasa ang address.
+        }
+    });
+
+    window.addEventListener('beforeunload', function (event) {
+        if (allowPageLeave || !hasEnteredDetails()) return;
+        saveDraft();
+        event.preventDefault();
+        event.returnValue = '';
+    });
+
+    window.addEventListener('edge:logout-complete', function () {
+        allowPageLeave = true;
+    });
+
+    window.addEventListener('edge:logout-confirm-open', function (event) {
+        if (!hasEnteredDetails() || !event.detail) return;
+        saveDraft();
+        event.detail.message = 'Your unsent delivery form is saved as draft. Continue to log out?';
     });
 }());

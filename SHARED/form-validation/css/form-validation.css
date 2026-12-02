@@ -5,6 +5,12 @@
     outline-color: rgba(220, 38, 38, 0.14) !important;
 }
 
+.shared-field-valid,
+.shared-field-valid:focus {
+    border-color: #16a34a !important;
+    outline-color: rgba(22, 163, 74, 0.14) !important;
+}
+
 .shared-field-error {
     display: block;
     margin-top: 4px;
@@ -27,4 +33,10 @@
 .shared-field-error.shared-field-error--reserved[hidden] {
     display: block;
     visibility: hidden;
+}
+
+/* Space para sa error o warning sa isang field. */
+.shared-field-feedback--reserved {
+    display: block;
+    min-height: 1.4em;
 }

@@ -314,6 +314,12 @@
     background: #dcfce7;
 }
 
+.material-combobox__list button:disabled {
+    background: #f8fafc;
+    color: #b45309;
+    cursor: not-allowed;
+}
+
 .material-combobox__empty {
     color: #64748b;
 }

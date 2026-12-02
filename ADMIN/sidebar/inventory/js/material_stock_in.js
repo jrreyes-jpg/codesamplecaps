@@ -13,14 +13,27 @@
     const clearModal = document.querySelector('[data-stock-in-clear-modal]');
     const clearCloseButton = clearModal?.querySelector('[data-stock-in-clear-close]');
     const clearConfirmButton = clearModal?.querySelector('[data-stock-in-clear-confirm]');
+    const detailsModal = document.querySelector('[data-delivery-details-modal]');
+    const detailsCloseButton = detailsModal?.querySelector('[data-delivery-details-close]');
+    const detailsContent = detailsModal?.querySelector('[data-delivery-details-content]');
+    const detailsTitle = detailsModal?.querySelector('[data-delivery-details-title]');
+    const actionModal = document.querySelector('[data-delivery-action-modal]');
+    const actionModalTitle = actionModal?.querySelector('[data-delivery-action-title]');
+    const actionModalMessage = actionModal?.querySelector('[data-delivery-action-message]');
+    const actionModalClose = actionModal?.querySelector('[data-delivery-action-close]');
+    const actionModalConfirm = actionModal?.querySelector('[data-delivery-action-confirm]');
     const draftStatus = form?.querySelector('[data-stock-in-draft-status]');
     const maximumRows = 50;
     const draftStorageKey = 'admin_material_delivery_draft:' + (form?.dataset.draftScope || 'guest');
     let confirmed = false;
     let submitAttempted = false;
     let allowPageLeave = false;
+    let receiptCheckTimer = 0;
+    let receiptCheckRequest = 0;
+    let duplicateReceiptValue = '';
+    let pendingDeliveryActionForm = null;
 
-    if (!form || !modal || !rowsContainer || !rowTemplate || !addButton || !formSubmitButton || !clearButton || !closeButton || !submitButton || !clearModal || !clearCloseButton || !clearConfirmButton) return;
+    if (!form || !modal || !rowsContainer || !rowTemplate || !addButton || !formSubmitButton || !clearButton || !closeButton || !submitButton || !clearModal || !clearCloseButton || !clearConfirmButton || !detailsModal || !detailsCloseButton || !detailsContent || !detailsTitle || !actionModal || !actionModalTitle || !actionModalMessage || !actionModalClose || !actionModalConfirm) return;
 
     const modalController = window.SharedModalController?.create({
         modal: modal,
@@ -31,6 +44,24 @@
         modal: clearModal,
         onOpen: function () { document.body.classList.add('material-create-modal-open'); },
         onClose: function () { document.body.classList.remove('material-create-modal-open'); },
+    });
+    const detailsModalController = window.SharedModalController?.create({
+        modal: detailsModal,
+        onOpen: function () { document.body.classList.add('material-create-modal-open'); },
+        onClose: function () {
+            document.body.classList.remove('material-create-modal-open');
+            detailsTitle.textContent = 'Receipt Details';
+            detailsModal.querySelector('.material-delivery-details-modal__panel')?.classList.remove('is-editing');
+            detailsContent.replaceChildren();
+        },
+    });
+    const actionModalController = window.SharedModalController?.create({
+        modal: actionModal,
+        onOpen: function () { document.body.classList.add('material-create-modal-open'); },
+        onClose: function () {
+            document.body.classList.remove('material-create-modal-open');
+            pendingDeliveryActionForm = null;
+        },
     });
 
     function shouldShowValidation(field) {
@@ -45,6 +76,8 @@
         ['receipt_no', 'supplier_name', 'delivery_date', 'remarks'].forEach(function (name) {
             window.EdgeValidationTiming.bind(form.elements[name], updateSubmitState);
         });
+        form.elements.receipt_no.addEventListener('input', scheduleReceiptCheck);
+        form.elements.receipt_no.addEventListener('blur', function () { scheduleReceiptCheck(true); });
     }
 
     function bindRowValidation(row) {
@@ -99,6 +132,7 @@
         if (receiptValue === '') receiptError = 'Enter the DR number.';
         else if (window.EdgeFormValidation.countNonSpaceCharacters(receiptValue) < 3) receiptError = 'Enter at least 3 characters.';
         else if (!/^[\p{L}\p{N}/-]+$/u.test(receiptValue) || !/[\p{L}\p{N}]/u.test(receiptValue)) receiptError = 'Use letters, numbers, dash, and slash only.';
+        else if (receiptValue.toLocaleLowerCase() === duplicateReceiptValue) receiptError = 'This DR number already exists.';
 
         let supplierError = '';
         if (supplierValue === '') supplierError = 'Enter the supplier name.';
@@ -133,14 +167,15 @@
             const quantity = row.querySelector('[data-stock-in-quantity]');
             const quantityControl = row.querySelector('.material-quantity-control');
             const option = select?.options[select.selectedIndex];
+            const pendingMaterial = option?.dataset.pendingVerification === 'true';
             const wholeNumber = option?.dataset.wholeNumber === 'true';
             const quantityValue = Number(quantity?.value || 0);
-            select?.setCustomValidity(select.value && counts.get(select.value) > 1
-                ? 'Do not add the same material twice.'
-                : '');
-            const materialError = select?.value
-                ? (counts.get(select.value) > 1 ? 'Do not add the same material twice.' : '')
-                : 'Select a material.';
+            const materialError = !select?.value
+                ? 'Select a material.'
+                : (pendingMaterial
+                    ? 'This material is pending Clerk verification.'
+                    : (counts.get(select.value) > 1 ? 'Do not add the same material twice.' : ''));
+            select?.setCustomValidity(materialError);
             const materialErrorBox = row.querySelector('[data-stock-in-material-error]');
             const materialInput = row.querySelector('[data-material-combobox-input]');
             const showMaterialState = shouldShowValidation(select);
@@ -194,6 +229,36 @@
         const hasDraft = hasEnteredDetails();
         clearButton.disabled = !hasDraft;
         clearButton.classList.toggle('btn-danger-soft', hasDraft);
+    }
+
+    function scheduleReceiptCheck(runNow) {
+        window.clearTimeout(receiptCheckTimer);
+        const receipt = form.elements.receipt_no;
+        const value = receipt.value.trim();
+        duplicateReceiptValue = '';
+        updateSubmitState();
+        if (window.EdgeFormValidation.countNonSpaceCharacters(value) < 3
+            || !/^[\p{L}\p{N}/-]+$/u.test(value)) return;
+        const requestId = ++receiptCheckRequest;
+        const check = function () {
+            fetch('/codesamplecaps/ADMIN/sidebar/inventory/php/check_delivery_receipt.php?receipt_no=' + encodeURIComponent(value), {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            })
+                .then(function (response) { return response.ok ? response.json() : Promise.reject(); })
+                .then(function (result) {
+                    if (requestId !== receiptCheckRequest || receipt.value.trim() !== value) return;
+                    duplicateReceiptValue = result.exists ? value.toLocaleLowerCase() : '';
+                    if (result.exists) window.EdgeValidationTiming.mark(receipt);
+                    updateSubmitState();
+                })
+                .catch(function () {
+                    // Server validation pa rin ang huling proteksyon.
+                });
+        };
+        if (runNow) check();
+        else receiptCheckTimer = window.setTimeout(check, 300);
     }
 
     function saveDraft() {
@@ -294,6 +359,7 @@
         draftStatus.textContent = 'Draft restored.';
         draftStatus.hidden = false;
     }
+    scheduleReceiptCheck();
     rowsContainer.querySelectorAll('[data-stock-in-row]').forEach(function (row) {
         bindRowValidation(row);
         updateRow(row);
@@ -406,9 +472,9 @@
         form.elements.receipt_no.focus();
     });
 
-    document.addEventListener('click', function (event) {
+    window.addEventListener('click', function (event) {
         const link = event.target.closest('a[href]');
-        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (!link || link.target === '_blank' || link.hasAttribute('download') || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         try {
             const destination = new URL(link.href, window.location.href);
             if (destination.origin === window.location.origin && destination.pathname !== '/codesamplecaps/LOGIN/php/logout.php') {
@@ -418,7 +484,7 @@
         } catch (error) {
             // Huwag pigilan ang link kapag hindi mabasa ang address.
         }
-    });
+    }, true);
 
     window.addEventListener('beforeunload', function (event) {
         if (allowPageLeave || !hasEnteredDetails()) return;
@@ -436,4 +502,69 @@
         saveDraft();
         event.detail.message = 'Your unsent delivery form is saved as draft. Continue to log out?';
     });
+
+    document.addEventListener('click', function (event) {
+        const toggle = event.target.closest('[data-delivery-details-toggle]');
+        if (!toggle) return;
+        const template = document.getElementById(toggle.dataset.deliveryDetailsTemplate || '');
+        if (!(template instanceof HTMLTemplateElement)) return;
+        detailsContent.replaceChildren(template.content.cloneNode(true));
+        detailsTitle.textContent = 'Receipt Details';
+        detailsModalController?.open({ trigger: toggle, focus: detailsCloseButton });
+    });
+    detailsContent.addEventListener('click', function (event) {
+        const editToggle = event.target.closest('[data-delivery-edit-toggle]');
+        if (editToggle) {
+            const editForm = detailsContent.querySelector('[data-delivery-edit-form]');
+            const detailsView = detailsContent.querySelector('[data-delivery-details-view]');
+            if (!editForm || !detailsView) return;
+            detailsView.hidden = true;
+            editForm.hidden = false;
+            detailsTitle.textContent = 'Edit Receipt';
+            detailsModal.querySelector('.material-delivery-details-modal__panel')?.classList.add('is-editing');
+            editForm.querySelector('input:not([type="hidden"])')?.focus();
+            return;
+        }
+
+        const editCancel = event.target.closest('[data-delivery-edit-cancel]');
+        if (editCancel) {
+            const editForm = detailsContent.querySelector('[data-delivery-edit-form]');
+            const detailsView = detailsContent.querySelector('[data-delivery-details-view]');
+            if (!editForm || !detailsView) return;
+            editForm.hidden = true;
+            detailsView.hidden = false;
+            detailsTitle.textContent = 'Receipt Details';
+            detailsModal.querySelector('.material-delivery-details-modal__panel')?.classList.remove('is-editing');
+            detailsContent.querySelector('[data-delivery-edit-toggle]')?.focus();
+            return;
+        }
+
+        const cancelButton = event.target.closest('[data-delivery-cancel-open]');
+        if (!cancelButton || cancelButton.disabled) return;
+        pendingDeliveryActionForm = detailsContent.querySelector('[data-delivery-cancel-form]');
+        actionModalTitle.textContent = 'Void this receipt entry?';
+        actionModalMessage.textContent = 'Use this only if the receipt was entered by mistake. The record will remain in history.';
+        actionModalConfirm.textContent = 'Void Receipt';
+        actionModalConfirm.classList.add('btn-danger');
+        actionModalController?.open({ trigger: cancelButton, focus: actionModalClose });
+    });
+    detailsContent.addEventListener('submit', function (event) {
+        const editForm = event.target.closest('[data-delivery-edit-form]');
+        if (!editForm) return;
+        event.preventDefault();
+        if (!editForm.reportValidity()) return;
+        pendingDeliveryActionForm = editForm;
+        actionModalTitle.textContent = 'Save receipt changes?';
+        actionModalMessage.textContent = 'The Clerk will see the updated pending details.';
+        actionModalConfirm.textContent = 'Save Changes';
+        actionModalConfirm.classList.remove('btn-danger');
+        actionModalController?.open({ trigger: editForm.querySelector('button[type="submit"]'), focus: actionModalClose });
+    });
+    actionModalClose.addEventListener('click', function () { actionModalController?.close(); });
+    actionModalConfirm.addEventListener('click', function () {
+        if (!pendingDeliveryActionForm) return;
+        allowPageLeave = true;
+        HTMLFormElement.prototype.submit.call(pendingDeliveryActionForm);
+    });
+    detailsCloseButton.addEventListener('click', function () { detailsModalController?.close(); });
 }());

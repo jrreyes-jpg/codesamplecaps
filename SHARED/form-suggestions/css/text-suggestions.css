@@ -1,0 +1,77 @@
+.shared-text-suggestion {
+    position: relative;
+    display: block;
+    min-width: 0;
+}
+
+.shared-text-suggestion input {
+    padding-right: 48px !important;
+}
+
+.shared-text-suggestion__toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 46px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: #526784;
+    cursor: pointer;
+}
+
+.shared-text-suggestion__toggle::before {
+    content: '';
+    position: absolute;
+    top: 12px;
+    left: 13px;
+    width: 13px;
+    height: 13px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+}
+
+.shared-text-suggestion__toggle::after {
+    content: '';
+    position: absolute;
+    top: 27px;
+    left: 28px;
+    width: 8px;
+    height: 2px;
+    background: currentColor;
+    transform: rotate(45deg);
+}
+
+.shared-text-suggestion__list {
+    position: absolute;
+    z-index: 45;
+    top: calc(100% + 4px);
+    right: 0;
+    left: 0;
+    max-height: 180px;
+    overflow-y: auto;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+}
+
+.shared-text-suggestion__list[hidden] { display: none; }
+
+.shared-text-suggestion__list button,
+.shared-text-suggestion__empty {
+    display: block;
+    width: 100%;
+    padding: 9px 12px;
+    border: 0;
+    background: #ffffff;
+    color: #1e293b;
+    font: inherit;
+    text-align: left;
+}
+
+.shared-text-suggestion__list button { cursor: pointer; }
+.shared-text-suggestion__list button:hover,
+.shared-text-suggestion__list button:focus-visible { background: #dcfce7; color: #166534; outline: 0; }
+.shared-text-suggestion__list button + button { border-top: 1px solid #e2e8f0; }
+.shared-text-suggestion__empty { color: #64748b; }

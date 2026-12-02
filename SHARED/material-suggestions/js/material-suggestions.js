@@ -110,7 +110,7 @@
                 if (input.disabled) return;
                 const query = showAll ? '' : normalize(input.value);
                 const matches = Array.from(source.options).filter(function (option) {
-                    return !option.disabled && (query === '' || normalize(option.textContent).includes(query));
+                    return option.value !== '' && (query === '' || normalize(option.textContent).includes(query));
                 });
                 list.replaceChildren();
                 if (matches.length === 0) {
@@ -123,6 +123,7 @@
                         const button = document.createElement('button');
                         button.type = 'button';
                         button.textContent = option.textContent.trim();
+                        button.disabled = option.disabled;
                         button.classList.toggle('is-selected', option.selected);
                         button.addEventListener('click', function () {
                             source.value = option.value;

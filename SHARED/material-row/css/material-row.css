@@ -25,6 +25,16 @@
     min-width: 0;
 }
 
+/* May nakahandang lugar ang error para hindi gumalaw ang row. */
+.shared-material-cost-row > .shared-material-cost-row__reference,
+.shared-material-cost-row > .shared-material-cost-row__quantity,
+.shared-material-cost-row > .shared-material-cost-row__unit,
+.shared-material-cost-row > .shared-material-cost-row__cost,
+.shared-material-cost-row > .shared-material-cost-row__line-total,
+.shared-material-cost-row > .shared-material-cost-row__name > label:first-child {
+    min-height: 108px;
+}
+
 .shared-material-cost-row__notes[hidden] {
     display: none !important;
 }

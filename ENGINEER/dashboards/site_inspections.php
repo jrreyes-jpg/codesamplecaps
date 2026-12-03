@@ -1613,13 +1613,13 @@ $hasRequestedInspection = $requestedInspectionId > 0 && array_filter(
 ) !== [];
 $engineerPageTitle = 'Site Inspections - Engineer';
 $engineerCssFiles = [
-    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=20261202-5',
+    '/codesamplecaps/ENGINEER/css/site-inspections.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../css/site-inspections.css') ?: 1)),
     '/codesamplecaps/SHARED/dropdown/css/filter-menu.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
     '/codesamplecaps/SHARED/admin_ui/css/surfaces.css?v=20261202-2',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-suggestions/css/material-suggestions.css?v=20261124-13',
-    '/codesamplecaps/SHARED/material-row/css/material-row.css?v=20261124-4',
+    '/codesamplecaps/SHARED/material-row/css/material-row.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/material-row/css/material-row.css') ?: 1)),
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css?v=20261103-2',
     '/codesamplecaps/SHARED/modal/css/modal-scroll-lock.css?v=20261120-1',
     '/codesamplecaps/SHARED/inspection-evidence/css/lightbox.css?v=20261102-1',
@@ -1912,7 +1912,9 @@ require __DIR__ . '/../layout/header.php';
                         <div class="inspection-modal<?php echo $isInspectionDetailsPage ? ' inspection-modal--page is-restoring-tab' : ''; ?>" id="inspectionModal<?php echo $inspectionId; ?>" data-report-submitted="<?php echo $isSubmittedToAdmin ? 'true' : 'false'; ?>"<?php echo $isInspectionDetailsPage ? '' : ' hidden'; ?>>
                             <?php if ($isInspectionDetailsPage): ?>
                                 <div class="inspection-details-navigation">
-                                    <a href="/codesamplecaps/ENGINEER/dashboards/site_inspections.php" class="inspection-details-back">&larr; Back to Site Inspections</a>
+                                    <a href="/codesamplecaps/ENGINEER/dashboards/site_inspections.php" class="inspection-details-back shared-back-button">&larr; Back to Site Inspections</a>
+                                    <h1 class="inspection-details-title shared-list-title">Site Inspection Details</h1>
+                                    <span class="inspection-details-navigation__spacer" aria-hidden="true"></span>
                                 </div>
                             <?php endif; ?>
                             <div class="inspection-modal__panel" role="<?php echo $isInspectionDetailsPage ? 'region' : 'dialog'; ?>"<?php echo $isInspectionDetailsPage ? '' : ' aria-modal="true"'; ?> aria-labelledby="inspectionModalTitle<?php echo $inspectionId; ?>">
@@ -2085,6 +2087,7 @@ require __DIR__ . '/../layout/header.php';
                                         <span class="inspection-findings-check" data-findings-check aria-hidden="true" hidden>&#10003;</span>
                                     </div>
                                     <div class="inspection-findings-feedback">
+                                        <small class="inspection-findings-reminder" data-findings-reminder aria-live="polite" hidden></small>
                                         <small id="engineerFindingsCount<?php echo $inspectionId; ?>" class="inspection-findings-count" data-findings-count>0 / 1000</small>
                                     </div>
                                 </label>
@@ -2220,6 +2223,8 @@ require __DIR__ . '/../layout/header.php';
                                         && trim((string)($item['notes'] ?? '')) === ''
                                         && trim((string)($item['unit'] ?? '')) === ''
                                         && (float)($item['unit_cost'] ?? 0) <= 0;
+                                    $quantityValue = trim((string)($item['quantity'] ?? ''));
+                                    $unitCostValue = trim((string)($item['unit_cost'] ?? ''));
                                     $materialDetailsDisabled = (!$canEditCosting || $isBlankMaterialRow) ? 'disabled' : '';
                                     ?>
                                     <div class="costing-row shared-material-cost-row" data-material-suggestion-scope>
@@ -2280,7 +2285,7 @@ require __DIR__ . '/../layout/header.php';
                                         </div>
                                         <label class="shared-material-cost-row__quantity">
                                             <span>Qty <b aria-hidden="true">*</b></span>
-                                            <input type="text" name="quantity[]" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="1" value="<?php echo htmlspecialchars(site_inspection_format_quantity((float)($item['quantity'] ?? 1), (string)($item['unit'] ?? 'unit')), ENT_QUOTES, 'UTF-8'); ?>" data-costing-decimal required <?php echo $materialDetailsDisabled; ?>>
+                                            <input type="text" name="quantity[]" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="Enter qty" value="<?php echo $isBlankMaterialRow || $quantityValue === '' ? '' : htmlspecialchars(site_inspection_format_quantity((float)$quantityValue, (string)($item['unit'] ?? 'unit')), ENT_QUOTES, 'UTF-8'); ?>" data-costing-decimal required <?php echo $materialDetailsDisabled; ?>>
                                         </label>
                                         <label class="shared-material-cost-row__unit">
                                             <span>Unit <b aria-hidden="true">*</b></span>
@@ -2295,10 +2300,10 @@ require __DIR__ . '/../layout/header.php';
                                         </label>
                                         <label class="shared-material-cost-row__cost">
                                             <span>Estimated Unit Cost (PHP) <b aria-hidden="true">*</b></span>
-                                            <input type="text" name="unit_cost[]" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="0.00" value="<?php echo htmlspecialchars(inquiry_quote_editable_unit_cost($item['unit_cost'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" data-costing-decimal required <?php echo $materialDetailsDisabled; ?>>
+                                            <input type="text" name="unit_cost[]" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="0.00" value="<?php echo $isBlankMaterialRow || $unitCostValue === '' ? '' : htmlspecialchars(inquiry_quote_editable_unit_cost($unitCostValue), ENT_QUOTES, 'UTF-8'); ?>" data-costing-decimal required <?php echo $materialDetailsDisabled; ?>>
                                         </label>
                                         <?php if ($canEditCosting): ?>
-                                            <button type="button" class="btn-remove-row shared-material-cost-row__remove" data-remove-costing-row <?php echo $isBlankMaterialRow ? 'disabled' : ''; ?>>Remove</button>
+                                            <button type="button" class="btn-remove-row shared-material-cost-row__remove" data-remove-costing-row>Remove</button>
                                         <?php endif; ?>
                                         <?php if (!$canEditCosting && trim((string)($item['notes'] ?? '')) !== ''): ?>
                                             <label>
@@ -2553,7 +2558,7 @@ $engineerJsFiles = [
     '/codesamplecaps/SHARED/modal/js/modal-controller.js?v=20261120-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=20261202-1',
     '/codesamplecaps/SHARED/feedback/js/inline-feedback.js?v=20261202-1',
-    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261202-3',
+    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261203-13',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
 ];
 require __DIR__ . '/../layout/footer.php';

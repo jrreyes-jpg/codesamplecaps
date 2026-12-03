@@ -1437,6 +1437,7 @@ body.inspection-modal-open {
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 12px;
+    min-height: 22px;
     min-width: 0;
 }
 
@@ -2298,6 +2299,12 @@ body.inspection-is-submitting {
     overflow-x: clip;
 }
 
+@media (min-width: 769px) {
+    .main-content.inspection-details-main {
+        padding-top: 88px !important;
+    }
+}
+
 .inspection-shell.has-inspection-details .inspection-toolbar {
     display: none;
 }
@@ -2327,6 +2334,33 @@ body.inspection-is-submitting {
     padding: 0;
     background: transparent;
     backdrop-filter: none;
+}
+
+/* Sa details page, error lang ang may kulay. Walang green check sa valid input. */
+.inspection-modal--page input.is-valid,
+.inspection-modal--page select.is-valid,
+.inspection-modal--page textarea.is-valid {
+    padding-right: 10px;
+    border-color: #cbd5e1;
+    background-color: #ffffff;
+    background-image: none;
+    box-shadow: none;
+}
+
+.inspection-modal--page input.is-valid:disabled,
+.inspection-modal--page input.is-valid[readonly],
+.inspection-modal--page select.is-valid:disabled,
+.inspection-modal--page select.is-valid[data-locked] {
+    background-color: #f1f5f9;
+}
+
+.inspection-modal--page .inspection-direct-cost__input:has(input.is-valid),
+.inspection-modal--page [data-asset-requirement-row] input.is-valid {
+    border-color: #cbd5e1;
+}
+
+.inspection-modal--page .inspection-findings-check {
+    display: none;
 }
 
 /* Itago muna ang tabs habang ibinabalik ang huling binuksan na tab. */
@@ -2380,35 +2414,29 @@ body.inspection-is-submitting {
     position: sticky;
     top: 108px;
     z-index: 40;
-    width: fit-content;
-    justify-self: start;
-    align-self: flex-start;
-    margin: 0 0 8px;
-    padding: 8px 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    margin: 0 0 4px;
+    padding: 4px 0;
     background: transparent;
 }
 
 .inspection-details-back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 40px;
-    padding: 8px 13px;
-    border: 0;
-    border-radius: 10px;
-    background: #064e3b;
-    color: #ffffff;
-    font-size: 0.9rem;
-    font-weight: 700;
-    line-height: 1.3;
-    text-decoration: none;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+    justify-self: start;
+    min-height: 42px;
 }
 
-.inspection-details-back:hover,
-.inspection-details-back:focus-visible {
-    background: #047857;
-    color: #ffffff;
+.inspection-details-title {
+    margin: 0;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.inspection-details-navigation__spacer {
+    justify-self: end;
+    width: 1px;
 }
 
 /* Naka-lock muna ang paglipat habang sine-save ang napiling photo. */
@@ -2446,12 +2474,23 @@ body.inspection-is-submitting {
 
     .inspection-details-navigation {
         top: 88px;
-        width: fit-content;
-        margin: 0 0 6px;
-        padding: 6px 0;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        margin: 0 0 4px;
+        padding: 4px 0;
     }
 
     .inspection-details-back {
         box-sizing: border-box;
+    }
+
+    .inspection-details-title {
+        grid-row: 2;
+        font-size: 1.65rem;
+        white-space: normal;
+    }
+
+    .inspection-details-navigation__spacer {
+        display: none;
     }
 }

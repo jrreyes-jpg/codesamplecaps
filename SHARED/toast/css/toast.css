@@ -35,6 +35,10 @@
     background: #2563eb;
 }
 
+.shared-toast--neutral {
+    background: #64748b;
+}
+
 .shared-toast a {
     display: inline-flex;
     align-items: center;

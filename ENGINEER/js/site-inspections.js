@@ -123,7 +123,35 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const draftSaveTimers = new WeakMap();
 
+    const hasUserDraftContent = function (form) {
+        const textFields = ['engineer_findings', 'risk_notes', 'client_requests', 'inspection_drive_url'];
+        if (textFields.some(function (name) {
+            return normalizeText(form.querySelector(`[name="${name}"]`)?.value) !== '';
+        })) return true;
+        if (Array.from(form.querySelectorAll('.costing-row')).some(function (row) {
+            return normalizeText(row.querySelector('select[name="material_id[]"]')?.value) !== ''
+                || normalizeText(row.querySelector('input[name="item_name[]"]')?.value) !== ''
+                || normalizeText(row.querySelector('input[name="quantity[]"]')?.value) !== ''
+                || normalizeText(row.querySelector('select[name="unit[]"]')?.value) !== '' && row.querySelector('select[name="unit[]"]')?.value !== 'unit'
+                || normalizeText(row.querySelector('input[name="unit_cost[]"]')?.value) !== ''
+                || normalizeText(row.querySelector('input[name="notes[]"]')?.value) !== '';
+        })) return true;
+        if (Array.from(form.querySelectorAll('[data-direct-cost]')).some(field => {
+            const value = normalizeText(field.value);
+            return value !== '' && Number(value.replace(/,/g, '')) > 0;
+        })) return true;
+        return Array.from(form.querySelectorAll('[data-asset-requirement-row]')).some(function (row) {
+            return normalizeText(row.querySelector('select[name="asset_requirement_asset_id[]"]')?.value) !== ''
+                || normalizeText(row.querySelector('input[name="asset_requirement_quantity[]"]')?.value) !== ''
+                || normalizeText(row.querySelector('input[name="asset_requirement_notes[]"]')?.value) !== '';
+        });
+    };
+
     const persistFormDraft = function (form) {
+        if (!hasUserDraftContent(form)) {
+            window.SharedFormDraft?.remove(storageKeyForForm(form));
+            return;
+        }
         const rows = Array.from(form.querySelectorAll('.costing-row')).map(function (row) {
             return {
                 item_type: row.querySelector('[name="item_type[]"]')?.value || 'material',
@@ -281,9 +309,11 @@ document.addEventListener('DOMContentLoaded', function () {
             materialPicker.value = data.material_id || '';
         }
         row.querySelector('input[name="item_name[]"]').value = data.item_name || '';
-        row.querySelector('input[name="quantity[]"]').value = data.quantity || '1';
-        row.querySelector('select[name="unit[]"]').value = data.unit || 'unit';
-        row.querySelector('input[name="unit_cost[]"]').value = window.SharedCostingValues.editableUnitCost(data.unit_cost);
+        row.querySelector('input[name="quantity[]"]').value = data.quantity || '';
+        row.querySelector('select[name="unit[]"]').value = data.unit || '';
+        row.querySelector('input[name="unit_cost[]"]').value = data.unit_cost === '' || data.unit_cost === null || data.unit_cost === undefined
+            ? ''
+            : window.SharedCostingValues.editableUnitCost(data.unit_cost);
         row.querySelector('input[name="notes[]"]').value = data.notes || '';
         const nonStockChoice = row.querySelector('[data-non-stock-choice]');
         if (nonStockChoice) nonStockChoice.value = data.non_stock_choice || '';
@@ -478,7 +508,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         const removeButton = row.querySelector('[data-remove-costing-row]');
         if (removeButton) {
-            removeButton.disabled = String(picker?.value || '').trim() === '';
+            removeButton.disabled = false;
         }
 
         const fieldDetails = {
@@ -532,9 +562,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const rowHasMeaningfulData = function (row) {
         return (row.querySelector('select[name="material_id[]"]')?.value || '') !== ''
             || (row.querySelector('input[name="item_name[]"]')?.value.trim() || '') !== ''
-            || !['', '0', '0.00'].includes(row.querySelector('input[name="unit_cost[]"]')?.value.trim() || '')
+            || (row.querySelector('input[name="quantity[]"]')?.value.trim() || '') !== ''
+            || (row.querySelector('select[name="unit[]"]')?.value || '') !== ''
+            || (row.querySelector('input[name="unit_cost[]"]')?.value.trim() || '') !== ''
             || (row.querySelector('input[name="notes[]"]')?.value.trim() || '') !== ''
-            || (row.querySelector('input[name="quantity[]"]')?.value || '') !== '1';
+            || (row.querySelector('[data-non-stock-choice]')?.value || '') !== '';
     };
 
     // Magtanong lang kapag may kumpletong cost item na mabubura.
@@ -898,6 +930,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const clearFindingsSuccess = function (field) {
         if (!field) return;
         field.classList.remove('is-valid');
+        delete field.dataset.findingsErrorShown;
         const check = field.closest('label')?.querySelector('[data-findings-check]');
         if (check) check.hidden = true;
     };
@@ -906,6 +939,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!field) return;
         field.classList.remove('is-invalid');
         field.classList.add('is-valid');
+        delete field.dataset.findingsErrorShown;
         const check = field.closest('label')?.querySelector('[data-findings-check]');
         if (check) check.hidden = false;
         const reminder = field.closest('label')?.querySelector('[data-findings-reminder]');
@@ -921,10 +955,12 @@ document.addEventListener('DOMContentLoaded', function () {
         window.EdgeValidationTiming?.mark(field);
         clearFindingsSuccess(field);
         field.classList.add('is-invalid');
+        field.dataset.findingsErrorShown = 'true';
         const reminder = field.closest('label')?.querySelector('[data-findings-reminder]');
         if (reminder) {
             reminder.classList.remove('is-valid');
             reminder.classList.add('is-error');
+            reminder.textContent = 'Enter at least 10 characters.';
             reminder.hidden = false;
         }
     };
@@ -933,9 +969,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!field) return;
         clearFindingsSuccess(field);
         field.classList.remove('is-invalid');
+        delete field.dataset.findingsErrorShown;
         const reminder = field.closest('label')?.querySelector('[data-findings-reminder]');
         if (reminder) {
             reminder.classList.remove('is-error', 'is-valid');
+            reminder.textContent = '';
             reminder.hidden = true;
         }
     };
@@ -1043,12 +1081,16 @@ document.addEventListener('DOMContentLoaded', function () {
             node.remove();
         });
         row.querySelectorAll('input').forEach(function (field) {
-            field.value = field.name === 'quantity[]' ? '1' : (field.name === 'item_type[]' ? 'material' : '');
+            field.value = field.name === 'item_type[]' ? 'material' : '';
             clearFieldError(field);
+            field.classList.remove('is-valid', 'is-invalid');
+            delete field.dataset.validationTouched;
         });
         row.querySelectorAll('select').forEach(function (field) {
             field.selectedIndex = 0;
             clearFieldError(field);
+            field.classList.remove('is-valid', 'is-invalid');
+            delete field.dataset.validationTouched;
         });
 
         const typeField = row.querySelector('[name="item_type[]"]');
@@ -1140,9 +1182,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
+            // Kapag may laman ang row, kailangan pa rin makita ang blank PHP error
+            // kahit nag-refresh at ibinalik ang draft.
             const costIsValid = requireFinal
                 ? isValidCostText(unitCostText)
-                : isValidDraftCostText(unitCostText);
+                : (unitCostText === '' ? !rowHasValue : isValidDraftCostText(unitCostText));
             if (isValidQuantityText(quantityText, unitValue) && costIsValid) {
                 total += quantityValue * moneyNumber(unitCostText);
             }
@@ -1170,9 +1214,11 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             if (!costIsValid) {
-                setFieldError(unitCost, requireFinal
-                    ? costErrorMessage(unitCostText)
-                    : 'Enter 0 or a valid amount with up to 2 decimal places.');
+                setFieldError(unitCost, unitCostText === ''
+                    ? 'Unit cost is required.'
+                    : (requireFinal
+                        ? costErrorMessage(unitCostText)
+                        : 'Enter 0 or a valid amount with up to 2 decimal places.'));
                 firstInvalid = firstInvalid || unitCost;
             }
 
@@ -1459,14 +1505,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 const valid = field.name === 'unit_cost[]'
                     ? isValidDraftCostText(value)
                     : isValidQuantityText(value, unit);
-                if (value !== '') {
-                    if (valid) {
-                        clearFieldError(field);
-                    } else {
-                        setFieldError(field, field.name === 'unit_cost[]'
-                            ? 'Enter 0 or a valid amount with up to 2 decimal places.'
-                            : quantityErrorMessage(value, unit));
-                    }
+                if (valid && value !== '') {
+                    clearFieldError(field);
+                } else if (rowHasMeaningfulData(row)) {
+                    setFieldError(field, field.name === 'unit_cost[]'
+                        ? 'Unit cost is required.'
+                        : quantityErrorMessage(value, unit));
+                } else {
+                    clearFieldError(field);
                 }
                 if (field.name === 'unit_cost[]' && valid) {
                     formatMoneyField(field);
@@ -1497,7 +1543,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const quantityField = row.querySelector('input[name="quantity[]"]');
                 const costField = row.querySelector('input[name="unit_cost[]"]');
                 const notesField = row.querySelector('input[name="notes[]"]');
-                if (quantityField) quantityField.value = '1';
+                if (quantityField) quantityField.value = '';
                 if (costField) costField.value = '';
                 if (notesField) notesField.value = '';
             }
@@ -1528,6 +1574,12 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             syncTotal(form);
             updateMaterialAvailability(row);
+        });
+
+        row.querySelector('select[name="unit[]"]')?.addEventListener('blur', function (event) {
+            if (rowHasMeaningfulData(row) && event.target.value === '') {
+                setFieldError(event.target, 'Unit is required.');
+            }
         });
 
         row.querySelectorAll('input, select').forEach(function (field) {
@@ -1591,8 +1643,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (rowHasMeaningfulData(row)) {
                 openInspectionActionConfirm({
                     trigger: this,
-                    title: 'Remove Costing Item?',
-                    message: 'This will remove the current costing row and its entered details.',
+                    title: 'Remove Material?',
+                    message: 'This material row has entered details. Remove it?',
                     confirm: 'Remove',
                     onConfirm: removeRow,
                 });
@@ -1874,8 +1926,29 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         document.addEventListener('click', function (event) {
-            const link = event.target.closest('.inspection-details-back, .sidebar--engineer a[href], .brand-title-link');
+            const link = event.target.closest('.inspection-details-back, .sidebar--engineer a[href], .brand-title-link, a[href*="/LOGIN/php/logout.php"]');
             if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            if (link.classList.contains('inspection-navigation-is-busy')) return;
+            if (isFormDirty(form) && form.dataset.isSaving !== 'true') {
+                event.preventDefault();
+                openInspectionActionConfirm({
+                    trigger: link,
+                    title: 'Leave this inspection?',
+                    message: 'Your latest changes are saved as a draft.',
+                    confirm: 'Leave & Keep Draft',
+                    secondaryConfirm: 'Discard Changes',
+                    secondaryDestructive: true,
+                    onConfirm: function () {
+                        saveNow();
+                        window.location.assign(link.href);
+                    },
+                    onSecondaryConfirm: function () {
+                        window.SharedFormDraft?.remove(storageKeyForForm(form));
+                        window.location.assign(link.href);
+                    },
+                });
+                return;
+            }
             saveNow();
         });
 
@@ -1911,6 +1984,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const draftWasRestored = restoreFormDraft(form);
         updateCostEntryNumbers(form);
         if (draftWasRestored) {
+            // Ibalik din ang error state ng dating invalid na draft fields.
+            validateCosting(form, false);
+            // Ang na-restore na draft ang bagong baseline; walang edit kaya disabled ang Save Draft.
+            form.dataset.savedSnapshot = formSnapshot(form);
             const restoreNoticeKey = storageKeyForForm(form) + '.restoreNotice';
             if (window.sessionStorage.getItem(restoreNoticeKey) !== '1' && typeof window.showToast === 'function') {
                 window.showToast('Unsaved inspection draft restored.', 'info');
@@ -1966,9 +2043,15 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         form.querySelector('[data-save-draft]')?.addEventListener('click', function (event) {
-            if (!isFormDirty(form) || form.dataset.isSaving === 'true') {
+            if (form.dataset.isSaving === 'true') {
                 event.preventDefault();
                 event.stopPropagation();
+                return;
+            }
+            if (!isFormDirty(form)) {
+                event.preventDefault();
+                event.stopPropagation();
+                window.showToast?.('No changes to save.', 'neutral');
             }
         });
 
@@ -1978,7 +2061,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     updateFindingsCount(form);
                     if (hasMeaningfulFindings(field.value)) {
                         validateFindingsField(field, false);
-                    } else if (field.dataset.touched === 'true' || form.dataset.validationAttempted === 'true') {
+                    } else if (field.dataset.touched === 'true' || field.dataset.findingsErrorShown === 'true' || form.dataset.validationAttempted === 'true') {
                         validateFindingsField(field, true);
                     } else {
                         showFindingsNeutral(field);
@@ -2004,6 +2087,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (findings) {
             if (hasMeaningfulFindings(findings.value)) {
                 validateFindingsField(findings, false);
+            } else if (findings.value.trim() !== '') {
+                // Ipakita agad ang error sa dating draft na may maling laman.
+                validateFindingsField(findings, true);
             } else {
                 showFindingsNeutral(findings);
             }
@@ -2033,13 +2119,29 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!isFinalSubmit && !isFormDirty(form)) {
                 event.preventDefault();
                 updateSaveDraftState(form);
+                window.showToast?.('No changes to save.', 'neutral');
                 return;
             }
 
             form.querySelectorAll('[data-costing-decimal]').forEach(normalizeDecimalField);
             form.dataset.validationAttempted = 'true';
 
-            if (!validateCosting(form, isFinalSubmit)) {
+            // Draft na may kulang na field: i-save muna sa browser at huwag i-block.
+            if (!isFinalSubmit && !validateCosting(form, false)) {
+                if (hasUserDraftContent(form)) {
+                    event.preventDefault();
+                    saveFormDraft(form);
+                    updateSaveDraftState(form);
+                    window.sessionStorage.setItem('engineer.siteInspection.draftSavedNotice', '1');
+                    window.setTimeout(function () {
+                        window.location.href = '/codesamplecaps/ENGINEER/dashboards/site_inspections.php';
+                    }, 200);
+                }
+                return;
+            }
+
+            // Draft ay puwedeng kulang o may error. Final submit lang ang required na valid.
+            if (isFinalSubmit && !validateCosting(form, true)) {
                 event.preventDefault();
                 return;
             }
@@ -3326,6 +3428,12 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     } else {
         window.localStorage.removeItem(activeModalKey);
+    }
+
+    if (window.sessionStorage.getItem('engineer.siteInspection.draftSavedNotice') === '1'
+        && typeof window.showToast === 'function') {
+        window.sessionStorage.removeItem('engineer.siteInspection.draftSavedNotice');
+        window.showToast('Draft saved', 'neutral');
     }
 
 });

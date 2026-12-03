@@ -4936,6 +4936,46 @@ body.inquiry-modal-open {
     gap: 12px;
 }
 
+.walk-in-draft-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.walk-in-draft-notice[hidden] {
+    display: none;
+}
+
+.walk-in-draft-notice__actions {
+    display: flex;
+    gap: 8px;
+}
+
+.walk-in-draft-notice__actions .btn-secondary {
+    min-height: 36px;
+    padding: 7px 12px;
+}
+
+.walk-in-draft-notice__discard {
+    color: #b91c1c;
+}
+
+@media (max-width: 640px) {
+    .walk-in-draft-notice {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
 .inquiry-header-search {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

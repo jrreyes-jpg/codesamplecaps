@@ -1559,6 +1559,9 @@ function initWalkInInquiryPanel() {
     const nextActionInput = panel?.querySelector('[data-walk-in-next-action]');
     const submitActionButton = panel?.querySelector('[data-walk-in-submit-action]');
     const clearFormButton = panel?.querySelector('[data-walk-in-clear]');
+    const draftNotice = document.querySelector('[data-walk-in-draft-notice]');
+    const draftResumeButton = draftNotice?.querySelector('[data-walk-in-draft-resume]');
+    const draftDiscardButton = draftNotice?.querySelector('[data-walk-in-draft-discard]');
     const engineerHelp = panel?.querySelector('[data-walk-in-engineer-help]');
     const nameError = panel?.querySelector('[data-walk-in-name-error]');
     const companyError = panel?.querySelector('[data-walk-in-company-error]');
@@ -1621,8 +1624,18 @@ function initWalkInInquiryPanel() {
     let otpClock = null;
     let otpLockClock = null;
     let otpLockedUntil = 0;
+    let otpRequestBusy = false;
 
     if (!panel || !form) return;
+
+    const validationTiming = window.EdgeValidationTiming;
+    const markValidationTouched = function (field) {
+        validationTiming?.mark(field);
+        if (field) field.dataset.touched = '1';
+    };
+    const shouldShowValidation = function (field) {
+        return Boolean(validationTiming?.shouldShow(field) || field?.dataset.touched === '1');
+    };
 
     if (otpModal && otpModal.parentElement !== document.body) {
         document.body.appendChild(otpModal);
@@ -2020,6 +2033,7 @@ function initWalkInInquiryPanel() {
 
     function closeOtpModal() {
         window.edgeActionLoading?.hide();
+        setOtpRequestBusy(false);
         otpModal?.classList.remove('is-open');
         otpModal?.setAttribute('aria-hidden', 'true');
         panel.classList.remove('is-otp-locked');
@@ -2055,6 +2069,20 @@ function initWalkInInquiryPanel() {
         return `${String(Math.floor(safeSeconds / 60)).padStart(2, '0')}:${String(safeSeconds % 60).padStart(2, '0')}`;
     }
 
+    function setOtpRequestBusy(isBusy) {
+        otpRequestBusy = Boolean(isBusy);
+        otpModal?.setAttribute('aria-busy', otpRequestBusy ? 'true' : 'false');
+        otpResendButton?.classList.toggle('is-loading', otpRequestBusy);
+        otpModal?.querySelectorAll('[data-walk-in-otp-close]').forEach(function (button) {
+            button.disabled = otpRequestBusy;
+        });
+        if (otpTimer) otpTimer.hidden = otpRequestBusy;
+        if (otpRequestBusy && otpResendButton) {
+            otpResendButton.disabled = true;
+            otpResendButton.textContent = 'Sending...';
+        }
+    }
+
     function updateOtpClock() {
         const now = Date.now();
         const expiresIn = Math.max(0, Math.ceil((otpExpiresAt - now) / 1000));
@@ -2078,7 +2106,7 @@ function initWalkInInquiryPanel() {
             }
             if (otpVerifyButton) otpVerifyButton.disabled = true;
         }
-        if (otpResendButton) {
+        if (otpResendButton && !otpRequestBusy) {
             otpResendButton.textContent = resendIn > 0 ? `Resend Code (${formatOtpTime(resendIn)})` : 'Resend Code';
             otpResendButton.disabled = resendIn > 0;
         }
@@ -2242,7 +2270,7 @@ function initWalkInInquiryPanel() {
             otpError.textContent = '';
             otpError.classList.remove('is-success');
         }
-        openOtpModal(true);
+        setOtpRequestBusy(true);
         const data = new FormData();
         data.append('csrf_token', form.querySelector('input[name="csrf_token"]')?.value || '');
         data.append('client_name', clientName.value.trim());
@@ -2255,7 +2283,6 @@ function initWalkInInquiryPanel() {
                 body: data,
             });
             const result = await response.json();
-            showOtpEntry();
             if (!result.success) {
                 if (otpError) {
                     otpError.classList.remove('is-success');
@@ -2273,11 +2300,14 @@ function initWalkInInquiryPanel() {
             emailOtpWasSent = true;
             startOtpClock(result.expires_in, Number(result.resend_after) || 60);
         } catch (error) {
-            showOtpEntry();
             if (otpError) {
                 otpError.classList.remove('is-success');
                 otpError.textContent = 'No internet. Check the connection and try again.';
             }
+        } finally {
+            setOtpRequestBusy(false);
+            updateOtpClock();
+            otpCode?.focus({ preventScroll: true });
         }
     }
 
@@ -2412,6 +2442,12 @@ function initWalkInInquiryPanel() {
         return setValidation(siteAddress, siteAddressError, value.length >= 5 && value.length <= 500 && letters.length >= 3 && allowed
             ? ''
             : 'Enter a clear site address with at least 3 letters.');
+    }
+
+    function validateTextFieldSoftly(field, errorElement, validator) {
+        const valid = validator();
+        if (!valid && !shouldShowValidation(field)) resetValidation(field, errorElement);
+        return valid;
     }
 
     function validateService() {
@@ -2622,15 +2658,38 @@ function initWalkInInquiryPanel() {
         return data;
     }
 
-    function hasDraftContent() {
-        return Object.entries(getDraftData()).some(function ([key, value]) {
+    function draftDataHasContent(data) {
+        return Object.entries(data || {}).some(function ([key, value]) {
             const cleanValue = value.trim();
-            return cleanValue !== '' && !(key === 'contact_no' && cleanValue === '09');
+            if (key === 'contact_no' && cleanValue === '09') return false;
+            if (key === 'preferred_engineer_id' && (cleanValue === '' || cleanValue === '0')) return false;
+            return cleanValue !== '';
         });
     }
 
+    function hasDraftContent() {
+        return draftDataHasContent(getDraftData());
+    }
+
+    function getSavedDraft() {
+        try {
+            const value = window.sessionStorage.getItem(draftKey)
+                || window.localStorage.getItem(draftKey)
+                || 'null';
+            const draft = JSON.parse(value);
+            return draft && typeof draft === 'object' && draftDataHasContent(draft) ? draft : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function syncDraftNotice() {
+        if (!draftNotice) return;
+        draftNotice.hidden = panel.classList.contains('is-open') || !getSavedDraft();
+    }
+
     function syncClearActionState() {
-        if (clearFormButton) clearFormButton.disabled = !walkInFormDirty || !hasDraftContent();
+        if (clearFormButton) clearFormButton.disabled = !hasDraftContent();
     }
 
     function enableHistoryGuard() {
@@ -2656,6 +2715,7 @@ function initWalkInInquiryPanel() {
             }
         } catch (error) {
         }
+        syncDraftNotice();
     }
 
     function clearSavedDraft() {
@@ -2665,6 +2725,7 @@ function initWalkInInquiryPanel() {
             window.localStorage.removeItem(draftKey);
         } catch (error) {
         }
+        syncDraftNotice();
     }
 
     function restoreDraft() {
@@ -2742,14 +2803,16 @@ function initWalkInInquiryPanel() {
             action();
             return;
         }
-        saveDraft();
         showConfirm({
-            title: 'Leave and keep draft?',
-            message: 'Your entries will stay in this browser until you save or clear the form.',
-            accept: 'Leave & Keep Draft',
+            title: 'Discard Walk-in inquiry?',
+            message: 'Your entered Walk-in details will be removed.',
+            accept: 'Discard and Close',
             cancel: 'Continue Editing',
-            tone: 'primary',
-        }, action);
+            tone: 'danger',
+        }, function () {
+            clearForm();
+            action();
+        });
     }
 
     function clearForm() {
@@ -2772,6 +2835,10 @@ function initWalkInInquiryPanel() {
         });
         form.querySelectorAll('.walk-in-field-error').forEach(function (field) {
             if (field) field.textContent = '';
+        });
+        [siteAddress, description].forEach(function (field) {
+            validationTiming?.clear(field);
+            if (field) delete field.dataset.touched;
         });
         clearSavedDraft();
         emailEdited = false;
@@ -2818,6 +2885,7 @@ function initWalkInInquiryPanel() {
             window.sessionStorage.removeItem(panelStateKey);
         } catch (error) {
         }
+        syncDraftNotice();
     }
 
     function showSaveLoading(action) {
@@ -2865,6 +2933,21 @@ function initWalkInInquiryPanel() {
         const action = pendingConfirmAction;
         hideConfirm();
         if (action) action();
+    });
+
+    draftResumeButton?.addEventListener('click', function () {
+        if (restoreDraft()) openPanel();
+        syncDraftNotice();
+    });
+
+    draftDiscardButton?.addEventListener('click', function () {
+        clearForm();
+        closePanel();
+        syncDraftNotice();
+    });
+
+    window.addEventListener('edge:logout-complete', function () {
+        clearSavedDraft();
     });
 
     document.addEventListener('keydown', function (event) {
@@ -3004,10 +3087,20 @@ function initWalkInInquiryPanel() {
     clientName?.addEventListener('blur', checkExistingContact);
     companyName?.addEventListener('input', validateCompany);
     companyName?.addEventListener('blur', validateCompany);
-    siteAddress?.addEventListener('input', validateSiteAddress);
-    siteAddress?.addEventListener('blur', validateSiteAddress);
-    description?.addEventListener('input', validateDescription);
-    description?.addEventListener('blur', validateDescription);
+    siteAddress?.addEventListener('input', function () {
+        validateTextFieldSoftly(siteAddress, siteAddressError, validateSiteAddress);
+    });
+    siteAddress?.addEventListener('blur', function () {
+        markValidationTouched(siteAddress);
+        validateSiteAddress();
+    });
+    description?.addEventListener('input', function () {
+        validateTextFieldSoftly(description, descriptionError, validateDescription);
+    });
+    description?.addEventListener('blur', function () {
+        markValidationTouched(description);
+        validateDescription();
+    });
     otherService?.addEventListener('input', validateOtherService);
     serviceSelect?.addEventListener('change', function () {
         syncOtherService();
@@ -3086,6 +3179,8 @@ function initWalkInInquiryPanel() {
         const contactIsValid = validateContact();
         const serviceIsValid = validateService();
         const budgetIsValid = validateBudget();
+        markValidationTouched(siteAddress);
+        markValidationTouched(description);
         const siteAddressIsValid = validateSiteAddress();
         const descriptionIsValid = validateDescription();
         const dateIsValid = validateDate();
@@ -3152,8 +3247,8 @@ function initWalkInInquiryPanel() {
     if (companyName?.value) validateCompany();
     if (serviceSelect?.value) validateService();
     if (budgetSelect?.value) validateBudget();
-    if (siteAddress?.value) validateSiteAddress();
-    if (description?.value) validateDescription();
+    if (siteAddress?.value) validateTextFieldSoftly(siteAddress, siteAddressError, validateSiteAddress);
+    if (description?.value) validateTextFieldSoftly(description, descriptionError, validateDescription);
     if (clientName?.value) validateName();
     syncWalkInDateWindow();
     if (dateInput?.value) validateDate();
@@ -3174,14 +3269,23 @@ function initWalkInInquiryPanel() {
             checkExistingContact();
         }
     } else {
+        // Sa refresh lang ibalik ang bukas na form. Huwag sa normal page visit.
         let reopenAfterRefresh = false;
         try {
-            reopenAfterRefresh = window.sessionStorage.getItem(panelStateKey) === '1';
+            const navigationType = window.performance?.getEntriesByType?.('navigation')?.[0]?.type || '';
+            reopenAfterRefresh = navigationType === 'reload'
+                && window.sessionStorage.getItem(panelStateKey) === '1';
         } catch (error) {
         }
         if (reopenAfterRefresh) {
             restoreDraft();
             openPanel();
+        } else {
+            try {
+                window.sessionStorage.removeItem(panelStateKey);
+            } catch (error) {
+            }
+            syncDraftNotice();
         }
     }
 
@@ -3214,12 +3318,13 @@ function initWalkInInquiryPanel() {
         ignoreNextPopstate = true;
         window.history.forward();
         showConfirm({
-            title: 'Leave and keep draft?',
-            message: 'Your entries will stay in this browser until you save or clear the form.',
-            accept: 'Leave & Keep Draft',
+            title: 'Discard Walk-in inquiry?',
+            message: 'Your entered Walk-in details will be removed.',
+            accept: 'Discard and Leave',
             cancel: 'Continue Editing',
-            tone: 'primary',
+            tone: 'danger',
         }, function () {
+            clearForm();
             historyGuardReady = false;
             isSubmitting = true;
             window.history.go(-2);

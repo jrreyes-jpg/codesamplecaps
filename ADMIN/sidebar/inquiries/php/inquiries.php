@@ -2133,7 +2133,7 @@ if ($engineerResult) {
 
 $walkInOldInput = $_SESSION['walk_in_inquiry_old_input'] ?? [];
 unset($_SESSION['walk_in_inquiry_old_input']);
-$openWalkInInquiry = (string)($_GET['walk_in'] ?? '') === '1' || $walkInOldInput !== [];
+$openWalkInInquiry = $walkInOldInput !== [];
 $walkInScheduleRange = walk_in_inquiry_preferred_date_range();
 $walkInCsrfToken = auth_csrf_token('super_admin');
 
@@ -2626,11 +2626,11 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/toast/css/toast.css',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css?v=20261103-3',
     '/codesamplecaps/ADMIN/sidebar/projects/css/projects.css?v=20261117-2',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=20261202-1',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../css/inquiries.css') ?: 1)),
     '/codesamplecaps/SHARED/dropdown/css/filter-menu.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
     '/codesamplecaps/SHARED/inquiry-form/css/inquiry-form.css?v=20261117-2',
-    '/codesamplecaps/SHARED/email-otp/css/email-otp.css?v=20261117-2',
+    '/codesamplecaps/SHARED/email-otp/css/email-otp.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-otp/css/email-otp.css') ?: 1)),
     '/codesamplecaps/SHARED/email-verification/css/email-verification.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-verification/css/email-verification.css') ?: 1)),
     '/codesamplecaps/SHARED/inspection-evidence/css/lightbox.css?v=20261102-1',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
@@ -2645,10 +2645,11 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/dropdown/js/single-open.js?v=20261126-1',
     '/codesamplecaps/SHARED/email-verification/js/email-verification.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-verification/js/email-verification.js') ?: 1)),
     '/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1',
+    '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-validation/js/validation-timing.js') ?: 1)),
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
     '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261124-5',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
-    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261127-3',
+    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../projects/js/projects.js') ?: 1)),
 ];
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
@@ -2692,6 +2693,14 @@ include __DIR__ . '/../../../admin_sidebar.php';
             <?php if ($view !== 'archive'): ?>
                 <button type="button" class="btn-primary" data-walk-in-inquiry-open>+ Create Walk-in Inquiry</button>
             <?php endif; ?>
+        </div>
+
+        <div class="walk-in-draft-notice" data-walk-in-draft-notice hidden>
+            <span>Saved Walk-in draft available.</span>
+            <span class="walk-in-draft-notice__actions">
+                <button type="button" class="btn-secondary" data-walk-in-draft-resume>Resume</button>
+                <button type="button" class="btn-secondary walk-in-draft-notice__discard" data-walk-in-draft-discard>Discard</button>
+            </span>
         </div>
 
         <?php include __DIR__ . '/walk_in_inquiry_modal.php'; ?>

@@ -36,7 +36,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
     <link rel="stylesheet" href="../css/index.css?v=<?php echo rawurlencode($inquiryFormStyleVersion); ?>">
     <link rel="stylesheet" href="/codesamplecaps/SHARED/inquiry-form/css/inquiry-form.css?v=20261117-2">
     <link rel="stylesheet" href="../css/public-confirmation.css">
-    <link rel="stylesheet" href="/codesamplecaps/SHARED/email-otp/css/email-otp.css?v=20261117-2">
+    <link rel="stylesheet" href="/codesamplecaps/SHARED/email-otp/css/email-otp.css?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/email-otp/css/email-otp.css') ?: 1)); ?>">
     <link rel="stylesheet" href="/codesamplecaps/SHARED/email-verification/css/email-verification.css?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/email-verification/css/email-verification.css') ?: 1)); ?>">
     <link rel="stylesheet" href="/codesamplecaps/SHARED/action-loading/css/action-loading.css?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/action-loading/css/action-loading.css') ?: 1)); ?>">
     <link rel="icon" type="image/png" href="/codesamplecaps/IMAGES/edge-favicon.png?v=1">

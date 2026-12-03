@@ -851,23 +851,26 @@ const initInquiryForm = () => {
             otpModal?.classList.toggle('is-busy', busy);
             otpModal?.setAttribute('aria-busy', busy ? 'true' : 'false');
             if (otpResendButton) {
+                otpResendButton.classList.toggle('is-loading', busy);
                 otpResendButton.disabled = busy
                     || Date.now() < otpResendAt
                     || Date.now() < otpLockedUntil;
+                if (busy && otpModal?.classList.contains('is-open')) {
+                    otpResendButton.textContent = 'Sending...';
+                } else if (!busy) {
+                    otpResendButton.textContent = 'Resend Code';
+                }
             }
+            otpModal?.querySelectorAll('.js-inquiry-otp-close').forEach((button) => {
+                button.disabled = busy;
+            });
+            if (otpTimer) otpTimer.hidden = busy;
             syncOtpEntryState();
             if (busy && otpMessage) {
-                otpMessage.textContent = label;
+                otpMessage.textContent = '';
                 otpMessage.classList.remove('is-error');
             }
-            if (busy) {
-                window.edgeActionLoading?.show({
-                    title: label || 'Sending code...',
-                    message: 'Please wait. Do not close this page.',
-                });
-            } else {
-                window.edgeActionLoading?.hide();
-            }
+            window.edgeActionLoading?.hide();
         };
 
         const openOtpModal = (isSending = false, preserveEntry = false) => {
@@ -1083,12 +1086,22 @@ const initInquiryForm = () => {
             } catch (error) {
                 if (error.locked) {
                     lockRetryAfter = error.retryAfter || 900;
-                    closeOtpModal(true);
+                    if (isResend) {
+                        otpMessage.textContent = error.message || 'Could not resend code.';
+                        otpMessage.classList.add('is-error');
+                    } else {
+                        closeOtpModal(true);
+                    }
                 } else if (error.retryAfter > 0) {
                     resendAfter = error.retryAfter;
                     expiresIn = error.expiresIn || 180;
                     requestCompleted = true;
                 } else {
+                    if (isResend) {
+                        otpMessage.textContent = error.message || 'Could not resend code.';
+                        otpMessage.classList.add('is-error');
+                        return;
+                    }
                     const errorField = error.field === 'name'
                         ? clientNameInput
                         : (error.field === 'phone' ? contactInput : emailInput);

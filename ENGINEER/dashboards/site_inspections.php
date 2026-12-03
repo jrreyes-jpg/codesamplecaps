@@ -1418,6 +1418,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
         exit;
     }
+
+    // Pag successful ang normal Save Draft, balik agad sa list para pareho ang flow.
+    if (!$isAjaxRequest
+        && $workflowAction === ''
+        && $scheduleResponseAction === ''
+        && $costingAction === 'save_draft'
+        && $error === '') {
+        header('Location: /codesamplecaps/ENGINEER/dashboards/site_inspections.php?draft_saved=1');
+        exit;
+    }
 }
 
 $materialOptions = material_stock_fetch_active_materials($conn);
@@ -2064,7 +2074,7 @@ require __DIR__ . '/../layout/header.php';
                                     <?php endif; ?>
                                 </div>
 
-                                <form method="POST" enctype="multipart/form-data" class="inspection-costing-form<?php echo !$canEditCosting ? ' inspection-costing-form--readonly' : ''; ?>" data-costing-form data-inspection-started-at="<?php echo !empty($inspection['started_at']) ? ((int)strtotime((string)$inspection['started_at']) * 1000) : 0; ?>" data-returned-revision="<?php echo $isReturnedForRevision ? 'true' : 'false'; ?>" data-revision-has-saved-changes="<?php echo $revisionHasSavedChanges ? 'true' : 'false'; ?>">
+                                <form method="POST" enctype="multipart/form-data" novalidate class="inspection-costing-form<?php echo !$canEditCosting ? ' inspection-costing-form--readonly' : ''; ?>" data-costing-form data-inspection-started-at="<?php echo !empty($inspection['started_at']) ? ((int)strtotime((string)$inspection['started_at']) * 1000) : 0; ?>" data-returned-revision="<?php echo $isReturnedForRevision ? 'true' : 'false'; ?>" data-revision-has-saved-changes="<?php echo $revisionHasSavedChanges ? 'true' : 'false'; ?>">
                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                             <input type="hidden" name="inspection_id" value="<?php echo $inspectionId; ?>">
                             <?php if ($isLegacyCompletedPending): ?>
@@ -2558,7 +2568,7 @@ $engineerJsFiles = [
     '/codesamplecaps/SHARED/modal/js/modal-controller.js?v=20261120-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=20261202-1',
     '/codesamplecaps/SHARED/feedback/js/inline-feedback.js?v=20261202-1',
-    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261203-13',
+    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261203-21',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
 ];
 require __DIR__ . '/../layout/footer.php';

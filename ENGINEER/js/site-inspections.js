@@ -299,7 +299,7 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const isFormDirty = function (form) {
-        return formSnapshot(form) !== (form.dataset.savedSnapshot || '');
+        return formSnapshot(form) !== (form.dataset.draftBaselineSnapshot || form.dataset.savedSnapshot || '');
     };
 
     const fillRow = function (row, data) {
@@ -584,6 +584,18 @@ document.addEventListener('DOMContentLoaded', function () {
     const resetRowForType = function (row) {
         row.querySelector('input[name="inventory_id[]"]').value = '';
         row.querySelector('select[name="material_id[]"]').value = '';
+        const materialComboboxInput = row.querySelector('[data-material-combobox-input]');
+        if (materialComboboxInput) {
+            materialComboboxInput.value = '';
+            materialComboboxInput.placeholder = 'Select Material';
+        }
+        const materialCombobox = row.querySelector('[data-material-combobox]');
+        materialCombobox?.classList.remove('is-open');
+        const materialComboboxList = materialCombobox?.querySelector('[data-material-combobox-list]');
+        if (materialComboboxList) {
+            materialComboboxList.hidden = true;
+            materialComboboxList.replaceChildren();
+        }
         const nonStockChoice = row.querySelector('[data-non-stock-choice]');
         if (nonStockChoice) nonStockChoice.value = '';
         row.querySelector('input[name="item_name[]"]').value = '';
@@ -684,7 +696,9 @@ document.addEventListener('DOMContentLoaded', function () {
         window.EdgeValidationTiming?.mark(field);
         setFieldState(field, true);
 
-        const holder = field.closest('label') || field.parentElement;
+        const holder = field.matches('[data-material-combobox-input]')
+            ? field.closest('[data-material-field]')
+            : (field.closest('label') || field.parentElement);
         if (!holder || holder.querySelector('.costing-field-error')) {
             return;
         }
@@ -701,7 +715,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         field.classList.remove('is-invalid');
-        const holder = field.closest('label') || field.parentElement;
+        const holder = field.matches('[data-material-combobox-input]')
+            ? field.closest('[data-material-field]')
+            : (field.closest('label') || field.parentElement);
         holder?.querySelector('.costing-field-error')?.remove();
     };
 
@@ -1163,7 +1179,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         const materialRows = Array.from(form.querySelectorAll('.costing-row'));
-        const meaningfulMaterialRows = materialRows.filter(rowHasMeaningfulData);
 
         materialRows.forEach(function (row) {
             const name = row.querySelector('input[name="item_name[]"]');
@@ -1175,10 +1190,26 @@ document.addEventListener('DOMContentLoaded', function () {
             const quantityValue = Number(quantityText || 0);
             const unitValue = unit?.value.trim() || '';
             const unitCostText = moneyRawText(unitCost?.value || '');
+            const materialPicker = row.querySelector('[data-material-picker]');
+            const visiblePicker = row.querySelector('[data-material-combobox-input]');
+            let materialPickerValue = materialPicker?.value || '';
+
+            // Ibalik ang stock ID kapag valid ang nakikitang material name.
+            // Para hindi red ang field dahil lang nawala ang hidden select value.
+            if (materialPicker && materialPickerValue === '' && visiblePicker) {
+                const exactOption = findExactStockMaterialOption(row, visiblePicker.value);
+                if (exactOption) {
+                    materialPicker.value = exactOption.value;
+                    materialPickerValue = exactOption.value;
+                    setLinkedMaterialState(row);
+                    updateMaterialAvailability(row);
+                }
+            }
+
+            const awaitingMaterialSelection = materialPickerValue === '';
             const rowHasValue = rowHasMeaningfulData(row);
 
-            const blankPlaceholderOnly = materialRows.length === 1 && meaningfulMaterialRows.length === 0;
-            if (!rowHasValue && (!requireFinal || blankPlaceholderOnly)) {
+            if (!rowHasValue && !requireFinal) {
                 return;
             }
 
@@ -1189,6 +1220,20 @@ document.addEventListener('DOMContentLoaded', function () {
                 : (unitCostText === '' ? !rowHasValue : isValidDraftCostText(unitCostText));
             if (isValidQuantityText(quantityText, unitValue) && costIsValid) {
                 total += quantityValue * moneyNumber(unitCostText);
+            }
+
+            if (awaitingMaterialSelection) {
+                window.EdgeMaterialSuggestions?.close(row.querySelector('[data-material-suggestion-field]'));
+                const combobox = row.querySelector('[data-material-combobox]');
+                combobox?.classList.remove('is-open');
+                const comboboxList = combobox?.querySelector('[data-material-combobox-list]');
+                if (comboboxList) {
+                    comboboxList.hidden = true;
+                    comboboxList.replaceChildren();
+                }
+                setFieldError(visiblePicker, 'Select a material first to continue.');
+                firstInvalid = firstInvalid || visiblePicker;
+                return;
             }
 
             if (nameValue === '') {
@@ -1304,7 +1349,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 parentSection = parentSection.parentElement?.closest('details') || null;
             }
             firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            if (typeof firstInvalid.focus === 'function') {
+            if (typeof firstInvalid.focus === 'function'
+                && !firstInvalid.matches('[data-material-combobox-input]')) {
                 firstInvalid.focus();
             }
             return false;
@@ -1986,8 +2032,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (draftWasRestored) {
             // Ibalik din ang error state ng dating invalid na draft fields.
             validateCosting(form, false);
-            // Ang na-restore na draft ang bagong baseline; walang edit kaya disabled ang Save Draft.
-            form.dataset.savedSnapshot = formSnapshot(form);
+            // Ang na-restore na draft ang baseline ng button, pero server baseline ay hindi binabago.
+            form.dataset.draftBaselineSnapshot = formSnapshot(form);
             const restoreNoticeKey = storageKeyForForm(form) + '.restoreNotice';
             if (window.sessionStorage.getItem(restoreNoticeKey) !== '1' && typeof window.showToast === 'function') {
                 window.showToast('Unsaved inspection draft restored.', 'info');
@@ -3434,6 +3480,14 @@ document.addEventListener('DOMContentLoaded', function () {
         && typeof window.showToast === 'function') {
         window.sessionStorage.removeItem('engineer.siteInspection.draftSavedNotice');
         window.showToast('Draft saved', 'neutral');
+    }
+
+    const draftSavedFromServer = new URLSearchParams(window.location.search).get('draft_saved') === '1';
+    if (draftSavedFromServer && typeof window.showToast === 'function') {
+        window.showToast('Draft saved', 'neutral');
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('draft_saved');
+        window.history.replaceState({}, document.title, cleanUrl);
     }
 
 });

@@ -2614,16 +2614,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 return parseInspectionJsonResponse(response, 'Unable to submit the inspection to Admin. Please try again.');
             })
             .then(function (payload) {
-                return refreshInspectionCard(String(payload.inspection_id || form.querySelector('input[name="inspection_id"]')?.value || ''), true)
-                    .catch(function () { return null; })
-                    .then(function () {
-                        window.SharedFormDraft?.remove(storageKeyForForm(form));
-                        window.sessionStorage.removeItem(storageKeyForForm(form) + '.restoreNotice');
-                        if (typeof window.showToast === 'function') {
-                            window.showToast(payload.message || 'Costing submitted to Admin.', 'success', { duration: 4000 });
-                        }
-                        return true;
-                    });
+                window.SharedFormDraft?.remove(storageKeyForForm(form));
+                window.sessionStorage.removeItem(storageKeyForForm(form) + '.restoreNotice');
+                window.location.href = '/codesamplecaps/ENGINEER/dashboards/site_inspections.php?submitted=1';
+                return true;
             })
             .catch(function (error) {
                 return refreshInspectionCard(String(form.querySelector('input[name="inspection_id"]')?.value || ''), true)

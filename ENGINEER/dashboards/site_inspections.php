@@ -25,7 +25,9 @@ require_once __DIR__ . '/../../services/EmailService.php';
 require_once __DIR__ . '/../includes/engineer_helpers.php';
 
 $userId = (int)($_SESSION['user_id'] ?? 0);
-$message = '';
+$message = ($_GET['submitted'] ?? '') === '1'
+    ? 'Inspection report submitted to Admin for review.'
+    : '';
 $error = '';
 
 function engineer_inspection_csrf_token(): string
@@ -2568,7 +2570,7 @@ $engineerJsFiles = [
     '/codesamplecaps/SHARED/modal/js/modal-controller.js?v=20261120-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=20261202-1',
     '/codesamplecaps/SHARED/feedback/js/inline-feedback.js?v=20261202-1',
-    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261203-21',
+    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261203-22',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
 ];
 require __DIR__ . '/../layout/footer.php';

@@ -336,26 +336,26 @@
     width: fit-content;
     max-width: 100%;
     align-items: center;
-    padding: 8px 12px;
-    border: 1px solid #86cda6;
-    border-radius: 9px;
-    background: #ecfdf5;
-    box-shadow: 0 3px 8px rgba(21, 128, 61, 0.08);
-    color: #166534;
+    min-height: 40px;
+    padding: 8px 13px;
+    border: 1px solid #064e3b;
+    border-radius: 10px;
+    background: #064e3b;
+    color: #ffffff;
     font-weight: 700;
     text-decoration: none;
 }
 
 .shared-back-button:hover,
 .shared-back-button:focus-visible {
-    border-color: #4caf72;
-    background: #dcfce7;
-    color: #14532d;
+    border-color: #047857;
+    background: #047857;
+    color: #ffffff;
     outline: none;
 }
 
 .shared-back-button:focus-visible {
-    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.20), 0 5px 14px rgba(21, 128, 61, 0.10);
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.20);
 }
 
 /* Parehong Client, Service, at Location cards. */

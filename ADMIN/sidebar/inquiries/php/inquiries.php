@@ -2955,6 +2955,14 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 >
                                     <?php echo htmlspecialchars($nextActionLabel, ENT_QUOTES, 'UTF-8'); ?>
                                 </a>
+                                <?php if ($displayStatus === 'Inspection Submitted' && $latestInspection): ?>
+                                    <a
+                                        href="<?php echo htmlspecialchars(inquiry_center_filter_url(['details' => (int)$inquiry['id'], 'view' => !empty($inquiry['archived_at']) ? 'archive' : '', 'tab' => 'inspection', 'focus' => 'submitted-costing']), ENT_QUOTES, 'UTF-8'); ?>"
+                                        class="inquiry-next-action inquiry-next-action--review shared-workflow-action"
+                                    >
+                                        Review Costing
+                                    </a>
+                                <?php endif; ?>
                             <?php endif; ?>
 
                             <?php if ($showEngineerCostingAssignment): ?>

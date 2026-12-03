@@ -403,18 +403,6 @@ const initStaleLoginWindowGuard = () => {
     });
 };
 
-const initLoginToast = () => {
-    const toast = document.querySelector('.login-toast');
-    if (!toast) {
-        return;
-    }
-
-    window.setTimeout(() => {
-        toast.classList.add('is-hiding');
-        window.setTimeout(() => toast.remove(), 220);
-    }, 7000);
-};
-
 const initEmailLockStatus = () => {
     const statusUrl = window.lockoutConfig?.statusUrl;
     const currentLockType = window.lockoutConfig?.lockType ?? '';
@@ -642,7 +630,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initParticleCanvas();
     initPasswordToggles();
     initLoadingButtons();
-    initLoginToast();
     initStaleLoginWindowGuard();
 
     // Start the live lockout countdown if the login form is locked.

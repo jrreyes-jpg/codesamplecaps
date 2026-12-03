@@ -124,10 +124,8 @@ if ($rendering_inactive_warning) {
     auth_consume_session_end_reason('inactive');
 } elseif (isset($_GET['timeout'])) {
     $error = 'Your session expired after 15 minutes of inactivity. Please log in again.';
-    $error_class = 'login-toast-warning';
 } elseif (isset($_GET['logout'])) {
     $error = 'Logged out successfully.';
-    $error_class = 'login-toast-success';
     login_debug_log('logout_page_rendered');
 } else {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $login_flash['error'] !== '') {
@@ -490,19 +488,17 @@ $email_input_value = !$is_device_locked && $flash_email !== ''
     <link rel="icon" type="image/png" href="/codesamplecaps/IMAGES/edge-favicon.png?v=1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
     <link rel="stylesheet" href="../css/auth-shared.css">
-    <link rel="stylesheet" href="../css/login.css">
+    <link rel="stylesheet" href="../css/login.css?v=<?php echo (int)filemtime(__DIR__ . '/../css/login.css'); ?>">
     <link rel="stylesheet" href="../css/public-confirmation.css">
+    <link rel="stylesheet" href="/codesamplecaps/SHARED/toast/css/toast.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
     <?php if ((isset($_GET['logout']) || isset($_GET['timeout'])) && $error !== ''): ?>
-        <div class="login-toast <?php echo htmlspecialchars($error_class, ENT_QUOTES, 'UTF-8'); ?>" role="status" aria-live="polite">
-            <?php if (isset($_GET['timeout'])): ?>
-                <strong>Session expired</strong>
-                <span><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></span>
-            <?php else: ?>
-                <strong><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></strong>
-            <?php endif; ?>
+        <div class="shared-toast shared-toast--<?php echo isset($_GET['timeout']) ? 'warning' : 'success'; ?>" data-shared-toast role="status" aria-live="polite">
+            <span><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></span>
+            <button type="button" class="shared-toast__close" data-shared-toast-close aria-label="Close notification">&times;</button>
+            <span class="shared-toast__progress" aria-hidden="true"></span>
         </div>
     <?php endif; ?>
 
@@ -616,6 +612,7 @@ window.lockoutConfig = {
 };
 </script>
     <script src="../js/public-confirmation.js"></script>
+    <script src="/codesamplecaps/SHARED/toast/js/toast.js"></script>
     <script src="../js/login.js?v=<?php echo (int)filemtime(__DIR__ . '/../js/login.js'); ?>"></script>
     <script src="../common/js/particles.js"></script>
 </body>

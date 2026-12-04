@@ -1415,16 +1415,7 @@ function initProjectsScrollRestore() {
     const storageKey = 'codesamplecaps.admin.projects.scrollY';
 
     try {
-        const savedScroll = window.sessionStorage.getItem(storageKey);
-        if (savedScroll !== null) {
-            window.sessionStorage.removeItem(storageKey);
-            const scrollY = Number(savedScroll);
-            if (Number.isFinite(scrollY) && scrollY > 0) {
-                window.setTimeout(function () {
-                    window.scrollTo({ top: scrollY, behavior: 'auto' });
-                }, 50);
-            }
-        }
+        window.sessionStorage.removeItem(storageKey);
     } catch (error) {
     }
 
@@ -1485,7 +1476,6 @@ function initCreateProjectPanel() {
         panel.classList.add('is-open');
         panel.setAttribute('aria-hidden', 'false');
         document.body.classList.add('project-modal-open');
-
         const firstField = panel.querySelector('input:not([type="hidden"]), select, textarea, button');
         if (firstField) {
             firstField.focus({ preventScroll: true });
@@ -2837,6 +2827,7 @@ function initWalkInInquiryPanel() {
         form.querySelectorAll('.walk-in-field-error').forEach(function (field) {
             if (field) field.textContent = '';
         });
+        window.EdgeValidationTiming?.resetFormFeedback(form);
         [siteAddress, description].forEach(function (field) {
             validationTiming?.clear(field);
             if (field) delete field.dataset.touched;
@@ -2853,14 +2844,19 @@ function initWalkInInquiryPanel() {
         setEmailVerified(false);
         walkInFormDirty = false;
         syncClearActionState();
-        clientName?.focus({ preventScroll: true });
     }
 
-    function openPanel() {
+    function openPanel(restoreScroll) {
         syncWalkInDateWindow();
+        window.EdgeValidationTiming?.resetFormFeedback(form);
         panel.classList.add('is-open');
         panel.setAttribute('aria-hidden', 'false');
         document.body.classList.add('project-modal-open');
+        if (!restoreScroll) {
+            window.edgeFormNavigation?.resetTop(dialog);
+            window.edgeFormNavigation?.clearSaved('edgeWalkInInquiryScrollTop');
+        }
+        window.edgeFormNavigation?.bindRefreshRestore(dialog, 'edgeWalkInInquiryScrollTop', Boolean(restoreScroll));
         try {
             window.sessionStorage.setItem(panelStateKey, '1');
         } catch (error) {
@@ -2882,11 +2878,17 @@ function initWalkInInquiryPanel() {
         panel.classList.remove('is-open');
         panel.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('project-modal-open');
+        window.EdgeValidationTiming?.resetFormFeedback(form);
+        clearPanelNavigationState();
+        syncDraftNotice();
+    }
+
+    function clearPanelNavigationState() {
         try {
             window.sessionStorage.removeItem(panelStateKey);
         } catch (error) {
         }
-        syncDraftNotice();
+        window.edgeFormNavigation?.clearSaved('edgeWalkInInquiryScrollTop');
     }
 
     function showSaveLoading(action) {
@@ -3272,10 +3274,23 @@ function initWalkInInquiryPanel() {
 
     if (panel.classList.contains('is-open')) {
         // Ibalik agad ang draft kapag ni-refresh habang bukas ang Walk-in form.
+        let restoreScroll = false;
+        try {
+            const navigationType = window.performance?.getEntriesByType?.('navigation')?.[0]?.type || '';
+            restoreScroll = navigationType === 'reload'
+                && window.sessionStorage.getItem(panelStateKey) === '1';
+        } catch (error) {
+        }
         const restoredDraft = restoreDraft();
         if (!restoredDraft && form.dataset.hasServerInput !== '1') cancelPendingOtp();
+        window.EdgeValidationTiming?.resetFormFeedback(form);
         panel.setAttribute('aria-hidden', 'false');
         document.body.classList.add('project-modal-open');
+        if (!restoreScroll) {
+            window.edgeFormNavigation?.resetTop(dialog);
+            window.edgeFormNavigation?.clearSaved('edgeWalkInInquiryScrollTop');
+        }
+        window.edgeFormNavigation?.bindRefreshRestore(dialog, 'edgeWalkInInquiryScrollTop', restoreScroll);
         try {
             window.sessionStorage.setItem(panelStateKey, '1');
         } catch (error) {
@@ -3295,7 +3310,7 @@ function initWalkInInquiryPanel() {
         }
         if (reopenAfterRefresh) {
             restoreDraft();
-            openPanel();
+            openPanel(true);
         } else {
             try {
                 window.sessionStorage.removeItem(panelStateKey);
@@ -3315,6 +3330,7 @@ function initWalkInInquiryPanel() {
         if (link.target === '_blank' || link.hasAttribute('download')) return;
         event.preventDefault();
         askToLeave(function () {
+            clearPanelNavigationState();
             isSubmitting = true;
             window.location.assign(link.href);
         });
@@ -3327,6 +3343,7 @@ function initWalkInInquiryPanel() {
         }
         if (!historyGuardReady) return;
         if (!hasDraftContent()) {
+            clearPanelNavigationState();
             historyGuardReady = false;
             window.history.back();
             return;
@@ -3341,6 +3358,7 @@ function initWalkInInquiryPanel() {
             tone: 'danger',
         }, function () {
             clearForm();
+            clearPanelNavigationState();
             historyGuardReady = false;
             isSubmitting = true;
             window.history.go(-2);

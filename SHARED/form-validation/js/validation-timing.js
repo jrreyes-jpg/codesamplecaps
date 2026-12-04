@@ -25,5 +25,23 @@
         if (field) touched.delete(field);
     }
 
-    window.EdgeValidationTiming = Object.freeze({ bind, mark, shouldShow, clear });
+    function resetFormFeedback(form) {
+        if (!form) return;
+        form.querySelectorAll('input, select, textarea').forEach(function (field) {
+            clear(field);
+            delete field.dataset.touched;
+            field.setCustomValidity('');
+            field.classList.remove(
+                'is-invalid', 'is-invalid-live', 'is-valid', 'is-valid-live',
+                'is-unverified', 'is-unverified-live'
+            );
+            field.removeAttribute('aria-invalid');
+        });
+        form.querySelectorAll('.field-error, .walk-in-field-error').forEach(function (error) {
+            error.textContent = '';
+            error.classList.remove('is-visible', 'is-warning', 'is-info', 'is-success');
+        });
+    }
+
+    window.EdgeValidationTiming = Object.freeze({ bind, mark, shouldShow, clear, resetFormFeedback });
 })();

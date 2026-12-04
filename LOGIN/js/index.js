@@ -61,13 +61,7 @@ const inquiryFormReturnStatuses = new Set([
 const inquiryReturnPositionKey = 'edgeInquiryReturnScrollY';
 
 const restoreInquiryReturnPosition = () => {
-    try {
-        const savedPosition = Number(window.sessionStorage.getItem(inquiryReturnPositionKey));
-        if (Number.isFinite(savedPosition) && savedPosition >= 0) {
-            window.scrollTo({ top: savedPosition, left: 0, behavior: 'auto' });
-        }
-    } catch (error) {
-    }
+    window.edgeFormNavigation?.resetTop();
 };
 
 const clearInquiryReturnPosition = () => {
@@ -290,6 +284,7 @@ const initConsultationModal = () => {
     const closeInquiryButton = document.getElementById('closeInquiryModal');
     const closeInquiryXButton = document.getElementById('closeInquiryModalX');
     const inquiryModalStateKey = 'edgeInquiryModalOpen';
+    const inquiryFormScrollKey = 'edgeInquiryFormScrollTop';
 
     if (openButtons.length === 0 || !closeButton || !modal) {
         return;
@@ -300,23 +295,22 @@ const initConsultationModal = () => {
         modal.setAttribute('aria-hidden', 'true');
     };
 
-    const openInquiryModal = () => {
+    const openInquiryModal = (restoreScroll) => {
         closeModal();
         if (!inquiryModal) {
             window.location.href = '#contact';
             return;
         }
 
+        const formScroller = inquiryModal.querySelector('.inquiry-modal-content');
         inquiryModal.classList.add('is-open');
         inquiryModal.setAttribute('aria-hidden', 'false');
-        inquiryModal.querySelectorAll('.is-invalid').forEach((field) => {
-            field.classList.remove('is-invalid');
-            field.removeAttribute('aria-invalid');
-        });
-        inquiryModal.querySelectorAll('.field-error.is-visible').forEach((error) => {
-            error.textContent = '';
-            error.classList.remove('is-visible', 'is-warning');
-        });
+        if (!restoreScroll) {
+            window.edgeFormNavigation?.clearSaved(inquiryFormScrollKey);
+            window.edgeFormNavigation?.resetTop(formScroller);
+        }
+        window.edgeFormNavigation?.bindRefreshRestore(formScroller, inquiryFormScrollKey, Boolean(restoreScroll));
+        window.EdgeValidationTiming?.resetFormFeedback(inquiryModal.querySelector('.js-inquiry-form'));
         try {
             window.sessionStorage.setItem(inquiryModalStateKey, '1');
         } catch (error) {
@@ -330,6 +324,8 @@ const initConsultationModal = () => {
 
         inquiryModal.classList.remove('is-open');
         inquiryModal.setAttribute('aria-hidden', 'true');
+        window.edgeFormNavigation?.clearSaved(inquiryFormScrollKey);
+        window.EdgeValidationTiming?.resetFormFeedback(inquiryModal.querySelector('.js-inquiry-form'));
         try {
             window.sessionStorage.removeItem(inquiryModalStateKey);
         } catch (error) {
@@ -415,7 +411,9 @@ const initConsultationModal = () => {
 
     let reopenInquiryAfterRefresh = false;
     try {
-        reopenInquiryAfterRefresh = window.sessionStorage.getItem(inquiryModalStateKey) === '1';
+        const navigationType = window.performance?.getEntriesByType?.('navigation')?.[0]?.type || '';
+        reopenInquiryAfterRefresh = navigationType === 'reload'
+            && window.sessionStorage.getItem(inquiryModalStateKey) === '1';
         if (window.edgeInquiryStatus === 'success') {
             window.sessionStorage.removeItem(inquiryModalStateKey);
             reopenInquiryAfterRefresh = false;
@@ -424,7 +422,7 @@ const initConsultationModal = () => {
     }
 
     if (shouldAutoOpenInquiryModal() || reopenInquiryAfterRefresh) {
-        openInquiryModal();
+        openInquiryModal(reopenInquiryAfterRefresh);
         consumeInquiryAutoOpenRequest();
     } else {
         closeInquiryModal();

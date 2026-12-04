@@ -2668,6 +2668,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
     '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261203-1',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
+    '/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)),
     '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../projects/js/projects.js') ?: 1)),
 ];
 include __DIR__ . '/../../../layout/header.php';

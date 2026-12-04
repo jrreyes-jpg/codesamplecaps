@@ -1676,7 +1676,8 @@ function initWalkInInquiryPanel() {
         field.setCustomValidity(message);
         field.classList.remove('is-unverified-live');
         field.classList.toggle('is-invalid-live', isInvalid);
-        field.classList.toggle('is-valid-live', !isInvalid && hasValue && !field.disabled);
+        // Red error lang ang ipakita. Neutral ang valid field.
+        field.classList.remove('is-valid-live');
         if (isInvalid) field.setAttribute('aria-invalid', 'true');
         else field.removeAttribute('aria-invalid');
         if (errorElement) {
@@ -2473,7 +2474,7 @@ function initWalkInInquiryPanel() {
         return setValidation(input, errorElement, isSelectedLocation(input, options) ? '' : `Select a valid ${label} from the list.`);
     }
 
-    // Same light rule ng online inquiry: valid ay green, walang red habang pumipili.
+    // Same light rule ng online inquiry: walang error habang nagta-type.
     function validateLocationSoftly(input, options, errorElement) {
         if (isSelectedLocation(input, options)) {
             return setValidation(input, errorElement, '');
@@ -2972,7 +2973,7 @@ function initWalkInInquiryPanel() {
         contactEdited = true;
         keepContactPrefix();
         keepContactCursorAfterPrefix();
-        validateContact();
+        if (shouldShowValidation(contactNumber)) validateContact();
         window.clearTimeout(contactCheckTimer);
         if (/^09\d{9}$/.test(contactNumber.value)) {
             checkExistingContact();
@@ -3082,11 +3083,20 @@ function initWalkInInquiryPanel() {
         checkExistingContact();
     });
     clientName?.addEventListener('input', function () {
-        validateName();
+        if (shouldShowValidation(clientName)) validateName();
     });
-    clientName?.addEventListener('blur', checkExistingContact);
-    companyName?.addEventListener('input', validateCompany);
-    companyName?.addEventListener('blur', validateCompany);
+    clientName?.addEventListener('blur', function () {
+        markValidationTouched(clientName);
+        validateName();
+        checkExistingContact();
+    });
+    companyName?.addEventListener('input', function () {
+        if (shouldShowValidation(companyName)) validateCompany();
+    });
+    companyName?.addEventListener('blur', function () {
+        markValidationTouched(companyName);
+        validateCompany();
+    });
     siteAddress?.addEventListener('input', function () {
         validateTextFieldSoftly(siteAddress, siteAddressError, validateSiteAddress);
     });
@@ -3101,7 +3111,13 @@ function initWalkInInquiryPanel() {
         markValidationTouched(description);
         validateDescription();
     });
-    otherService?.addEventListener('input', validateOtherService);
+    otherService?.addEventListener('input', function () {
+        if (shouldShowValidation(otherService)) validateOtherService();
+    });
+    otherService?.addEventListener('blur', function () {
+        markValidationTouched(otherService);
+        validateOtherService();
+    });
     serviceSelect?.addEventListener('change', function () {
         syncOtherService();
         validateService();

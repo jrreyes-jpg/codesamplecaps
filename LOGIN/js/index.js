@@ -1061,6 +1061,10 @@ const initInquiryForm = () => {
             verifyEmailButton.textContent = 'Sending...';
             openOtpModal(true);
             setOtpBusy(true, 'Sending code...');
+            window.edgeActionLoading?.show({
+                title: 'Sending verification code...',
+                message: 'Please wait. Do not close this page.',
+            });
             let resendAfter = 0;
             let expiresIn = 0;
             let requestCompleted = false;
@@ -1114,6 +1118,7 @@ const initInquiryForm = () => {
                     closeOtpModal(true);
                 }
             } finally {
+                window.edgeActionLoading?.hide();
                 setOtpBusy(false);
                 if (lockRetryAfter > 0) startOtpLockClock(lockRetryAfter);
                 if (requestCompleted) {

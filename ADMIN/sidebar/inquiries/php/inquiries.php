@@ -2145,6 +2145,25 @@ $view = trim((string)($_GET['view'] ?? 'active'));
 $sortOrder = trim((string)($_GET['sort'] ?? 'newest'));
 $detailsInquiryId = max(0, (int)($_GET['details'] ?? 0));
 $detailsReturnUrl = '';
+if ($detailsInquiryId > 0
+    && (string)($_GET['tab'] ?? '') === 'inspection'
+    && (string)($_GET['focus'] ?? '') === 'submitted-costing') {
+    // Manual Review Costing click also acknowledges the matching bell notice.
+    $markCostingNoticeRead = $conn->prepare(
+        "UPDATE user_notifications
+         SET read_at = COALESCE(read_at, NOW())
+         WHERE user_id = ?
+           AND type = 'engineer_inspection_report_submitted'
+           AND target_url LIKE ?
+           AND read_at IS NULL"
+    );
+    if ($markCostingNoticeRead) {
+        $adminUserId = (int)($_SESSION['user_id'] ?? 0);
+        $targetPattern = '%details=' . $detailsInquiryId . '%';
+        $markCostingNoticeRead->bind_param('is', $adminUserId, $targetPattern);
+        $markCostingNoticeRead->execute();
+    }
+}
 if ($detailsInquiryId > 0) {
     $returnCandidate = trim((string)($_GET['return_url'] ?? ''));
     $returnParts = $returnCandidate !== '' ? parse_url($returnCandidate) : false;
@@ -2647,7 +2666,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-validation/js/validation-timing.js') ?: 1)),
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261124-5',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261203-1',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
     '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../projects/js/projects.js') ?: 1)),
 ];
@@ -2961,6 +2980,14 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         class="inquiry-next-action inquiry-next-action--review shared-workflow-action"
                                     >
                                         Review Costing
+                                    </a>
+                                <?php endif; ?>
+                                <?php if ($quotationDraft): ?>
+                                    <a
+                                        href="/codesamplecaps/ADMIN/sidebar/inquiries/php/create_quotation.php?edit_id=<?php echo (int)$quotationDraft['id']; ?>"
+                                        class="inquiry-next-action shared-workflow-action"
+                                    >
+                                        View Quotation
                                     </a>
                                 <?php endif; ?>
                             <?php endif; ?>

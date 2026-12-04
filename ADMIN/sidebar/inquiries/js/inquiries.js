@@ -2532,7 +2532,7 @@ document.addEventListener('DOMContentLoaded', function () {
             showConfirm(
                 form,
                 isApprove
-                    ? 'This approves the Engineer costing for the next quotation step.'
+                    ? 'This will approve the Engineer\'s costing and mark the inquiry as ready for quotation.'
                     : 'The Engineer can fix the findings and costing, then submit it again.',
                 null,
                 isApprove

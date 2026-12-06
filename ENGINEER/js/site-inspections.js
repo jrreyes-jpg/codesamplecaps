@@ -1573,6 +1573,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const name = option?.getAttribute('data-name') || '';
             const unit = option?.getAttribute('data-unit') || '';
             const nameField = row.querySelector('input[name="item_name[]"]');
+            const visiblePicker = row.querySelector('[data-material-combobox-input]');
             const unitField = row.querySelector('select[name="unit[]"]');
             const choiceField = row.querySelector('[data-non-stock-choice]');
             if (choiceField) choiceField.value = '';
@@ -1598,11 +1599,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 delete nameField.dataset.validationTouched;
                 nameField.classList.remove('is-valid');
             }
+            if (name) {
+                clearFieldError(visiblePicker);
+                if (visiblePicker) delete visiblePicker.dataset.validationTouched;
+            }
             updateManualMaterialNameState(row, false);
-            validateDuplicateMaterials(form, true);
+            const duplicateMaterialField = validateDuplicateMaterials(form, true);
             syncMaterialComboboxText();
             window.EdgeMaterialSuggestions?.close(row.querySelector('[data-material-suggestion-field]'));
             updateMaterialAvailability(row);
+            if (name && !duplicateMaterialField) {
+                row.querySelector('input[name="quantity[]"]')?.focus();
+            }
             saveFormDraft(form);
             updateSaveDraftState(form);
         });

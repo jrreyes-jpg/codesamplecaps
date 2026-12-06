@@ -597,6 +597,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     const term = document.createElement('dt');
                     const description = document.createElement('dd');
                     row.className = 'inquiry-confirm__detail-row';
+                    if (detail.warning) row.classList.add('inquiry-confirm__detail-row--warning');
                     term.textContent = detail.label;
                     description.textContent = detail.value || 'Not set';
                     row.append(term, description);
@@ -2804,8 +2805,8 @@ document.addEventListener('DOMContentLoaded', function () {
             : '';
         const localDraftLifetime = 24 * 60 * 60 * 1000;
 
-        const findQuotationStockIssue = function () {
-            return Array.from(items?.querySelectorAll('[data-quotation-item]') || []).find(function (row) {
+        const findQuotationStockIssues = function () {
+            return Array.from(items?.querySelectorAll('[data-quotation-item]') || []).filter(function (row) {
                 const materialSelect = row.querySelector('select[name="material_id[]"]');
                 const selectedOption = materialSelect?.selectedOptions[0];
                 const materialId = materialSelect?.value || '';
@@ -2815,7 +2816,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return /^[1-9]\d*$/.test(materialId)
                     && Number.isFinite(quantity)
                     && quantity > (Number.isFinite(available) ? available : 0);
-            }) || null;
+            });
         };
 
         const unitOptionsByType = {
@@ -3760,16 +3761,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            if (isSendAction) {
-                const stockIssueRow = findQuotationStockIssue();
-                if (stockIssueRow) {
-                    event.preventDefault();
-                    setMaterialReferenceMessage(stockIssueRow, 'Update stock or change this item to Non-stock before sending.');
-                    stockIssueRow.querySelector('select[name="material_id[]"]')?.focus();
-                    return;
-                }
-            }
-
             const invalidMaterialReferenceRow = Array.from(items?.querySelectorAll('[data-quotation-item]') || []).find(function (row) {
                 return !validateMaterialReference(row, true);
             });
@@ -3828,15 +3819,34 @@ document.addEventListener('DOMContentLoaded', function () {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                 }).format(Number.isFinite(grandTotalValue) ? grandTotalValue * 0.5 : 0);
+                const stockIssues = findQuotationStockIssues();
+                const stockWarningIds = form.querySelector('[data-quotation-stock-warning-ids]');
+                if (stockWarningIds) {
+                    stockWarningIds.value = stockIssues.map(function (row) {
+                        return row.querySelector('select[name="material_id[]"]')?.value || '';
+                    }).join(',');
+                }
+                const confirmDetails = [
+                    { label: 'Quotation Number', value: quotationNumberInput?.value.trim() || '' },
+                    { label: 'Client Email', value: form.dataset.quotationClientEmail || '' },
+                    { label: 'Quotation Total', value: grandTotalLabel },
+                    { label: '50% Down Payment', value: downPaymentLabel },
+                ];
+                if (stockIssues.length) {
+                    const names = stockIssues.slice(0, 3).map(function (row) {
+                        return row.querySelector('select[name="material_id[]"]')?.selectedOptions[0]?.dataset.materialName || 'Material';
+                    });
+                    const extra = stockIssues.length > names.length ? ' and ' + (stockIssues.length - names.length) + ' more' : '';
+                    confirmDetails.push({
+                        label: 'Stock shortage',
+                        value: names.join(', ') + extra + '. Check supplier price and availability; purchase before use.',
+                        warning: true,
+                    });
+                }
                 showConfirm(
                     form,
                     'The latest quotation details will be saved first, then emailed to the client.',
-                    [
-                        { label: 'Quotation Number', value: quotationNumberInput?.value.trim() || '' },
-                        { label: 'Client Email', value: form.dataset.quotationClientEmail || '' },
-                        { label: 'Quotation Total', value: grandTotalLabel },
-                        { label: '50% Down Payment', value: downPaymentLabel },
-                    ],
+                    confirmDetails,
                     {
                         title: 'Send quotation to client?',
                         cancel: 'Cancel',

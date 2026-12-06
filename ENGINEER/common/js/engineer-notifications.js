@@ -77,7 +77,13 @@
         };
 
         const announceNewInspectionNotifications = function (data) {
-            const newItems = trackNotifications?.(data.latest_id, data.toast_items, 'notification_id') || [];
+            const trackedItems = trackNotifications?.(data.latest_id, data.toast_items, 'notification_id') || [];
+            const newApprovals = (Array.isArray(data.new_items) ? data.new_items : []).filter(function (item) {
+                return item.type === 'inspection_costing_approved';
+            });
+            const newItems = trackedItems.filter(function (item) {
+                return item.type !== 'inspection_costing_approved';
+            }).concat(newApprovals);
             if (newItems.length > 1 && typeof window.showToast === 'function') {
                 window.showToast(newItems.length + ' new inspection notifications. Check the bell.', 'info');
                 return;
@@ -104,7 +110,7 @@
                     window.showToast(message, toastType, {
                         duration: 5000,
                         onClick: function () {
-                            markNotificationRead(notificationId, inspectionId).finally(function () {
+                            markNotificationRead(notificationId, item.type === 'inspection_costing_approved' ? 0 : inspectionId).finally(function () {
                                 window.location.assign(targetUrl);
                             });
                         },

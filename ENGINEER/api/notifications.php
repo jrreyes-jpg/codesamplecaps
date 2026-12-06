@@ -155,7 +155,11 @@ function engineer_notification_state(mysqli $conn, int $userId, bool $trackNewNo
         $isFirstPoll = !array_key_exists($sessionKey, $_SESSION);
         $previousId = (int)($_SESSION[$sessionKey] ?? 0);
         if ($isFirstPoll) {
-            $newItems = $toastItems;
+            // Ang lumang approvals ay mananatili sa bell, hindi bagong toast.
+            $newItems = array_values(array_filter(
+                $toastItems,
+                static fn(array $item): bool => (string)($item['type'] ?? '') !== 'inspection_costing_approved'
+            ));
         } elseif ($latestId > $previousId) {
             $newItems = array_values(array_filter(
                 $toastItems,

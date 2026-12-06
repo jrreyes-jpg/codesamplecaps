@@ -238,7 +238,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $allowedTypes = array_keys(inquiry_quote_item_type_options());
         $quotationItems = [];
         $subtotal = 0.0;
-        $stockBlockedItems = [];
+        $stockShortageItems = [];
+        $acknowledgedStockIds = array_filter(explode(',', (string)($_POST['stock_warning_material_ids'] ?? '')), 'ctype_digit');
 
         $seenMaterialIds = [];
         foreach ($postedNames as $index => $postedName) {
@@ -352,7 +353,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lineTotal = round($quantity * $unitCost, 2);
             if ($shouldSendToClient && $itemType === 'material' && $materialId > 0
                 && $quantity > (float)($materialAvailableById[$materialId] ?? 0)) {
-                $stockBlockedItems[] = $itemName;
+                $stockShortageItems[$materialId] = $itemName;
             }
             $subtotal += $lineTotal;
             $quotationItems[] = [
@@ -371,8 +372,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Quotation total must be greater than zero.';
         }
 
-        if ($error === '' && $stockBlockedItems !== []) {
-            $error = 'Cannot send yet. Update stock or change ' . implode(', ', array_unique($stockBlockedItems)) . ' to Non-stock.';
+        if ($error === '' && $stockShortageItems !== []
+            && array_diff(array_map('strval', array_keys($stockShortageItems)), $acknowledgedStockIds) !== []) {
+            $error = 'Stock has changed. Review the shortage warning before sending the quotation.';
         }
 
         // Sa draft, huwag harangin kung parehong quotation no. lang ang naka-save na.
@@ -540,7 +542,7 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/material-suggestions/css/material-suggestions.css?v=20261124-13',
     '/codesamplecaps/SHARED/material-row/css/material-row.css?v=20261124-4',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-2',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=20261124-18',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=20261206-1',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
@@ -551,7 +553,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/costing/js/costing-values.js?v=20261123-1',
     '/codesamplecaps/SHARED/material-suggestions/js/material-suggestions.js?v=20261124-4',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-2',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261125-14',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261206-1',
 ];
 
 include __DIR__ . '/../../../layout/header.php';
@@ -605,6 +607,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                 <input type="hidden" name="inquiry_id" value="<?php echo $inquiryId; ?>">
                 <input type="hidden" name="quotation_submit_action" value="save_draft" data-quotation-submit-action>
+                <input type="hidden" name="stock_warning_material_ids" value="" data-quotation-stock-warning-ids>
                 <input type="hidden" name="leave_after_save" value="" data-quotation-leave-after-save>
                 <?php if ($isEditMode): ?>
                     <input type="hidden" name="edit_id" value="<?php echo $editId; ?>">

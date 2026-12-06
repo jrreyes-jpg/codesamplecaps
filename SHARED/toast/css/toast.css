@@ -5,11 +5,12 @@
     z-index: 7200;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 28px;
-    align-items: start;
+    align-items: center;
     column-gap: 10px;
     box-sizing: border-box;
-    width: min(420px, calc(100vw - 32px));
-    padding: 13px 14px 17px 16px;
+    width: fit-content;
+    max-width: min(380px, calc(100vw - 32px));
+    padding: 12px 14px 16px;
     border-radius: 14px;
     color: #ffffff;
     font-size: 14px;
@@ -22,8 +23,10 @@
 
 .shared-toast > :not(.shared-toast__close):not(.shared-toast__progress) {
     grid-column: 1;
+    grid-row: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+    word-break: normal;
 }
 
 .shared-toast--clickable {
@@ -70,8 +73,13 @@
 .shared-toast__close {
     grid-column: 2;
     grid-row: 1;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
     width: 28px;
     height: 28px;
+    min-width: 28px;
+    padding: 0;
     border: 0;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.18);
@@ -79,6 +87,7 @@
     font-size: 18px;
     font-weight: 900;
     line-height: 1;
+    transform: none;
     cursor: pointer;
 }
 
@@ -86,42 +95,35 @@
 .shared-toast__close:focus-visible {
     background: rgba(255, 255, 255, 0.28);
     outline: 2px solid rgba(255, 255, 255, 0.5);
+    transform: none;
 }
 
 .shared-toast__progress {
     position: absolute;
     left: 0;
     bottom: 0;
-    height: 4px;
+    height: 3px;
     width: 100%;
     background: rgba(255, 255, 255, 0.75);
     transform-origin: left center;
-    animation: sharedToastProgress 5s linear forwards;
+    animation: sharedToastProgress var(--shared-toast-duration, 5s) linear forwards;
+    animation-delay: var(--shared-toast-elapsed, 0ms);
 }
 
 .shared-toast--error .shared-toast__progress {
-    animation-duration: 8s;
+    animation-duration: var(--shared-toast-duration, 8s);
 }
 
 .shared-toast--warning .shared-toast__progress {
-    animation-duration: 8s;
+    animation-duration: var(--shared-toast-duration, 8s);
 }
 
 .shared-toast--duration-3s .shared-toast__progress {
-    animation-duration: 3s;
+    animation-duration: var(--shared-toast-duration, 3s);
 }
 
 .shared-toast.is-hiding {
     animation: sharedToastOut 0.2s ease both;
-}
-
-@media (max-width: 600px) {
-    .shared-toast {
-        top: 16px;
-        right: 16px;
-        left: 16px;
-        width: auto;
-    }
 }
 
 @keyframes sharedToastIn {
@@ -159,8 +161,7 @@
     .shared-toast {
         top: 16px;
         right: 16px;
-        left: 16px;
-        width: auto;
+        max-width: calc(100vw - 32px);
     }
 }
 

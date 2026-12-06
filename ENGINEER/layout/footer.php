@@ -5,9 +5,9 @@ $sharedJsFiles = [
     '/codesamplecaps/assets/js/app-window-guard.js',
     '/codesamplecaps/SHARED/header/core/operations-header.js',
     '/codesamplecaps/ENGINEER/common/js/engineer-common.js',
-    '/codesamplecaps/SHARED/toast/js/toast.js',
+    '/codesamplecaps/SHARED/toast/js/toast.js?v=20261206-1',
     '/codesamplecaps/SHARED/toast/js/notification-tracker.js?v=20261130-1',
-    '/codesamplecaps/ENGINEER/common/js/engineer-notifications.js?v=20261206-1',
+    '/codesamplecaps/ENGINEER/common/js/engineer-notifications.js?v=20261206-2',
     '/codesamplecaps/SHARED/auth/js/session-timeout.js',
     '/codesamplecaps/SHARED/auth/js/logout-confirm.js?v=20261125-2',
 ];

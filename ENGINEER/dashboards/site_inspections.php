@@ -2558,7 +2558,7 @@ require __DIR__ . '/../layout/header.php';
 </main>
 <?php
 $engineerJsFiles = [
-    '/codesamplecaps/SHARED/toast/js/toast.js',
+    '/codesamplecaps/SHARED/toast/js/toast.js?v=20261206-1',
     '/codesamplecaps/SHARED/list-controls/js/list-controls.js?v=20261120-2',
     '/codesamplecaps/SHARED/dropdown/js/single-open.js?v=20261126-1',
     '/codesamplecaps/SHARED/action-loading/js/action-loading.js?v=20261103-2',
@@ -2570,7 +2570,7 @@ $engineerJsFiles = [
     '/codesamplecaps/SHARED/modal/js/modal-controller.js?v=20261120-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=20261202-1',
     '/codesamplecaps/SHARED/feedback/js/inline-feedback.js?v=20261202-1',
-    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261203-22',
+    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261206-2',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
 ];
 require __DIR__ . '/../layout/footer.php';

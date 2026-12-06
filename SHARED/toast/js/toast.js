@@ -32,7 +32,8 @@
     function restorePendingToast() {
         var pending = readPendingToast();
         var remaining = Number(pending?.expiresAt) - Date.now();
-        if (!pending || remaining <= 0 || !pending.message) {
+        var navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
+        if (!pending || remaining <= 0 || !pending.message || navigation?.type === 'reload') {
             clearPendingToast();
             return null;
         }

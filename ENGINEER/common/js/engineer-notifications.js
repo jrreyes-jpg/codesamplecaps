@@ -159,6 +159,40 @@
 
         window.edgeEngineerMarkNotificationRead = markNotificationRead;
 
+        const pendingReportReads = new Set();
+        let unreadReportIds = new Set();
+        const markReportNotificationsRead = function (inspectionId) {
+            if (!endpoint || !csrfToken || inspectionId <= 0 || !unreadReportIds.has(inspectionId) || pendingReportReads.has(inspectionId)) return;
+            pendingReportReads.add(inspectionId);
+
+            fetch(endpoint, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ inspection_id: inspectionId, read_scope: 'inspection_report', csrf_token: csrfToken }),
+            })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('Unable to mark report notifications as read.');
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (data.success) {
+                        unreadReportIds = new Set(data.unread_report_inspection_ids || []);
+                        applyState(data);
+                        publishNotificationUpdate(data);
+                    }
+                })
+                .catch(function () {
+                    // Mananatiling unread kapag hindi naisave.
+                })
+                .finally(function () {
+                    pendingReportReads.delete(inspectionId);
+                });
+        };
+
+        document.addEventListener('edge:inspection-report-opened', function (event) {
+            markReportNotificationsRead(Number.parseInt(event.detail?.inspectionId || '0', 10));
+        });
+
         const pollNotifications = function () {
             if (!endpoint || pollInProgress || document.hidden) return;
             pollInProgress = true;
@@ -173,6 +207,12 @@
                     applyState(data);
                     announceNewInspectionNotifications(data);
                     publishNotificationUpdate(data);
+                    unreadReportIds = new Set(data.unread_report_inspection_ids || []);
+                    const activeReport = document.querySelector('.inspection-modal:not([hidden]) [data-inspection-tab="report"].is-active');
+                    const activeModal = activeReport?.closest('.inspection-modal');
+                    if (activeModal && !document.hidden) {
+                        markReportNotificationsRead(Number.parseInt(activeModal.id.replace(/^inspectionModal/, ''), 10));
+                    }
                 })
                 .catch(function () {
                     // Susubok ulit sa next poll kapag may temporary error.

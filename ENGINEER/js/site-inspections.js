@@ -1,5 +1,10 @@
 // Costing rows para mabilis magdagdag ng materials, labor, at notes.
 document.addEventListener('DOMContentLoaded', function () {
+    const currentUrl = new URL(window.location.href);
+    if (currentUrl.searchParams.has('submitted')) {
+        currentUrl.searchParams.delete('submitted');
+        window.history.replaceState(window.history.state, '', currentUrl);
+    }
     const currentInspectionId = Number.parseInt(new URLSearchParams(window.location.search).get('inspection_id') || '0', 10);
     const isInspectionDetailsPage = currentInspectionId > 0;
     const activeModalKey = 'engineer.siteInspection.activeModal';
@@ -2271,6 +2276,14 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.querySelectorAll('[data-inspection-report-actions]').forEach(function (actions) {
             actions.hidden = nextTab !== 'report';
         });
+        if (nextTab === 'report' && !modal.hidden && !document.hidden) {
+            const inspectionId = Number.parseInt(modal.id.replace(/^inspectionModal/, ''), 10);
+            if (inspectionId > 0) {
+                document.dispatchEvent(new CustomEvent('edge:inspection-report-opened', {
+                    detail: { inspectionId: inspectionId },
+                }));
+            }
+        }
     };
 
     document.addEventListener('click', function (event) {

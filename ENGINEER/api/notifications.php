@@ -148,6 +148,26 @@ function engineer_notification_state(mysqli $conn, int $userId, bool $trackNewNo
     $latestId = engineer_notification_latest_id($conn, $userId);
     $assignmentItems = engineer_notification_assignment_items($conn, $userId);
     $toastItems = engineer_notification_toast_items($conn, $userId);
+    $unreadReportIds = [];
+    if (user_notifications_table_exists($conn)) {
+        $reportStmt = $conn->prepare(
+            "SELECT DISTINCT un.reference_id
+             FROM user_notifications un
+             INNER JOIN site_inspections si ON si.id = un.reference_id AND si.engineer_id = un.user_id
+             INNER JOIN service_inquiries s ON s.id = si.inquiry_id AND s.archived_at IS NULL
+             WHERE un.user_id = ? AND un.read_at IS NULL
+               AND un.type IN ('inspection_costing_approved', 'inspection_returned_for_revision')"
+        );
+        if ($reportStmt) {
+            $reportStmt->bind_param('i', $userId);
+            if ($reportStmt->execute()) {
+                foreach ($reportStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $report) {
+                    $unreadReportIds[] = (int)$report['reference_id'];
+                }
+            }
+            $reportStmt->close();
+        }
+    }
     $newItems = [];
 
     if ($trackNewNotifications) {
@@ -174,6 +194,7 @@ function engineer_notification_state(mysqli $conn, int $userId, bool $trackNewNo
         'assignment_items' => $assignmentItems,
         'toast_items' => $toastItems,
         'new_items' => $newItems,
+        'unread_report_inspection_ids' => $unreadReportIds,
     ]);
 }
 
@@ -200,8 +221,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $notificationId = (int)($payload['notification_id'] ?? 0);
     $inspectionId = (int)($payload['inspection_id'] ?? 0);
+    $readScope = (string)($payload['read_scope'] ?? '');
     $markedRead = false;
-    if ($inspectionId > 0 && user_notifications_table_exists($conn)) {
+    if ($readScope === 'inspection_report' && $inspectionId > 0 && user_notifications_table_exists($conn)) {
+        $markReportStmt = $conn->prepare(
+            "UPDATE user_notifications un
+             INNER JOIN site_inspections si ON si.id = un.reference_id AND si.engineer_id = un.user_id
+             SET un.read_at = NOW()
+             WHERE un.user_id = ? AND un.reference_id = ?
+               AND un.read_at IS NULL
+               AND un.type IN ('inspection_costing_approved', 'inspection_returned_for_revision')"
+        );
+        if ($markReportStmt) {
+            $markReportStmt->bind_param('ii', $userId, $inspectionId);
+            $markedRead = $markReportStmt->execute();
+            $markReportStmt->close();
+        }
+    } elseif ($inspectionId > 0 && user_notifications_table_exists($conn)) {
         $markInspectionStmt = $conn->prepare(
             "UPDATE user_notifications
              SET read_at = COALESCE(read_at, NOW())

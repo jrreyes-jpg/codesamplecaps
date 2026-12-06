@@ -2754,16 +2754,18 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 </nav>
             </details>
 
-        <form class="inquiry-sort-form" method="GET">
-            <select id="inquirySortOrder" name="sort" aria-label="Sort inquiries" data-single-dropdown-close>
-                <option value="newest"<?php echo $sortOrder === 'newest' ? ' selected' : ''; ?>>Sort: Newest First</option>
-                <option value="oldest"<?php echo $sortOrder === 'oldest' ? ' selected' : ''; ?>>Sort: Oldest First</option>
-            </select>
-            <?php if ($view === 'archive'): ?><input type="hidden" name="view" value="archive"><?php endif; ?>
-            <?php if ($statusFilter !== ''): ?><input type="hidden" name="status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
-            <?php if ($sourceFilter !== ''): ?><input type="hidden" name="source" value="<?php echo htmlspecialchars($sourceFilter, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
-            <?php if ($search !== ''): ?><input type="hidden" name="search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
-        </form>
+            <details class="inquiry-filter-menu" data-single-dropdown>
+                <summary>
+                    <span class="inquiry-filter-menu__icon" aria-hidden="true"></span>
+                    <span><?php echo $sortOrder === 'oldest' ? 'Oldest First' : 'Newest First'; ?></span>
+                    <span class="inquiry-filter-menu__arrow" aria-hidden="true"></span>
+                </summary>
+                <nav class="inquiry-filter-menu__panel" aria-label="Sort inquiries">
+                    <?php foreach (['newest' => 'Newest First', 'oldest' => 'Oldest First'] as $sortValue => $sortLabel): ?>
+                        <a class="inquiry-view-link <?php echo $sortOrder === $sortValue ? 'is-active' : ''; ?>"<?php echo $sortOrder === $sortValue ? ' aria-current="true"' : ''; ?> href="<?php echo htmlspecialchars(inquiry_center_filter_url(['view' => $view === 'archive' ? 'archive' : '', 'status' => $statusFilter, 'quotation_filter' => $quotationFilter, 'source' => $sourceFilter, 'search' => $search, 'sort' => $sortValue]), ENT_QUOTES, 'UTF-8'); ?>"><span><?php echo htmlspecialchars($sortLabel, ENT_QUOTES, 'UTF-8'); ?></span></a>
+                    <?php endforeach; ?>
+                </nav>
+            </details>
         </div>
 
         <?php $showQuotationFilters = false; ?>

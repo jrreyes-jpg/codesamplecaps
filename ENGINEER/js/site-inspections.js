@@ -1020,7 +1020,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return 'Maximum 2 decimal places.';
         }
         if (value !== '' && Number.isFinite(number) && number <= 0) {
-            return 'Enter a cost greater than 0.';
+            return 'Unit cost must be greater than ₱0.';
         }
         return 'Enter a valid amount.';
     };
@@ -1520,9 +1520,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     field.classList.remove('is-valid');
                     if (removedInvalidText && window.EdgeValidationTiming?.shouldShow(field)) {
                         setFieldError(field, 'Numbers only. Use up to 2 decimal places.');
+                    } else if (value !== '' && !isValidCostText(value) && isValidDraftCostText(value) && window.EdgeValidationTiming?.shouldShow(field)) {
+                        setFieldError(field, costErrorMessage(value));
                     } else if (isValidDraftCostText(value)) {
                         clearFieldError(field);
-                        field.classList.toggle('is-valid', value !== '');
+                        field.classList.toggle('is-valid', value !== '' && isValidCostText(value));
                     } else if (window.EdgeValidationTiming?.shouldShow(field)) {
                         setFieldError(field, 'Enter 0 or a valid amount with up to 2 decimal places.');
                     }
@@ -1549,13 +1551,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 const value = field.value.trim();
                 const unit = row.querySelector('select[name="unit[]"]')?.value || '';
                 const valid = field.name === 'unit_cost[]'
-                    ? isValidDraftCostText(value)
+                    ? isValidCostText(value)
                     : isValidQuantityText(value, unit);
                 if (valid && value !== '') {
                     clearFieldError(field);
                 } else if (rowHasMeaningfulData(row)) {
                     setFieldError(field, field.name === 'unit_cost[]'
-                        ? 'Unit cost is required.'
+                        ? (value === '' ? 'Unit cost is required.' : costErrorMessage(value))
                         : quantityErrorMessage(value, unit));
                 } else {
                     clearFieldError(field);

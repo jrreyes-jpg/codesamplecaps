@@ -1165,12 +1165,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const filterForm = document.querySelector('.inquiry-filter-bar');
     filterForm?.addEventListener('submit', showPageLoading);
 
-    const sortForm = document.querySelector('.inquiry-sort-form');
-    sortForm?.querySelector('select[name="sort"]')?.addEventListener('change', function () {
-        showPageLoading();
-        sortForm.requestSubmit();
-    });
-
     document.addEventListener('click', function (event) {
         const modal = event.target.closest('.inquiry-modal');
         if (modal && !modal.classList.contains('inquiry-modal--page') && (event.target === modal || event.target.closest('[data-inquiry-modal-close]'))) {

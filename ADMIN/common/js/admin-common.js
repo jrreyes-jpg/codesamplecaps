@@ -240,6 +240,19 @@ document.addEventListener('DOMContentLoaded', function () {
             if (typeof window.showToast !== 'function') return;
 
             const newItems = Array.isArray(data.new_items) ? data.new_items : [];
+            const newCostingItems = Array.isArray(data.new_costing_items) ? data.new_costing_items : [];
+            if (newCostingItems.length && newItems.length) {
+                window.showToast('New inquiry and inspection costing received. Check notifications.', 'info');
+                return;
+            }
+            if (newCostingItems.length === 1) {
+                window.showToast(String(newCostingItems[0].message || 'New inspection costing submitted.'), 'info');
+                return;
+            }
+            if (newCostingItems.length > 1) {
+                window.showToast(newCostingItems.length + ' new inspection costings submitted.', 'info');
+                return;
+            }
             if (data.show_unread_summary) {
                 window.showToast('You have ' + Number.parseInt(data.inquiry_unread_count || '0', 10) + ' unread inquiries.', 'success');
                 return;

@@ -1751,7 +1751,7 @@ body.inspection-modal-open {
     padding-bottom: 0;
 }
 
-.costing-row:has(.costing-field-error) .material-stock-feedback {
+.costing-row:has(.costing-field-error):not(:has(.shared-material-cost-row__cost .costing-field-error)) .material-stock-feedback {
     display: none;
 }
 
@@ -1858,6 +1858,17 @@ body.inspection-modal-open {
     color: #b91c1c;
     font-size: 0.72rem;
     font-weight: 900;
+}
+
+.costing-row label.shared-material-cost-row__cost {
+    padding-bottom: 4rem;
+}
+
+.costing-row .shared-material-cost-row__cost .costing-field-error {
+    position: absolute;
+    top: calc(100% - 4rem);
+    left: 0;
+    right: 0;
 }
 
 [data-costing-total].is-invalid-total {

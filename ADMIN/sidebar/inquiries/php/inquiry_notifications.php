@@ -171,8 +171,52 @@ if (!$isFirstPoll && $state['latest_id'] > $previousLatestId) {
 
 $_SESSION['admin_inquiry_notification_last_id'] = max($previousLatestId, $state['latest_id']);
 
+$newCostingItems = [];
+if (user_notifications_table_exists($conn)) {
+    $latestCostingStmt = $conn->prepare(
+        "SELECT COALESCE(MAX(id), 0) AS latest_id
+         FROM user_notifications
+         WHERE user_id = ? AND type = 'engineer_inspection_report_submitted'"
+    );
+    if ($latestCostingStmt) {
+        $latestCostingStmt->bind_param('i', $userId);
+        if ($latestCostingStmt->execute()) {
+            $latestCostingId = (int)($latestCostingStmt->get_result()->fetch_assoc()['latest_id'] ?? 0);
+            $costingBaselineKey = 'admin_inspection_costing_notification_last_id';
+            if (array_key_exists($costingBaselineKey, $_SESSION)) {
+                $previousCostingId = (int)$_SESSION[$costingBaselineKey];
+                if ($latestCostingId > $previousCostingId) {
+                    $activeTargetCondition = user_notifications_active_target_condition('un');
+                    $costingStmt = $conn->prepare(
+                        "SELECT un.id, un.message
+                         FROM user_notifications un
+                         WHERE un.user_id = ?
+                           AND un.type = 'engineer_inspection_report_submitted'
+                           AND un.read_at IS NULL
+                           AND un.id > ? AND un.id <= ?
+                           AND {$activeTargetCondition}
+                         ORDER BY un.id ASC"
+                    );
+                    if ($costingStmt) {
+                        $costingStmt->bind_param('iii', $userId, $previousCostingId, $latestCostingId);
+                        if ($costingStmt->execute()) {
+                            $newCostingItems = $costingStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+                            $_SESSION[$costingBaselineKey] = $latestCostingId;
+                        }
+                        $costingStmt->close();
+                    }
+                }
+            } else {
+                $_SESSION[$costingBaselineKey] = $latestCostingId;
+            }
+        }
+        $latestCostingStmt->close();
+    }
+}
+
 echo json_encode(array_merge($state, [
     'success' => true,
     'show_unread_summary' => $isFirstPoll && $state['inquiry_unread_count'] > 0,
     'new_items' => $newItems,
+    'new_costing_items' => $newCostingItems,
 ]));

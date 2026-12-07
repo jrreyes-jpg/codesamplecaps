@@ -995,7 +995,7 @@ function initCreateProjectDraft() {
     function syncChangedState() {
         const changed = hasDraftChanges();
         if (formChangedInput) formChangedInput.value = changed ? '1' : '0';
-        if (saveDraftButton) saveDraftButton.disabled = !changed;
+        if (saveDraftButton) saveDraftButton.disabled = !isInquiryProjectSetup && !changed;
         return changed;
     }
 

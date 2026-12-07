@@ -549,11 +549,12 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/toast/js/toast.js',
     '/codesamplecaps/SHARED/action-loading/js/action-loading.js?v=20261103-2',
     '/codesamplecaps/SHARED/form-validation/js/form-validation.js?v=20261116-1',
+    '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js',
     '/codesamplecaps/SHARED/form-draft/js/form-draft.js?v=20261122-1',
     '/codesamplecaps/SHARED/costing/js/costing-values.js?v=20261123-1',
     '/codesamplecaps/SHARED/material-suggestions/js/material-suggestions.js?v=20261124-4',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-2',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261206-1',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261207-1',
 ];
 
 include __DIR__ . '/../../../layout/header.php';
@@ -718,7 +719,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <div class="quotation-create-actions">
                     <div class="quotation-create-actions__primary">
                         <button type="submit" class="btn-secondary" data-quotation-save-draft<?php echo $isEditMode ? ' disabled' : ''; ?>>Save Draft</button>
-                        <button type="submit" class="btn-primary" data-confirm-quotation-send>Send to Client</button>
+                        <button type="submit" class="btn-primary" data-confirm-quotation-send formnovalidate>Send to Client</button>
                     </div>
                 </div>
             </form>

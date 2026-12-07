@@ -1267,7 +1267,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'budget_notes' => $_POST['budget_notes'] ?? '',
         ];
 
-        if ($saveAsDraft && ($_POST['project_form_changed'] ?? '0') !== '1') {
+        if ($saveAsDraft && $projectSource !== 'inquiry_quotation' && ($_POST['project_form_changed'] ?? '0') !== '1') {
             clear_projects_old_input();
             redirect_projects_page();
         }
@@ -3260,7 +3260,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1',
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
     '/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)),
-    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261204-1',
+    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261207-2',
 ];
 
 include __DIR__ . '/../../../layout/header.php';
@@ -3691,7 +3691,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         <div class="form-actions project-create-page-actions">
                             <a class="btn-secondary" data-project-create-back href="<?php echo $isInquiryProjectSetup && (int)$createProjectValues['quotation_draft_id'] > 0 ? '/codesamplecaps/ADMIN/sidebar/quotations/php/quotation_details.php?id=' . (int)$createProjectValues['quotation_draft_id'] : '/codesamplecaps/ADMIN/sidebar/projects/php/projects.php'; ?>">Cancel</a>
                             <?php if ($isInquiryProjectSetup): ?>
-                                <button type="submit" name="save_mode" value="draft" class="btn-secondary" data-project-save-draft formnovalidate disabled>Save Draft</button>
+                                <button type="submit" name="save_mode" value="draft" class="btn-secondary" data-project-save-draft formnovalidate>Save Draft</button>
                             <?php endif; ?>
                             <button type="submit" name="save_mode" value="create" class="btn-primary" <?php echo (count($clients) === 0 || count($engineers) === 0) ? 'disabled' : ''; ?>>Create Project</button>
                         </div>

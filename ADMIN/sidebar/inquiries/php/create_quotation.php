@@ -382,17 +382,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $savedDraftQuotationNo = $isEditMode ? trim((string)($quotationDraft['quotation_no'] ?? '')) : '';
         $quotationNumberChanged = !$isEditMode || $quotationNo !== $savedDraftQuotationNo;
         if ($error === '' && $quotationNo !== '' && ($shouldSendToClient || $quotationNumberChanged)) {
-            $numberStmt = $conn->prepare(
-                'SELECT id FROM inquiry_quotation_drafts WHERE quotation_no = ? AND id <> ? LIMIT 1'
-            );
-            if (!$numberStmt) {
-                $error = 'Unable to check the quotation number.';
-            } else {
-                $numberStmt->bind_param('si', $quotationNo, $editId);
-                $numberStmt->execute();
-                if ($numberStmt->get_result()->fetch_assoc()) {
+            try {
+                if (inquiry_quote_number_exists($conn, $quotationNo, $editId)) {
                     $error = 'Quotation number already exists.';
                 }
+            } catch (Throwable $exception) {
+                $error = 'Unable to check the quotation number.';
             }
         }
 
@@ -554,7 +549,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/costing/js/costing-values.js?v=20261123-1',
     '/codesamplecaps/SHARED/material-suggestions/js/material-suggestions.js?v=20261124-4',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-2',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261207-1',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261207-2',
 ];
 
 include __DIR__ . '/../../../layout/header.php';

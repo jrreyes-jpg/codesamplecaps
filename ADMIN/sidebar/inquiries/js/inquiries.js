@@ -2876,6 +2876,8 @@ document.addEventListener('DOMContentLoaded', function () {
         let quotationSaveAndLeaveRequested = false;
         let localDraftTimer = null;
         let quotationNumberTouched = false;
+        let duplicateQuotationNumber = '';
+        let quotationNumberCheckSequence = 0;
 
         const validateQuotationNumber = function (requiredForSend = false) {
             if (!quotationNumberInput || quotationNumberInput.readOnly) return true;
@@ -2893,7 +2895,46 @@ document.addEventListener('DOMContentLoaded', function () {
                 showError: requiredForSend || (quotationNumberTouched && nonSpaceCount > 0),
             });
 
+            if (isValid && duplicateQuotationNumber === quotationNumberInput.value.trim()) {
+                quotationNumberInput.classList.add('shared-field-invalid');
+                quotationNumberInput.setAttribute('aria-invalid', 'true');
+                if (quotationNumberError) {
+                    quotationNumberError.textContent = 'Quotation number already exists.';
+                    quotationNumberError.hidden = false;
+                }
+                return false;
+            }
             return requiredForSend || nonSpaceCount > 0 ? isValid : true;
+        };
+
+        const checkQuotationNumber = async function () {
+            const number = quotationNumberInput?.value.trim() || '';
+            if (!number || quotationNumberInput.readOnly || !validateQuotationNumber(false)
+                || !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(number)) return;
+
+            const sequence = ++quotationNumberCheckSequence;
+            const params = new URLSearchParams({
+                csrf_token: form?.querySelector('[name="csrf_token"]')?.value || '',
+                quotation_no: number,
+                edit_id: String(quotationId || 0),
+            });
+            try {
+                const response = await fetch('/codesamplecaps/ADMIN/sidebar/inquiries/php/check_quotation_number.php', {
+                    method: 'POST', credentials: 'same-origin', cache: 'no-store', body: params,
+                    headers: { Accept: 'application/json' },
+                });
+                if (!response.ok) throw new Error('Check failed');
+                const result = await response.json();
+                if (sequence !== quotationNumberCheckSequence || quotationNumberInput.value.trim() !== number) return;
+                duplicateQuotationNumber = result.exists ? number : '';
+                validateQuotationNumber(false);
+            } catch (error) {
+                if (sequence !== quotationNumberCheckSequence || quotationNumberInput.value.trim() !== number) return;
+                if (quotationNumberError) {
+                    quotationNumberError.textContent = 'Check failed. Retry on save.';
+                    quotationNumberError.hidden = false;
+                }
+            }
         };
 
         const getQuotationFormState = function () {
@@ -3990,6 +4031,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         quotationNumberInput?.addEventListener('input', function () {
+            quotationNumberCheckSequence++;
+            duplicateQuotationNumber = '';
             validateQuotationNumber(false);
             markQuotationDirty();
             scheduleLocalQuotationDraftSave();
@@ -3997,6 +4040,7 @@ document.addEventListener('DOMContentLoaded', function () {
         quotationNumberInput?.addEventListener('blur', function () {
             quotationNumberTouched = true;
             validateQuotationNumber(false);
+            checkQuotationNumber();
         });
         form?.addEventListener('keydown', function (event) {
             if (!event.target.matches('input[name="quantity[]"], input[name="unit_cost[]"], input[name="profit_margin_percent"]')) {

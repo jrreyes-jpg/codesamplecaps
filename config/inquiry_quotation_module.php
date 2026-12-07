@@ -8,6 +8,17 @@ require_once __DIR__ . '/user_notifications.php';
 require_once __DIR__ . '/../services/EmailService.php';
 require_once __DIR__ . '/../services/AuthService.php';
 
+function inquiry_quote_number_exists(mysqli $conn, string $number, int $excludeId = 0): bool
+{
+    $stmt = $conn->prepare('SELECT id FROM inquiry_quotation_drafts WHERE quotation_no = ? AND id <> ? LIMIT 1');
+    if (!$stmt) {
+        throw new RuntimeException('Unable to check the quotation number.');
+    }
+    $stmt->bind_param('si', $number, $excludeId);
+    $stmt->execute();
+    return (bool)$stmt->get_result()->fetch_assoc();
+}
+
 function inquiry_quote_item_type_options(): array
 {
     return [

@@ -238,7 +238,7 @@ if (!function_exists('super_admin_fetch_notification_data')) {
             $walkInCondition = $hasInquirySource
                 ? "(COALESCE(i.inquiry_source, 'online') = 'walk_in' OR COALESCE(i.admin_notes, '') LIKE '[Walk-in inquiry]%' OR (i.client_id IS NULL AND COALESCE(i.email, '') = ''))"
                 : "(COALESCE(i.admin_notes, '') LIKE '[Walk-in inquiry]%' OR (i.client_id IS NULL AND COALESCE(i.email, '') = ''))";
-            $pendingNotificationCondition = "i.archived_at IS NULL
+            $pendingNotificationCondition = "i.archived_at IS NULL AND i.viewed_at IS NULL
                  AND (
                     (i.status = 'Pending Review' AND i.viewed_at IS NULL AND NOT ($walkInCondition))
                     OR (

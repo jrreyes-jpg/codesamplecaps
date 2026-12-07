@@ -145,6 +145,7 @@
             : (safeType === 'error' ? 8000 : 5000);
         var toast = createToast(message, safeType, delay);
         toast.dataset.sharedToastId = String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+        if (settings.mergeOnLogout === true) toast.dataset.sharedToastMergeOnLogout = 'true';
         bindToastAction(toast, settings.onClick, settings.action);
 
         var previousToast = document.querySelector('[data-shared-toast][data-dynamic-toast]');
@@ -161,6 +162,12 @@
     document.addEventListener('DOMContentLoaded', function () {
         var existingToasts = document.querySelectorAll('[data-shared-toast]');
         if (existingToasts.length) {
+            var pending = readPendingToast();
+            var isLogout = new URLSearchParams(window.location.search).get('logout') === '1';
+            var existingText = existingToasts[0].querySelector('span:not(.shared-toast__progress)');
+            if (isLogout && pending?.mergeOnLogout && Number(pending.expiresAt) > Date.now() && existingText) {
+                existingText.textContent = pending.message + ' ' + existingText.textContent;
+            }
             clearPendingToast();
         } else {
             restorePendingToast();
@@ -195,6 +202,7 @@
                 expiresAt: Number(toast.dataset.sharedToastExpiresAt),
                 duration: Number(toast.dataset.sharedToastDuration) || timerRemaining,
                 action: toast.dataset.sharedToastAction || '',
+                mergeOnLogout: toast.dataset.sharedToastMergeOnLogout === 'true',
             }));
         } catch (error) {
             // Storage may be blocked by the browser.

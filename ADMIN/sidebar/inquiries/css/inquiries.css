@@ -104,6 +104,10 @@
     outline: 3px solid rgba(34, 163, 90, 0.15);
 }
 
+.quotation-create-number .shared-field-error--reserved {
+    min-height: 2.5em;
+}
+
 .quotation-create-number small {
     display: block;
     margin-top: 5px;
@@ -208,7 +212,7 @@
 .quotation-create-item__unit,
 .quotation-create-item__cost {
     position: relative;
-    padding-bottom: 20px;
+    padding-bottom: 0;
 }
 
 .quotation-create-item__quantity-error,
@@ -216,16 +220,13 @@
 .quotation-create-item__cost-error,
 .quotation-create-item__material-error,
 .quotation-create-item__material-feedback {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    min-height: 14px;
-    margin: 0 !important;
+    position: static;
+    min-height: 2.4em;
+    margin: 4px 0 0 !important;
     color: #b91c1c !important;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
     font-size: .7rem !important;
     font-weight: 600 !important;
     letter-spacing: normal !important;
@@ -2994,6 +2995,13 @@
 
 .inquiry-confirm__panel.has-details {
     width: min(500px, calc(100vw - 40px));
+}
+
+.quotation-draft-confirm__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .inquiry-confirm__panel h3 {

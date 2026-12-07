@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let pendingDiscardKeepAction = null;
     let pendingQuotationDraftSave = null;
     let pendingQuotationDraftDiscard = null;
+    let quotationDraftLeaveTrigger = null;
     let pendingQuotationItemRemoval = null;
     let inquiryModalIsScrolling = false;
     let inquiryModalScrollTimer = null;
@@ -296,7 +297,10 @@ document.addEventListener('DOMContentLoaded', function () {
     quotationDraftDiscardBox.hidden = true;
     quotationDraftDiscardBox.innerHTML = [
         '<div class="inquiry-confirm__panel" role="dialog" aria-modal="true" aria-labelledby="quotationDraftDiscardTitle">',
+        '<div class="quotation-draft-confirm__head">',
         '<h3 id="quotationDraftDiscardTitle" data-quotation-draft-leave-title>Save quotation draft?</h3>',
+        '<button type="button" class="inquiry-modal__close" data-quotation-draft-keep-editing aria-label="Keep editing">&times;</button>',
+        '</div>',
         '<p data-quotation-draft-leave-message>Save your latest changes before leaving, or discard them.</p>',
         '<div class="inquiry-confirm__actions">',
         '<button type="button" class="btn-primary" data-quotation-draft-save-leave>Save Draft &amp; Leave</button>',
@@ -307,6 +311,15 @@ document.addEventListener('DOMContentLoaded', function () {
     document.body.appendChild(quotationDraftDiscardBox);
 
     // Ikabit agad para gumana kahit quotation editor lang ang page.
+    quotationDraftDiscardBox.querySelector('[data-quotation-draft-keep-editing]')?.addEventListener('click', function () {
+        closeQuotationDraftDiscardConfirm();
+    });
+    quotationDraftDiscardBox.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            event.stopPropagation();
+            closeQuotationDraftDiscardConfirm();
+        }
+    });
     quotationDraftDiscardBox.querySelector('[data-quotation-draft-save-leave]')?.addEventListener('click', function () {
         const saveAction = pendingQuotationDraftSave;
         pendingQuotationDraftSave = null;
@@ -323,9 +336,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     quotationDraftDiscardBox.addEventListener('click', function (event) {
         if (event.target === quotationDraftDiscardBox) {
-            pendingQuotationDraftSave = null;
-            pendingQuotationDraftDiscard = null;
-            quotationDraftDiscardBox.hidden = true;
+            closeQuotationDraftDiscardConfirm();
         }
     });
 
@@ -666,9 +677,12 @@ document.addEventListener('DOMContentLoaded', function () {
         pendingQuotationDraftSave = null;
         pendingQuotationDraftDiscard = null;
         quotationDraftDiscardBox.hidden = true;
+        quotationDraftLeaveTrigger?.focus({ preventScroll: true });
+        quotationDraftLeaveTrigger = null;
     };
 
     const showQuotationDraftDiscardConfirm = function (onSave, onDiscard, isLogout) {
+        quotationDraftLeaveTrigger = document.activeElement;
         const title = quotationDraftDiscardBox.querySelector('[data-quotation-draft-leave-title]');
         const message = quotationDraftDiscardBox.querySelector('[data-quotation-draft-leave-message]');
         const saveButton = quotationDraftDiscardBox.querySelector('[data-quotation-draft-save-leave]');
@@ -2666,7 +2680,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 { label: 'Note', value: 'The client will not receive it yet.' },
             ];
             if (form.dataset.stockShortage === 'true') {
-                details.push({ label: 'Stock shortage', value: 'Check supplier price and availability before sending.', warning: true });
+                details.push({ label: 'Stock shortage', value: 'Some materials have insufficient stock. You can still create a quotation draft.', warning: true });
             }
             showConfirm(
                 form,
@@ -2864,7 +2878,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const isValid = validator.validateMinimumNonSpace(quotationNumberInput, quotationNumberError, {
                 minimum: 3,
                 message: 'Minimum of 3 characters required',
-                showError: requiredForSend || quotationNumberTouched,
+                showError: requiredForSend || (quotationNumberTouched && nonSpaceCount > 0),
             });
 
             return requiredForSend || nonSpaceCount > 0 ? isValid : true;
@@ -3140,7 +3154,7 @@ document.addEventListener('DOMContentLoaded', function () {
             } else if (rawValue === '') {
                 quantityMessage = requireValue ? 'Enter quantity.' : '';
             } else if (!Number.isFinite(quantity) || quantity <= 0) {
-                quantityMessage = 'Use quantity above 0.';
+                quantityMessage = 'Use > 0.';
             } else if (wholeCountUnits.includes(unit) && !Number.isInteger(quantity)) {
                 quantityMessage = 'Whole ' + unit + ' only.';
             }
@@ -3843,7 +3857,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     const extra = stockIssues.length > names.length ? ' and ' + (stockIssues.length - names.length) + ' more' : '';
                     confirmDetails.push({
                         label: 'Stock shortage',
-                        value: names.join(', ') + extra + '. Check supplier price and availability; purchase before use.',
+                        value: names.join(', ') + extra + '. Insufficient stock. Review before sending.',
                         warning: true,
                     });
                 }
@@ -3914,6 +3928,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 quotationLeaveAccepted = true;
                 if (canUseLocalDraft) {
                     clearLocalQuotationDraft();
+                }
+                if (typeof window.showToast === 'function') {
+                    window.showToast('Quotation changes discarded.', 'neutral', { mergeOnLogout: true });
                 }
                 window.location.assign(safeDestination);
             }, isLogout);
@@ -3991,12 +4008,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         quotationNumberInput?.addEventListener('input', function () {
-            quotationNumberTouched = true;
             validateQuotationNumber(false);
             markQuotationDirty();
             scheduleLocalQuotationDraftSave();
         });
         quotationNumberInput?.addEventListener('blur', function () {
+            quotationNumberTouched = true;
             validateQuotationNumber(false);
         });
         form?.addEventListener('keydown', function (event) {

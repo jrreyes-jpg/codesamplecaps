@@ -8,6 +8,7 @@
 
 ## UI, Layout & Color Coding
 - Make every page, form, card, table, button, modal, filter, and search bar responsive (mobile, laptop, desktop) with zero overlap, cut text, or broken alignment; wrap long text safely.
+- Reserve enough space for field errors so messages stay readable without shifting or breaking the layout. Reuse existing shared validation and UI logic; make logic shared when reuse is needed, while keeping it lightweight.
 - Keep desktop modals compact when content is short, and mobile modals scrollable within the screen.
 - Reuse shared backgrounds, layouts, buttons, filters, modals, loaders, and helpers.
 - Keep status colors consistent with clear text/icon labels: green (success/completed), blue (active/in progress), yellow/orange (pending/warning), red (error/destructive), gray (neutral/inactive).
@@ -19,6 +20,7 @@
 - Put schema changes in versioned files under `DB/migrations` (no runtime `CREATE`/`ALTER TABLE` in page files). Keep server/DB validation safe.
 
 ## Workflow & Response Format
+- Read the applicable `AGENTS.md` instructions at the start of each user task before working.
 - Reply in short, simple Taglish.
 - State the exact small change before editing.
 - Lint changed PHP files with XAMPP PHP and review `git diff` before finishing.

@@ -19,7 +19,7 @@ function admin_inquiry_notification_state(mysqli $conn, int $userId): array
     $walkInCondition = $hasSourceColumn
         ? "(COALESCE(i.inquiry_source, 'online') = 'walk_in' OR COALESCE(i.admin_notes, '') LIKE '[Walk-in inquiry]%' OR (i.client_id IS NULL AND COALESCE(i.email, '') = ''))"
         : "(COALESCE(i.admin_notes, '') LIKE '[Walk-in inquiry]%' OR (i.client_id IS NULL AND COALESCE(i.email, '') = ''))";
-    $pendingCondition = "i.archived_at IS NULL
+    $pendingCondition = "i.archived_at IS NULL AND i.viewed_at IS NULL
            AND (
                 (i.status = 'Pending Review' AND i.viewed_at IS NULL AND NOT ($walkInCondition))
                 OR (

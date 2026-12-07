@@ -581,7 +581,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <div class="quotation-create-number">
                     <label for="quotationNumber">Quotation No. <span class="quotation-required-mark" aria-hidden="true">*</span></label>
                     <input id="quotationNumber" form="quotationCreateForm" type="text" name="quotation_no" maxlength="80" value="<?php echo htmlspecialchars($quotationNo, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Enter official Edge number" autocomplete="off" aria-describedby="quotationNumberError"<?php echo !$isInitialQuotationDraft ? ' readonly aria-readonly="true"' : ''; ?>>
-                    <span id="quotationNumberError" class="shared-field-error" data-quotation-number-error aria-live="polite" hidden></span>
+                    <span id="quotationNumberError" class="shared-field-error shared-field-error--reserved" data-quotation-number-error aria-live="polite" hidden></span>
                     <?php if (!$isInitialQuotationDraft): ?>
                         <small>Revision number is based on the original quotation.</small>
                     <?php endif; ?>

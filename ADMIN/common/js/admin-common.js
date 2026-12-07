@@ -312,7 +312,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!endpoint || !csrfToken || normalizedId <= 0 || pendingReads.has(normalizedId)) return;
             pendingReads.add(normalizedId);
 
-            fetch(endpoint, {
+            return fetch(endpoint, {
                 method: 'POST',
                 headers: {
                     Accept: 'application/json',
@@ -413,7 +413,13 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!document.hidden) pollNotifications();
         });
 
-        pollNotifications();
+        const openedInquiry = document.querySelector('.inquiry-modal--page:not([hidden])[data-inquiry-id]');
+        const initialRead = openedInquiry ? markInquiryRead(openedInquiry.dataset.inquiryId) : null;
+        if (initialRead) {
+            initialRead.finally(pollNotifications);
+        } else {
+            pollNotifications();
+        }
         window.setInterval(pollNotifications, 12000);
     }
 

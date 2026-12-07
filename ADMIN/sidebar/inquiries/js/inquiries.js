@@ -3010,7 +3010,7 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         const updateQuotationPreview = function () {
-            let subtotal = 0;
+            let subtotalCents = 0;
             items?.querySelectorAll('[data-quotation-item]').forEach(function (item) {
                 const quantity = Number.parseFloat(item.querySelector('input[name="quantity[]"]')?.value || '0');
                 const unitCostInput = item.querySelector('input[name="unit_cost[]"]');
@@ -3019,25 +3019,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 const lineTotal = isValidEstimatedUnitCost(unitCostInput?.value || '', !isMaterial)
                     ? Math.max(0, quantity) * unitCost
                     : 0;
-                subtotal += lineTotal;
+                subtotalCents += Math.round((lineTotal + Number.EPSILON) * 100);
             });
             directCostInputs.forEach(function (input) {
                 const directCost = Number.parseFloat(input.value || '0');
                 if (Number.isFinite(directCost) && directCost >= 0) {
-                    subtotal += directCost;
+                    subtotalCents += Math.round((directCost + Number.EPSILON) * 100);
                 }
             });
 
             const margin = Number.parseFloat(marginInput?.value || '0');
-            const profit = subtotal * (Math.max(0, margin) / 100);
+            const profitCents = Math.round((subtotalCents * (Math.max(0, margin) / 100)) + 1e-8);
+            const totalCents = subtotalCents + profitCents;
+            const downPaymentCents = Math.round(totalCents / 2);
 
-            if (subtotalOutput) subtotalOutput.textContent = subtotal.toFixed(2);
-            if (profitOutput) profitOutput.textContent = profit.toFixed(2);
-            const grandTotal = subtotal + profit;
-            const downPayment = grandTotal * 0.5;
-            if (totalOutput) totalOutput.textContent = grandTotal.toFixed(2);
-            if (downPaymentOutput) downPaymentOutput.textContent = downPayment.toFixed(2);
-            if (balanceOutput) balanceOutput.textContent = (grandTotal - downPayment).toFixed(2);
+            if (subtotalOutput) subtotalOutput.textContent = (subtotalCents / 100).toFixed(2);
+            if (profitOutput) profitOutput.textContent = (profitCents / 100).toFixed(2);
+            if (totalOutput) totalOutput.textContent = (totalCents / 100).toFixed(2);
+            if (downPaymentOutput) downPaymentOutput.textContent = (downPaymentCents / 100).toFixed(2);
+            if (balanceOutput) balanceOutput.textContent = ((totalCents - downPaymentCents) / 100).toFixed(2);
 
             const rows = items?.querySelectorAll('[data-quotation-item]') || [];
             rows.forEach(function (row) {
@@ -3833,10 +3833,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                 }).format(Number.isFinite(grandTotalValue) ? grandTotalValue : 0);
+                const downPaymentValue = Number.parseFloat(String(downPaymentOutput?.textContent || '0').replace(/,/g, ''));
                 const downPaymentLabel = 'PHP ' + new Intl.NumberFormat('en-PH', {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
-                }).format(Number.isFinite(grandTotalValue) ? grandTotalValue * 0.5 : 0);
+                }).format(Number.isFinite(downPaymentValue) ? downPaymentValue : 0);
                 const stockIssues = findQuotationStockIssues();
                 const stockWarningIds = form.querySelector('[data-quotation-stock-warning-ids]');
                 if (stockWarningIds) {
@@ -3851,13 +3852,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     { label: '50% Down Payment', value: downPaymentLabel },
                 ];
                 if (stockIssues.length) {
-                    const names = stockIssues.slice(0, 3).map(function (row) {
-                        return row.querySelector('select[name="material_id[]"]')?.selectedOptions[0]?.dataset.materialName || 'Material';
-                    });
-                    const extra = stockIssues.length > names.length ? ' and ' + (stockIssues.length - names.length) + ' more' : '';
                     confirmDetails.push({
                         label: 'Stock shortage',
-                        value: names.join(', ') + extra + '. Insufficient stock. Review before sending.',
+                        value: stockIssues.length + (stockIssues.length === 1 ? ' material has' : ' materials have') + ' insufficient stock. Review before sending.',
                         warning: true,
                     });
                 }

@@ -387,7 +387,7 @@ foreach ($adminUserNotificationState['items'] ?? [] as $notification) {
         'title' => (string)($notification['title'] ?? 'Notification'),
         'message' => (string)($notification['message'] ?? ''),
         'created_at' => (string)($notification['created_at'] ?? ''),
-        'target_url' => (string)($notification['target_url'] ?? ''),
+        'target_url' => user_notifications_target_url($notification),
     ];
 }
 

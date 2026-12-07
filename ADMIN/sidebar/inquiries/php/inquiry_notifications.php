@@ -70,7 +70,7 @@ function admin_inquiry_notification_state(mysqli $conn, int $userId): array
             'id' => (int)($notification['id'] ?? 0),
             'title' => (string)($notification['title'] ?? ''),
             'message' => (string)($notification['message'] ?? ''),
-            'target_url' => (string)($notification['target_url'] ?? ''),
+            'target_url' => user_notifications_target_url($notification),
             'created_at' => (string)($notification['created_at'] ?? ''),
         ];
     }
@@ -214,9 +214,51 @@ if (user_notifications_table_exists($conn)) {
     }
 }
 
+$newAcceptedQuotations = [];
+if (user_notifications_table_exists($conn)) {
+    $latestAcceptedStmt = $conn->prepare(
+        "SELECT COALESCE(MAX(id), 0) AS latest_id FROM user_notifications
+         WHERE user_id = ? AND type = 'client_quotation_response' AND title = 'Quotation Accepted by Client'"
+    );
+    if ($latestAcceptedStmt) {
+        $latestAcceptedStmt->bind_param('i', $userId);
+        if ($latestAcceptedStmt->execute()) {
+            $latestAcceptedId = (int)($latestAcceptedStmt->get_result()->fetch_assoc()['latest_id'] ?? 0);
+            $acceptedBaselineKey = 'admin_quotation_accepted_notification_last_id';
+            if (array_key_exists($acceptedBaselineKey, $_SESSION)) {
+                $previousAcceptedId = (int)$_SESSION[$acceptedBaselineKey];
+                if ($latestAcceptedId > $previousAcceptedId) {
+                    $acceptedStmt = $conn->prepare(
+                        "SELECT un.id, un.reference_id, inquiry.client_name
+                         FROM user_notifications un
+                         INNER JOIN inquiry_quotation_drafts quotation ON quotation.id = un.reference_id
+                         INNER JOIN service_inquiries inquiry ON inquiry.id = quotation.inquiry_id
+                         WHERE un.user_id = ? AND un.type = 'client_quotation_response'
+                           AND un.title = 'Quotation Accepted by Client' AND un.read_at IS NULL
+                           AND inquiry.archived_at IS NULL AND un.id > ? AND un.id <= ?
+                         ORDER BY un.id ASC"
+                    );
+                    if ($acceptedStmt) {
+                        $acceptedStmt->bind_param('iii', $userId, $previousAcceptedId, $latestAcceptedId);
+                        if ($acceptedStmt->execute()) {
+                            $newAcceptedQuotations = $acceptedStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+                            $_SESSION[$acceptedBaselineKey] = $latestAcceptedId;
+                        }
+                        $acceptedStmt->close();
+                    }
+                }
+            } else {
+                $_SESSION[$acceptedBaselineKey] = $latestAcceptedId;
+            }
+        }
+        $latestAcceptedStmt->close();
+    }
+}
+
 echo json_encode(array_merge($state, [
     'success' => true,
     'show_unread_summary' => $isFirstPoll && $state['inquiry_unread_count'] > 0,
     'new_items' => $newItems,
     'new_costing_items' => $newCostingItems,
+    'new_accepted_quotations' => $newAcceptedQuotations,
 ]));

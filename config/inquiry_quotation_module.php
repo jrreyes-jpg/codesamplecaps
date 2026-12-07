@@ -196,6 +196,29 @@ function inquiry_quote_format_money(float $amount): string
     return 'PHP ' . number_format($amount, 2);
 }
 
+function inquiry_quote_payment_summary(array $quotation): array
+{
+    $total = (float)($quotation['grand_total'] ?? 0);
+    $percent = (float)($quotation['down_payment_percent'] ?? 50);
+    $downPayment = round($total * ($percent / 100), 2);
+
+    return [
+        'percent' => $percent,
+        'down_payment' => $downPayment,
+        'balance' => round($total - $downPayment, 2),
+    ];
+}
+
+function inquiry_quote_valid_until(array $quotation): string
+{
+    $expiry = strtotime((string)($quotation['public_token_expires_at'] ?? ''));
+    if (!$expiry && !empty($quotation['sent_at'])) {
+        $expiry = strtotime((string)$quotation['sent_at'] . ' +14 days');
+    }
+
+    return $expiry ? date('M j, Y', $expiry) : 'Available after sending';
+}
+
 function inquiry_quote_client_price_items(array $items, float $grandTotal): array
 {
     $subtotal = 0.0;

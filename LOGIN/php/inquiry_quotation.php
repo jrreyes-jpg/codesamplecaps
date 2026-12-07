@@ -92,7 +92,8 @@ $quotationStatusLabel = match ($status) {
 };
 $quotationTimestamp = $quotation ? (strtotime((string)($quotation['created_at'] ?? '')) ?: time()) : time();
 $quotationDate = date('M j, Y', $quotationTimestamp);
-$validUntil = date('M j, Y', strtotime('+14 days', $quotationTimestamp));
+$validUntil = $quotation ? inquiry_quote_valid_until($quotation) : '';
+$paymentSummary = inquiry_quote_payment_summary($quotation ?: []);
 $bodyClasses = [$isFinalClientAccepted ? 'has-quotation-toolbar' : 'quotation-preview-only'];
 if ($canRespond) {
     $bodyClasses[] = 'has-quotation-response';
@@ -228,6 +229,8 @@ if ($canRespond) {
 
                         <div class="public-quote-totals">
                             <div class="public-quote-grand-total"><span>Quotation Total</span><strong><?php echo htmlspecialchars(inquiry_quote_format_money((float)$quotation['grand_total']), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                            <div><span><?php echo htmlspecialchars(number_format($paymentSummary['percent'], 0), ENT_QUOTES, 'UTF-8'); ?>% Down Payment</span><strong><?php echo htmlspecialchars(inquiry_quote_format_money($paymentSummary['down_payment']), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                            <div><span>Remaining Balance</span><strong><?php echo htmlspecialchars(inquiry_quote_format_money($paymentSummary['balance']), ENT_QUOTES, 'UTF-8'); ?></strong></div>
                         </div>
                     </section>
 
@@ -241,9 +244,7 @@ if ($canRespond) {
                     <footer class="public-quote-footer public-quote-footer--single">
                         <div>
                             <strong>Notes</strong>
-                            <p><?php echo $isInitialQuotation
-                                ? 'This initial quotation is based on the information provided in the inquiry. Final scope and costs may be revised after site inspection or further technical assessment.'
-                                : 'This quotation is based on the listed scope and costs. Any approved changes may require a revised quotation.'; ?></p>
+                            <p>This quotation is based on the listed scope and costs. Any approved changes may require a revised quotation.</p>
                         </div>
                     </footer>
                 </article>

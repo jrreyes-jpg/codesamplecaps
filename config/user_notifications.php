@@ -2,6 +2,20 @@
 
 // Shared helpers ito para sa user-specific in-app notifications.
 
+if (!function_exists('user_notifications_target_url')) {
+    function user_notifications_target_url(array $notification): string
+    {
+        $quotationId = (int)($notification['reference_id'] ?? 0);
+        if (($notification['type'] ?? '') === 'client_quotation_response'
+            && ($notification['title'] ?? '') === 'Quotation Accepted by Client'
+            && $quotationId > 0) {
+            return '/codesamplecaps/ADMIN/sidebar/quotations/php/quotation_details.php?id=' . $quotationId;
+        }
+
+        return (string)($notification['target_url'] ?? '');
+    }
+}
+
 if (!function_exists('user_notifications_table_exists')) {
     function user_notifications_table_exists(mysqli $conn): bool
     {

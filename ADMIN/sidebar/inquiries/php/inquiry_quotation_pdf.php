@@ -19,9 +19,10 @@ $items = array_values(array_filter($items, static function (array $item): bool {
     return (float)($item['client_line_total'] ?? 0) > 0;
 }));
 $quotationTotal = (float)($quotation['grand_total'] ?? 0);
-$downPaymentPercent = (float)($quotation['down_payment_percent'] ?? 50);
-$downPaymentAmount = round($quotationTotal * ($downPaymentPercent / 100), 2);
-$remainingBalance = round($quotationTotal - $downPaymentAmount, 2);
+$paymentSummary = inquiry_quote_payment_summary($quotation);
+$downPaymentPercent = $paymentSummary['percent'];
+$downPaymentAmount = $paymentSummary['down_payment'];
+$remainingBalance = $paymentSummary['balance'];
 
 $quoteStatus = inquiry_quote_normalize_status((string)($quotation['status'] ?? 'draft'));
 $statusIndicator = inquiry_quote_status_indicator($quoteStatus, !empty($quotation['engineer_name']));
@@ -56,7 +57,7 @@ foreach (['return_search' => 'search', 'return_status' => 'status', 'return_view
 $backToInquiriesUrl = '/codesamplecaps/ADMIN/sidebar/inquiries/php/inquiries.php?' . http_build_query($backToInquiriesParams);
 $quotationTimestamp = strtotime((string)($quotation['created_at'] ?? '')) ?: time();
 $quotationDate = date('M j, Y', $quotationTimestamp);
-$validUntil = date('M j, Y', strtotime('+14 days', $quotationTimestamp));
+$validUntil = inquiry_quote_valid_until($quotation);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -205,9 +206,7 @@ $validUntil = date('M j, Y', strtotime('+14 days', $quotationTimestamp));
         <footer class="public-quote-footer public-quote-footer--single">
             <div>
                 <strong>Notes</strong>
-                <p><?php echo $isInitialQuotation
-                    ? 'This initial quotation is based on the information provided in the inquiry. Final scope and costs may be revised after site inspection or further technical assessment.'
-                    : 'This quotation uses the validated scope and itemized costs. New findings during site inspection may require a revised quotation. The payment schedule will be confirmed in the written agreement.'; ?></p>
+                <p>This quotation is based on the listed scope and costs. Any approved changes may require a revised quotation.</p>
             </div>
         </footer>
     </main>

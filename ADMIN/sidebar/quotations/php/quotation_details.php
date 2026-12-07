@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../../../config/auth_middleware.php';
 require_once __DIR__ . '/../../../../config/database.php';
 require_once __DIR__ . '/../../../../config/inquiry_quotation_module.php';
+require_once __DIR__ . '/../../../../config/user_notifications.php';
 require_once __DIR__ . '/../../../../SHARED/quotation-project-confirm/php/modal.php';
 
 require_role('admin');
@@ -31,6 +32,19 @@ function admin_quote_details_status_class(string $status): string
 
 $quotationId = (int)($_GET['id'] ?? 0);
 $quotation = $quotationId > 0 ? inquiry_quote_fetch_full($conn, $quotationId) : null;
+if ($quotation && user_notifications_table_exists($conn)) {
+    $readAcceptedStmt = $conn->prepare(
+        "UPDATE user_notifications SET read_at = NOW()
+         WHERE user_id = ? AND reference_id = ? AND type = 'client_quotation_response'
+           AND title = 'Quotation Accepted by Client' AND read_at IS NULL"
+    );
+    if ($readAcceptedStmt) {
+        $adminId = (int)($_SESSION['user_id'] ?? 0);
+        $readAcceptedStmt->bind_param('ii', $adminId, $quotationId);
+        $readAcceptedStmt->execute();
+        $readAcceptedStmt->close();
+    }
+}
 $items = $quotation ? inquiry_quote_fetch_items($conn, $quotationId) : [];
 $history = $quotation ? inquiry_quote_fetch_history($conn, $quotationId) : [];
 $visibleItems = array_values(array_filter($items, static function (array $item): bool {
@@ -46,6 +60,9 @@ foreach ($items as $quotationItem) {
 }
 $sendCsrfToken = auth_csrf_token('admin_inquiries');
 $clientEmail = trim((string)($quotation['email'] ?? ''));
+$quotationTotal = (float)($quotation['grand_total'] ?? 0);
+$quotationDownPayment = round($quotationTotal * 0.5, 2);
+$quotationBalance = round($quotationTotal - $quotationDownPayment, 2);
 $statusLabels = [
     'draft' => 'Draft',
     'approved' => 'Draft',
@@ -186,8 +203,8 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         <p><span>Subtotal</span><strong><?php echo admin_quote_details_e(inquiry_quote_format_money((float)($quotation['subtotal'] ?? 0))); ?></strong></p>
                         <p><span>Markup (<?php echo admin_quote_details_e(number_format((float)($quotation['profit_margin_percent'] ?? 0), 2)); ?>%)</span><strong><?php echo admin_quote_details_e(inquiry_quote_format_money((float)($quotation['profit_amount'] ?? 0))); ?></strong></p>
                         <p class="is-total"><span>Grand Total</span><strong><?php echo admin_quote_details_e(inquiry_quote_format_money((float)($quotation['grand_total'] ?? 0))); ?></strong></p>
-                        <p><span>50% Down Payment</span><strong><?php echo admin_quote_details_e(inquiry_quote_format_money((float)($quotation['grand_total'] ?? 0) * 0.5)); ?></strong></p>
-                        <p><span>Remaining Balance</span><strong><?php echo admin_quote_details_e(inquiry_quote_format_money((float)($quotation['grand_total'] ?? 0) * 0.5)); ?></strong></p>
+                        <p><span>50% Down Payment</span><strong><?php echo admin_quote_details_e(inquiry_quote_format_money($quotationDownPayment)); ?></strong></p>
+                        <p><span>Remaining Balance</span><strong><?php echo admin_quote_details_e(inquiry_quote_format_money($quotationBalance)); ?></strong></p>
                     </div>
                 </div>
 

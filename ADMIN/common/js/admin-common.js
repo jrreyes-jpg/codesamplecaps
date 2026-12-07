@@ -11,7 +11,13 @@
 })();
 
 document.addEventListener('edge:toast-action', function (event) {
-    if (event.detail?.action !== 'admin-open-notifications') return;
+    const action = String(event.detail?.action || '');
+    const quotationMatch = /^admin-open-quotation:(\d+)$/.exec(action);
+    if (quotationMatch && Number(quotationMatch[1]) > 0) {
+        window.location.assign('/codesamplecaps/ADMIN/sidebar/quotations/php/quotation_details.php?id=' + quotationMatch[1]);
+        return;
+    }
+    if (action !== 'admin-open-notifications') return;
     window.setTimeout(function () {
         const toggle = document.getElementById('topbarNotificationToggle');
         if (toggle && toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
@@ -249,6 +255,25 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const newItems = Array.isArray(data.new_items) ? data.new_items : [];
             const newCostingItems = Array.isArray(data.new_costing_items) ? data.new_costing_items : [];
+            const acceptedQuotes = Array.isArray(data.new_accepted_quotations) ? data.new_accepted_quotations : [];
+            if (acceptedQuotes.length && (newItems.length || newCostingItems.length)) {
+                window.showToast('New updates received. View notifications.', 'info', { action: 'admin-open-notifications' });
+                return;
+            }
+            if (acceptedQuotes.length === 1) {
+                const quote = acceptedQuotes[0];
+                const quotationId = Number.parseInt(quote.reference_id || '0', 10);
+                if (quotationId > 0) {
+                    window.showToast(String(quote.client_name || 'Client') + ' accepted the quotation.', 'success', {
+                        action: 'admin-open-quotation:' + quotationId,
+                    });
+                }
+                return;
+            }
+            if (acceptedQuotes.length > 1) {
+                window.showToast(acceptedQuotes.length + ' quotations accepted. View notifications.', 'success', { action: 'admin-open-notifications' });
+                return;
+            }
             if (newCostingItems.length && newItems.length) {
                 window.showToast('New inquiry and inspection costing received. Check notifications.', 'info');
                 return;

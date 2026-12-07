@@ -2660,14 +2660,18 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             event.preventDefault();
+            const details = [
+                { label: 'Engineer Costing', value: form.dataset.engineerCostingTotal || 'PHP 0.00' },
+                { label: 'Result', value: 'Editable Admin quotation draft' },
+                { label: 'Note', value: 'The client will not receive it yet.' },
+            ];
+            if (form.dataset.stockShortage === 'true') {
+                details.push({ label: 'Stock shortage', value: 'Check supplier price and availability before sending.', warning: true });
+            }
             showConfirm(
                 form,
                 'Review the Engineer Costing before creating the draft.',
-                [
-                    { label: 'Engineer Costing', value: form.dataset.engineerCostingTotal || 'PHP 0.00' },
-                    { label: 'Result', value: 'Editable Admin quotation draft' },
-                    { label: 'Note', value: 'The client will not receive it yet.' },
-                ],
+                details,
                 {
                     title: 'Create quotation draft?',
                     cancel: 'Cancel',
@@ -4225,8 +4229,8 @@ document.addEventListener('DOMContentLoaded', function () {
             closeConfirm();
             form.dataset.confirmed = '1';
             form.setAttribute('aria-busy', 'true');
-            form.querySelectorAll('button').forEach(function (control) {
-                control.disabled = true;
+            Array.from(form.elements).forEach(function (control) {
+                if (control.tagName === 'BUTTON') control.disabled = true;
             });
             window.edgeActionLoading?.show({
                 title: 'Creating quotation draft...',

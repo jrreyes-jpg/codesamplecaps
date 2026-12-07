@@ -1913,13 +1913,18 @@ require __DIR__ . '/../layout/header.php';
                             </div>
                         </div>
 
-                        <a
-                            href="/codesamplecaps/ENGINEER/dashboards/site_inspections.php?inspection_id=<?php echo $inspectionId; ?>"
-                            class="btn-primary inspection-view-button shared-workflow-action"
-                            <?php echo $unreadInspectionNotificationId > 0 ? 'data-engineer-notification-id="' . $unreadInspectionNotificationId . '"' : ''; ?>
-                        >
-                            View Details
-                        </a>
+                        <div class="shared-workflow-action-row">
+                            <a
+                                href="/codesamplecaps/ENGINEER/dashboards/site_inspections.php?inspection_id=<?php echo $inspectionId; ?>"
+                                class="btn-primary inspection-view-button shared-workflow-action"
+                                <?php echo $unreadInspectionNotificationId > 0 ? 'data-engineer-notification-id="' . $unreadInspectionNotificationId . '"' : ''; ?>
+                            >
+                                View Details
+                            </a>
+                            <?php if ($inspectionStatus === 'Ongoing' && $canOpenInspectionReport): ?>
+                                <a href="/codesamplecaps/ENGINEER/dashboards/site_inspections.php?inspection_id=<?php echo $inspectionId; ?>&amp;tab=report" class="btn-primary inspection-view-button shared-workflow-action">Continue Report</a>
+                            <?php endif; ?>
+                        </div>
 
                         <div class="inspection-modal<?php echo $isInspectionDetailsPage ? ' inspection-modal--page is-restoring-tab' : ''; ?>" id="inspectionModal<?php echo $inspectionId; ?>" data-report-submitted="<?php echo $isSubmittedToAdmin ? 'true' : 'false'; ?>"<?php echo $isInspectionDetailsPage ? '' : ' hidden'; ?>>
                             <?php if ($isInspectionDetailsPage): ?>

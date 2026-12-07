@@ -10,6 +10,14 @@
     document.head.appendChild(guardScript);
 })();
 
+document.addEventListener('edge:toast-action', function (event) {
+    if (event.detail?.action !== 'admin-open-notifications') return;
+    window.setTimeout(function () {
+        const toggle = document.getElementById('topbarNotificationToggle');
+        if (toggle && toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+    }, 0);
+});
+
 // ================================
 // Canvas particle animation
 // ================================
@@ -254,7 +262,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             if (data.show_unread_summary) {
-                window.showToast('You have ' + Number.parseInt(data.inquiry_unread_count || '0', 10) + ' unread inquiries.', 'success');
+                const count = Number.parseInt(data.inquiry_unread_count || '0', 10);
+                window.showToast('You have ' + count + ' unread ' + (count === 1 ? 'inquiry' : 'inquiries') + '. View notifications.', 'success', {
+                    action: 'admin-open-notifications',
+                });
                 return;
             }
 

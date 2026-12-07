@@ -3451,12 +3451,13 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    const requestedInspectionId = Number.parseInt(new URLSearchParams(window.location.search).get('inspection_id') || '0', 10);
+    const inspectionPageUrl = new URL(window.location.href);
+    const requestedInspectionId = Number.parseInt(inspectionPageUrl.searchParams.get('inspection_id') || '0', 10);
     const requestedModal = requestedInspectionId > 0 ? document.getElementById('inspectionModal' + requestedInspectionId) : null;
     if (requestedModal) {
         if (requestedModal.classList.contains('inspection-modal--page')) {
             const savedTab = window.localStorage.getItem(`${activeTabKey}.${requestedModal.id}`);
-            if (requestedModal.dataset.reportSubmitted === 'true') {
+            if (inspectionPageUrl.searchParams.get('tab') === 'report' || requestedModal.dataset.reportSubmitted === 'true') {
                 activateInspectionTab(requestedModal, 'report');
             } else if (savedTab === 'details' || savedTab === 'report') {
                 activateInspectionTab(requestedModal, savedTab);
@@ -3465,6 +3466,10 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             window.localStorage.removeItem(activeModalKey);
             document.body.classList.remove('inspection-modal-open');
+            if (inspectionPageUrl.searchParams.has('tab')) {
+                inspectionPageUrl.searchParams.delete('tab');
+                window.history.replaceState({}, document.title, inspectionPageUrl);
+            }
         } else {
             openInspectionModal(requestedModal);
         }

@@ -2666,7 +2666,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-validation/js/validation-timing.js') ?: 1)),
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261203-1',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261206-2',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
     '/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)),
     '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../projects/js/projects.js') ?: 1)),
@@ -2795,9 +2795,14 @@ include __DIR__ . '/../../../admin_sidebar.php';
                     <?php $latestInspectionEvidence = $costingReview ? ($inspectionEvidenceByInspection[(int)$costingReview['id']] ?? []) : []; ?>
                     <?php
                         $outOfStockInspectionItems = [];
+                        $hasInspectionStockShortage = false;
                         foreach ($latestCostItems as $latestCostItem) {
                             $isLinkedMaterial = strtolower((string)($latestCostItem['item_type'] ?? '')) === 'material'
                                 && (int)($latestCostItem['material_id'] ?? 0) > 0;
+                            if ($isLinkedMaterial && ($latestCostItem['material_available'] ?? null) !== null
+                                && (float)$latestCostItem['quantity'] > (float)$latestCostItem['material_available']) {
+                                $hasInspectionStockShortage = true;
+                            }
                             if ($isLinkedMaterial
                                 && ($latestCostItem['material_available'] ?? null) !== null
                                 && (float)$latestCostItem['material_available'] <= 0) {
@@ -2987,11 +2992,13 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <?php endif; ?>
                                 <?php if ($quotationDraft): ?>
                                     <a
-                                        href="/codesamplecaps/ADMIN/sidebar/inquiries/php/create_quotation.php?edit_id=<?php echo (int)$quotationDraft['id']; ?>"
+                                        href="<?php echo $quotationListStatus === 'draft' ? '/codesamplecaps/ADMIN/sidebar/inquiries/php/create_quotation.php?edit_id=' : '/codesamplecaps/ADMIN/sidebar/quotations/php/quotation_details.php?id='; ?><?php echo (int)$quotationDraft['id']; ?>"
                                         class="inquiry-next-action shared-workflow-action"
                                     >
                                         View Quotation
                                     </a>
+                                <?php elseif (empty($inquiry['archived_at']) && $latestInspectionStatus === 'Submitted' && !empty($latestInspection['submitted_at']) && (string)($latestInspection['admin_review_status'] ?? '') === 'Approved'): ?>
+                                    <button type="submit" form="createInspectionQuotation<?php echo (int)$inquiry['id']; ?>" class="inquiry-next-action shared-workflow-action">Create Quotation</button>
                                 <?php endif; ?>
                             <?php endif; ?>
 
@@ -3468,7 +3475,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
 
                                                 <?php if (empty($inquiry['archived_at']) && $latestInspectionStatus === 'Submitted' && $inspectionReviewStatus === 'Approved' && !$quotationDraft): ?>
                                                     <div class="submitted-inspection-action-row">
-                                                        <form method="POST" class="submitted-inspection-create-quotation-form" data-engineer-costing-total="<?php echo htmlspecialchars(inquiry_center_format_money($latestCostTotal), ENT_QUOTES, 'UTF-8'); ?>">
+                                                        <form id="createInspectionQuotation<?php echo (int)$inquiry['id']; ?>" method="POST" class="submitted-inspection-create-quotation-form" data-stock-shortage="<?php echo $hasInspectionStockShortage ? 'true' : 'false'; ?>" data-engineer-costing-total="<?php echo htmlspecialchars(inquiry_center_format_money($latestCostTotal), ENT_QUOTES, 'UTF-8'); ?>">
                                                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                                             <input type="hidden" name="action" value="create_quotation_draft">
                                                             <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">

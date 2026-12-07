@@ -40,6 +40,9 @@
 
         var toast = createToast(pending.message, pending.type, remaining);
         toast.dataset.sharedToastId = pending.id;
+        if (pending.action) {
+            bindToastAction(toast, null, pending.action);
+        }
         document.body.appendChild(toast);
         startToast(toast, remaining, pending.duration, pending.expiresAt);
         return toast;
@@ -109,6 +112,30 @@
         }, remaining);
     }
 
+    function bindToastAction(toast, callback, action) {
+        if (typeof callback !== 'function' && !action) return;
+        if (action) toast.dataset.sharedToastAction = action;
+        else toast.dataset.sharedToastPersist = 'false';
+        toast.classList.add('shared-toast--clickable');
+        toast.setAttribute('role', 'button');
+        toast.setAttribute('tabindex', '0');
+
+        function runAction() {
+            if (typeof callback === 'function') callback();
+            else document.dispatchEvent(new CustomEvent('edge:toast-action', { detail: { action: action } }));
+            closeToast(toast);
+        }
+
+        toast.addEventListener('click', runAction);
+        toast.addEventListener('keydown', function (event) {
+            if (event.target !== toast) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                runAction();
+            }
+        });
+    }
+
     window.showToast = function (message, type, options) {
         var safeType = ['success', 'error', 'warning', 'info', 'neutral'].includes(type) ? type : 'success';
         var settings = options || {};
@@ -118,26 +145,7 @@
             : (safeType === 'error' ? 8000 : 5000);
         var toast = createToast(message, safeType, delay);
         toast.dataset.sharedToastId = String(Date.now()) + '-' + Math.random().toString(36).slice(2);
-        if (typeof settings.onClick === 'function') {
-            toast.dataset.sharedToastPersist = 'false';
-        }
-
-        if (typeof settings.onClick === 'function') {
-            toast.classList.add('shared-toast--clickable');
-            toast.setAttribute('role', 'button');
-            toast.setAttribute('tabindex', '0');
-            toast.addEventListener('click', function () {
-                settings.onClick();
-                closeToast(toast);
-            });
-            toast.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    settings.onClick();
-                    closeToast(toast);
-                }
-            });
-        }
+        bindToastAction(toast, settings.onClick, settings.action);
 
         var previousToast = document.querySelector('[data-shared-toast][data-dynamic-toast]');
         if (previousToast) {
@@ -186,6 +194,7 @@
                 type: Array.from(toast.classList).find(function (name) { return name.indexOf('shared-toast--') === 0 && name !== 'shared-toast--clickable' && name !== 'shared-toast--duration-3s'; })?.replace('shared-toast--', '') || 'success',
                 expiresAt: Number(toast.dataset.sharedToastExpiresAt),
                 duration: Number(toast.dataset.sharedToastDuration) || timerRemaining,
+                action: toast.dataset.sharedToastAction || '',
             }));
         } catch (error) {
             // Storage may be blocked by the browser.

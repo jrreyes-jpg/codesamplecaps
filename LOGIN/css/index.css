@@ -777,6 +777,11 @@ h4 {
     color: #b45309 !important;
 }
 
+.inquiry-location-field .field-error {
+    min-height: 2.5em;
+    overflow-wrap: anywhere;
+}
+
 .inquiry-grid--contact-details .field-error {
     display: none;
     min-height: 0;

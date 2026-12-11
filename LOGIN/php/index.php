@@ -595,7 +595,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
             </div>
 
             <div class="inquiry-grid">
-                <label>
+                <label class="inquiry-location-field">
                     <span class="inquiry-location-label">
                         <span>Region <b class="required-mark">*</b></span>
                         <small>Luzon locations only</small>
@@ -608,7 +608,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
                     <small class="field-error"></small>
                 </label>
 
-                <label>
+                <label class="inquiry-location-field">
                     <span>Province / Area <b class="required-mark">*</b></span>
                     <span class="inquiry-combobox" data-combobox>
                         <input class="js-inquiry-area" name="location_area" data-label="Province / Area" required placeholder="Select region first" autocomplete="off" disabled data-combobox-input>
@@ -621,7 +621,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
             </div>
 
             <div class="inquiry-grid">
-                <label>
+                <label class="inquiry-location-field">
                     <span>City / Municipality <b class="required-mark">*</b></span>
                     <span class="inquiry-combobox" data-combobox>
                         <input class="js-inquiry-city" name="city_municipality" data-label="City / Municipality" required placeholder="Select province / area first" autocomplete="off" disabled data-combobox-input>
@@ -631,7 +631,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
                     <small class="field-error"></small>
                 </label>
 
-                <label>
+                <label class="inquiry-location-field">
                     <span>Barangay <b class="required-mark">*</b></span>
                     <span class="inquiry-combobox" data-combobox>
                         <input class="js-inquiry-barangay" type="text" name="barangay" data-label="Barangay " required placeholder="Select city first" autocomplete="off" disabled data-combobox-input>

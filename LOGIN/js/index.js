@@ -1465,6 +1465,22 @@ const initInquiryForm = () => {
                 showSelectFromListHint();
                 showOptions();
             });
+            input.addEventListener('blur', (event) => {
+                const box = input.closest('[data-combobox]');
+                if (event.relatedTarget && box?.contains(event.relatedTarget)) return;
+                const value = input.value.trim();
+                const matches = getOptions().filter((option) => option.toLocaleLowerCase() === value.toLocaleLowerCase());
+                if (value && matches.length === 1 && matches[0] !== input.dataset.comboboxSelectedValue) {
+                    if (window.EdgeLocationSelection) {
+                        window.EdgeLocationSelection.commit(input, matches[0], 'comboboxSelectedValue');
+                    } else {
+                        input.value = matches[0];
+                        input.dataset.comboboxSelectedValue = matches[0];
+                    }
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                closeCombobox(input);
+            });
             button?.addEventListener('click', () => {
                 if (input.disabled || input.readOnly) {
                     return;
@@ -1609,16 +1625,16 @@ const initInquiryForm = () => {
             } else if (field.name === 'description') {
                 return validateProjectDescription(field);
             } else if (field === regionSelect && !isValidRegion()) {
-                setFieldError(field, 'Please select a valid Luzon region from the list.');
+                setFieldError(field, 'Select a valid region.');
                 return false;
             } else if (field === areaSelect && !isValidArea()) {
-                setFieldError(field, 'Please select a valid province or area from the list.');
+                setFieldError(field, 'Select a valid province.');
                 return false;
             } else if (field === citySelect && !isValidCity()) {
-                setFieldError(field, 'Please select a valid city or municipality from the list.');
+                setFieldError(field, 'Select a valid city.');
                 return false;
             } else if (field === barangayInput && !isValidBarangay()) {
-                setFieldError(field, 'Please select a valid barangay from the list.');
+                setFieldError(field, 'Select a valid barangay.');
                 return false;
             }
 
@@ -1678,6 +1694,7 @@ const initInquiryForm = () => {
                 input.value = '';
                 delete input.dataset.comboboxSelectedValue;
             }
+            delete input.dataset.locationDependentsCleared;
             resetFieldState(input);
             closeCombobox(input);
         };
@@ -1729,12 +1746,18 @@ const initInquiryForm = () => {
         regionSelect?.addEventListener('input', () => {
             if (regionSelect.value !== (regionSelect.dataset.comboboxSelectedValue || '')) {
                 delete regionSelect.dataset.comboboxSelectedValue;
+                if ((regionSelect.dataset.locationCommittedValue || !areaSelect?.disabled) && !regionSelect.dataset.locationDependentsCleared) {
+                    regionSelect.dataset.locationDependentsCleared = '1';
+                    syncAreaOptions();
+                }
             }
         });
         regionSelect?.addEventListener('change', () => {
-            if (window.EdgeLocationSelection?.takeChange(regionSelect) ?? true) {
+            const changed = window.EdgeLocationSelection?.takeChange(regionSelect) ?? true;
+            if (changed || regionSelect.dataset.locationDependentsCleared || (isValidRegion() && areaSelect?.disabled)) {
                 syncAreaOptions();
             }
+            delete regionSelect.dataset.locationDependentsCleared;
             clearFieldError(regionSelect);
             if (areaSelect) clearFieldError(areaSelect);
             if (citySelect) clearFieldError(citySelect);
@@ -1744,12 +1767,18 @@ const initInquiryForm = () => {
         areaSelect?.addEventListener('input', () => {
             if (areaSelect.value !== (areaSelect.dataset.comboboxSelectedValue || '')) {
                 delete areaSelect.dataset.comboboxSelectedValue;
+                if ((areaSelect.dataset.locationCommittedValue || !citySelect?.disabled) && !areaSelect.dataset.locationDependentsCleared) {
+                    areaSelect.dataset.locationDependentsCleared = '1';
+                    syncCityOptions();
+                }
             }
         });
         areaSelect?.addEventListener('change', () => {
-            if (window.EdgeLocationSelection?.takeChange(areaSelect) ?? true) {
+            const changed = window.EdgeLocationSelection?.takeChange(areaSelect) ?? true;
+            if (changed || areaSelect.dataset.locationDependentsCleared || (isValidArea() && citySelect?.disabled)) {
                 syncCityOptions();
             }
+            delete areaSelect.dataset.locationDependentsCleared;
             clearFieldError(areaSelect);
             if (citySelect) clearFieldError(citySelect);
             clearFormMessageIfReady();
@@ -1760,12 +1789,18 @@ const initInquiryForm = () => {
         citySelect?.addEventListener('input', () => {
             if (citySelect.value !== (citySelect.dataset.comboboxSelectedValue || '')) {
                 delete citySelect.dataset.comboboxSelectedValue;
+                if ((citySelect.dataset.locationCommittedValue || !barangayInput?.disabled) && !citySelect.dataset.locationDependentsCleared) {
+                    citySelect.dataset.locationDependentsCleared = '1';
+                    syncBarangayState();
+                }
             }
         });
         citySelect?.addEventListener('change', () => {
-            if (window.EdgeLocationSelection?.takeChange(citySelect) ?? true) {
+            const changed = window.EdgeLocationSelection?.takeChange(citySelect) ?? true;
+            if (changed || citySelect.dataset.locationDependentsCleared || (isValidCity() && barangayInput?.disabled)) {
                 syncBarangayState();
             }
+            delete citySelect.dataset.locationDependentsCleared;
             clearFieldError(citySelect);
             if (barangayInput) clearFieldError(barangayInput);
             clearFormMessageIfReady();
@@ -2144,9 +2179,11 @@ const restoreInquiryDraft = () => {
                 syncSubmitReadyState();
                 syncClearActionState();
             });
-            field.addEventListener('blur', () => {
+            field.addEventListener('blur', (event) => {
                 if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
-                    validateLocationFieldSoftly(field);
+                    if (event.relatedTarget && field.closest('[data-combobox]')?.contains(event.relatedTarget)) return;
+                    markTouched(field);
+                    validateLiveField(field, true);
                 } else {
                     markTouched(field);
                     validateLiveField(field, true);

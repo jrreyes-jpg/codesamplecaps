@@ -3253,14 +3253,15 @@ $adminBodyClass = 'admin-light-page';
 
 $adminCssFiles = [
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-3',
-    '/codesamplecaps/ADMIN/sidebar/projects/css/projects.css?v=20261123-2',
+    '/codesamplecaps/ADMIN/sidebar/projects/css/projects.css?v=20261211-2',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
     '/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1',
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
+    '/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261211-2',
     '/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)),
-    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261207-2',
+    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261211-3',
 ];
 
 include __DIR__ . '/../../../layout/header.php';

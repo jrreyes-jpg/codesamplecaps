@@ -3296,6 +3296,13 @@ body.walk-in-save-lock {
     display: none;
 }
 
+.input-group:has([data-name-part], [data-walk-in-company]) .walk-in-field-error,
+.input-group:has([data-name-part], [data-walk-in-company]) .walk-in-field-error:empty {
+    display: block;
+    min-height: 2.5em;
+    overflow-wrap: anywhere;
+}
+
 .walk-in-field-error.is-info {
     color: #15803d;
 }

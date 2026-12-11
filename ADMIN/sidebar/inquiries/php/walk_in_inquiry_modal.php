@@ -16,13 +16,17 @@
             <input type="hidden" name="next_action" value="pending" data-walk-in-next-action>
             <div class="walk-in-inquiry-grid">
                 <div class="input-group">
-                    <label for="walk_in_client_name">Contact Person's Full Name <span class="required-indicator">*</span></label>
+                    <label for="walk_in_client_name">First Name <span class="required-indicator">*</span></label>
                     <span class="walk-in-validation-control">
-                        <input id="walk_in_client_name" name="client_name" type="text" maxlength="150" value="<?php echo htmlspecialchars((string)($walkInOldInput['client_name'] ?? ''), ENT_QUOTES); ?>" placeholder="e.g., Juan Dela Cruz" data-walk-in-client-name data-persistent-valid-check required>
+                        <input id="walk_in_client_name" name="first_name" type="text" maxlength="60" value="<?php echo htmlspecialchars((string)($walkInOldInput['first_name'] ?? ''), ENT_QUOTES); ?>" placeholder="First name" data-name-part data-walk-in-client-name data-persistent-valid-check required>
                         <span class="walk-in-validation-check" aria-hidden="true"></span>
                     </span>
                     <small class="walk-in-field-error" data-walk-in-name-error></small>
                 </div>
+
+                <div class="input-group"><label for="walk_in_last_name">Last Name <span class="required-indicator">*</span></label><input id="walk_in_last_name" name="last_name" type="text" maxlength="60" value="<?php echo htmlspecialchars((string)($walkInOldInput['last_name'] ?? ''), ENT_QUOTES); ?>" placeholder="Last name" data-name-part required><small class="walk-in-field-error"></small></div>
+                <div class="input-group"><label for="walk_in_middle_name">Middle Name <span class="optional-indicator">(Optional)</span></label><input id="walk_in_middle_name" name="middle_name" type="text" maxlength="60" value="<?php echo htmlspecialchars((string)($walkInOldInput['middle_name'] ?? ''), ENT_QUOTES); ?>" placeholder="Middle name" data-name-part><small class="walk-in-field-error"></small></div>
+                <div class="input-group"><label for="walk_in_suffix">Suffix <span class="optional-indicator">(Optional)</span></label><input id="walk_in_suffix" name="suffix" type="text" maxlength="20" value="<?php echo htmlspecialchars((string)($walkInOldInput['suffix'] ?? ''), ENT_QUOTES); ?>" placeholder="e.g., Jr. or III" data-name-part><small class="walk-in-field-error"></small></div>
 
                 <div class="input-group">
                     <label for="walk_in_company_name">Company / Organization Name <span class="optional-indicator">(Optional)</span></label>

@@ -161,7 +161,8 @@ function create_walk_in_inquiry(mysqli $conn, array $input, array &$notification
         'Other Service',
     ];
 
-    $clientName = trim((string)($input['client_name'] ?? ''));
+    $nameParts = inquiry_name_parts($input);
+    $clientName = inquiry_name_join($nameParts);
     $companyName = trim((string)($input['company_name'] ?? ''));
     $email = mb_strtolower(trim((string)($input['email'] ?? '')), 'UTF-8');
     $contactNo = normalize_ph_mobile(trim((string)($input['contact_no'] ?? '')));
@@ -364,6 +365,7 @@ function create_walk_in_inquiry(mysqli $conn, array $input, array &$notification
         }
 
         $inquiryId = (int)$conn->insert_id;
+        inquiry_name_store_parts($conn, $inquiryId, $nameParts);
         $inspectionId = 0;
         $scheduledAt = $preferredDate . ' 00:00:00';
         // Walang default note. Dapat tunay na site note lang ang ilagay dito.

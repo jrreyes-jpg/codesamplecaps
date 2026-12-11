@@ -61,7 +61,12 @@ function inquiry_column_exists(mysqli $conn, string $columnName): bool
     return (bool)$stmt->get_result()->fetch_assoc();
 }
 
-$clientName = normalize_text($_POST['client_name'] ?? '');
+try {
+    $nameParts = inquiry_name_parts($_POST);
+    $clientName = inquiry_name_join($nameParts);
+} catch (InvalidArgumentException $exception) {
+    redirect_to_form('invalid');
+}
 $companyName = normalize_text($_POST['company_name'] ?? '');
 $email = normalize_text($_POST['email'] ?? '');
 $contactNo = normalize_ph_mobile(normalize_text($_POST['contact_no'] ?? ''));
@@ -184,6 +189,7 @@ if ($otherServiceDetails !== '') {
 }
 
 $hasEstimatedBudget = inquiry_column_exists($conn, 'estimated_budget');
+$conn->begin_transaction();
 $stmt = $hasEstimatedBudget
     ? $conn->prepare(
         "INSERT INTO service_inquiries (
@@ -200,6 +206,7 @@ $stmt = $hasEstimatedBudget
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending Review')"
     );
 if (!$stmt) {
+    $conn->rollback();
     redirect_to_form('server_error');
 }
 
@@ -237,9 +244,18 @@ if ($hasEstimatedBudget) {
     );
 }
 if (!$stmt->execute()) {
+    $conn->rollback();
     redirect_to_form('server_error');
 }
 $inquiryId = (int)$stmt->insert_id;
+try {
+    inquiry_name_store_parts($conn, $inquiryId, $nameParts);
+    $conn->commit();
+} catch (Throwable $exception) {
+    $conn->rollback();
+    error_log('Inquiry name save failed: ' . $exception->getMessage());
+    redirect_to_form('server_error');
+}
 
 // Natanggap na ang inquiry. Hindi ito final schedule email.
 if (filter_var($email, FILTER_VALIDATE_EMAIL)) {

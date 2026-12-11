@@ -25,7 +25,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="en" class="page-is-loading">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -44,7 +44,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
 </head>
 <body>
     <a href="#home" class="skip-link">Skip to content</a>
-    <div class="page-loader" id="pageLoader" role="status" aria-live="polite" aria-label="Loading page">
+    <div class="page-loader" id="pageLoader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true">
         <div class="page-loader__content">
             <div class="page-loader__scene" aria-hidden="true">
                 <div class="page-loader__floor"></div>
@@ -74,6 +74,8 @@ if (empty($_SESSION['inquiry_form_token'])) {
             </div>
         </div>
     </div>
+
+    <script src="../js/loader.js?v=<?php echo rawurlencode((string)filemtime(__DIR__ . '/../js/loader.js')); ?>"></script>
 
     <!-- Navigation -->
     <nav class="navbar">
@@ -525,13 +527,17 @@ if (empty($_SESSION['inquiry_form_token'])) {
 
             <div class="inquiry-grid inquiry-grid--contact-details" data-inquiry-contact-details>
                 <label>
-                    <span>Contact Person’s Full Name <b class="required-mark">*</b></span>
+                    <span>First Name <b class="required-mark">*</b></span>
                     <span class="inquiry-validation-control">
-                        <input id="inquiryContactPerson" type="text" name="client_name" data-label="Contact Person’s Full Name" data-persistent-valid-check required maxlength="150" autocomplete="name" placeholder="e.g., Juan Dela Cruz">
+                        <input id="inquiryContactPerson" type="text" name="first_name" data-label="First Name" data-name-part data-persistent-valid-check required maxlength="60" autocomplete="given-name" placeholder="First name">
                         <span class="inquiry-validation-check" aria-hidden="true"></span>
                     </span>
                     <small class="field-error"></small>
                 </label>
+
+                <label><span>Last Name <b class="required-mark">*</b></span><input type="text" name="last_name" data-label="Last Name" data-name-part required maxlength="60" autocomplete="family-name" placeholder="Last name"><small class="field-error"></small></label>
+                <label><span>Middle Name (Optional)</span><input type="text" name="middle_name" data-label="Middle Name" data-name-part maxlength="60" autocomplete="additional-name" placeholder="Middle name"><small class="field-error"></small></label>
+                <label><span>Suffix (Optional)</span><input type="text" name="suffix" data-label="Suffix" data-name-part maxlength="20" placeholder="e.g., Jr. or III"><small class="field-error"></small></label>
 
                 <label>
                     <span>Company / Organization Name</span>
@@ -707,12 +713,12 @@ if (empty($_SESSION['inquiry_form_token'])) {
         window.edgeServiceBarangays = <?php echo json_encode($serviceBarangays, JSON_UNESCAPED_SLASHES); ?>;
         window.edgeInquiryStatus = <?php echo json_encode((string)($_GET['inquiry'] ?? ''), JSON_UNESCAPED_SLASHES); ?>;
     </script>
-    <script src="../js/loader.js?v=<?php echo rawurlencode((string)filemtime(__DIR__ . '/../js/loader.js')); ?>" defer></script>
     <script src="../js/public-confirmation.js" defer></script>
     <script src="/codesamplecaps/SHARED/action-loading/js/action-loading.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/action-loading/js/action-loading.js') ?: 1)); ?>" defer></script>
     <script src="/codesamplecaps/SHARED/email-verification/js/email-verification.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/email-verification/js/email-verification.js') ?: 1)); ?>" defer></script>
     <script src="/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1" defer></script>
     <script src="/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/form-validation/js/validation-timing.js') ?: 1)); ?>" defer></script>
+    <script src="/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261211-2" defer></script>
     <script src="/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1" defer></script>
     <script src="/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)); ?>" defer></script>
     <script src="../js/index.js?v=<?php echo rawurlencode($inquiryFormScriptVersion); ?>" defer></script>

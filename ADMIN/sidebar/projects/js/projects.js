@@ -1531,6 +1531,8 @@ function initWalkInInquiryPanel() {
     const dialog = panel?.querySelector('[role="dialog"]');
     const form = panel?.querySelector('[data-walk-in-inquiry-form]');
     const clientName = panel?.querySelector('[data-walk-in-client-name]');
+    const nameParts = Array.from(panel?.querySelectorAll('[data-name-part]') || []);
+    const fullClientName = () => window.EdgeInquiryName.fullName(form);
     const companyName = panel?.querySelector('[data-walk-in-company]');
     const emailAddress = panel?.querySelector('[data-walk-in-email]');
     const contactNumber = panel?.querySelector('[data-walk-in-contact-number]');
@@ -1915,13 +1917,22 @@ function initWalkInInquiryPanel() {
     }
 
     function validateName() {
-        const value = String(clientName?.value || '').trim();
-        if (value === '') {
-            return setValidation(clientName, nameError, 'Full Name is required.');
+        const partsValid = nameParts.map(validateNamePart).every(Boolean);
+        if (partsValid && Array.from(fullClientName()).length > 150) {
+            return setValidation(clientName, nameError, 'Full name must be 150 characters or less.');
         }
-        const allowed = /^[\p{L}\p{M} .'\u2019-]+$/u.test(value);
-        const letters = value.match(/\p{L}/gu) || [];
-        return setValidation(clientName, nameError, value.length <= 150 && allowed && letters.length >= 2 ? '' : 'Enter a valid full name.');
+        return partsValid;
+    }
+
+    function validateNamePart(field) {
+        const error = field.closest('.input-group')?.querySelector('.walk-in-field-error');
+        const value = field.value.trim();
+        if (!value && !field.required) {
+            resetValidation(field, error);
+            return true;
+        }
+        if (!value) return setValidation(field, error, field.name === 'first_name' ? 'First Name is required.' : 'Last Name is required.');
+        return setValidation(field, error, window.EdgeInquiryName.validField(field) ? '' : window.EdgeInquiryName.messages.name);
     }
 
     function validateCompany() {
@@ -1934,7 +1945,7 @@ function initWalkInInquiryPanel() {
         const letters = value.match(/\p{L}/gu) || [];
         return setValidation(companyName, companyError, value.length >= 2 && value.length <= 150 && allowed && letters.length >= 1
             ? ''
-            : 'Enter a valid company name or leave it blank.');
+            : window.EdgeInquiryName.messages.company);
     }
 
     function validateContact() {
@@ -1942,7 +1953,7 @@ function initWalkInInquiryPanel() {
         if (value === '' || value === '09') {
             return setValidation(contactNumber, contactError, 'Contact Number is required.');
         }
-        return setValidation(contactNumber, contactError, /^09\d{9}$/.test(value) ? '' : 'Use 09 and enter 11 digits.');
+        return setValidation(contactNumber, contactError, /^09\d{9}$/.test(value) ? '' : window.EdgeInquiryName.messages.phone);
     }
 
     function validateAutofilledIdentity(field) {
@@ -1974,7 +1985,7 @@ function initWalkInInquiryPanel() {
     function validateEmail() {
         const value = String(emailAddress?.value || '').trim();
         const valid = isValidInquiryEmail(value);
-        if (!valid) return setValidation(emailAddress, emailError, 'Please enter a complete email address.');
+        if (!valid) return setValidation(emailAddress, emailError, window.EdgeInquiryName.messages.email);
         if (emailIsVerified) return setValidation(emailAddress, emailError, '');
         return setEmailWarning('Verify your email to continue.');
     }
@@ -2211,7 +2222,7 @@ function initWalkInInquiryPanel() {
         }
         const data = new FormData();
         data.append('csrf_token', form.querySelector('input[name="csrf_token"]')?.value || '');
-        data.append('client_name', clientName.value.trim());
+        data.append('client_name', fullClientName());
         data.append('email', emailAddress.value.trim());
         data.append('contact_no', contactNumber.value);
         try {
@@ -2264,7 +2275,7 @@ function initWalkInInquiryPanel() {
         setOtpRequestBusy(true);
         const data = new FormData();
         data.append('csrf_token', form.querySelector('input[name="csrf_token"]')?.value || '');
-        data.append('client_name', clientName.value.trim());
+        data.append('client_name', fullClientName());
         data.append('email', emailAddress.value.trim());
         data.append('contact_no', contactNumber.value);
         try {
@@ -2360,7 +2371,7 @@ function initWalkInInquiryPanel() {
     }
 
     async function checkExistingContact() {
-        const name = String(clientName?.value || '').trim();
+        const name = fullClientName();
         const email = String(emailAddress?.value || '').trim();
         const phone = String(contactNumber?.value || '');
         const emailIsValid = isValidInquiryEmail(email);
@@ -2377,7 +2388,7 @@ function initWalkInInquiryPanel() {
 
         const data = new FormData();
         data.append('csrf_token', form.querySelector('input[name="csrf_token"]')?.value || '');
-        data.append('client_name', clientName.value.trim());
+        data.append('client_name', fullClientName());
         data.append('email', emailAddress.value.trim());
         data.append('contact_no', contactNumber.value);
 
@@ -2423,7 +2434,7 @@ function initWalkInInquiryPanel() {
         const letters = value.match(/\p{L}/gu) || [];
         return setValidation(description, descriptionError, value.length >= 10 && value.length <= 2000 && letters.length >= 5
             ? ''
-            : 'Enter at least 10 characters with real words.');
+            : window.EdgeInquiryName.messages.description);
     }
 
     function validateSiteAddress() {
@@ -2432,7 +2443,7 @@ function initWalkInInquiryPanel() {
         const letters = value.match(/\p{L}/gu) || [];
         return setValidation(siteAddress, siteAddressError, value.length >= 5 && value.length <= 500 && letters.length >= 3 && allowed
             ? ''
-            : 'Enter a clear site address with at least 3 letters.');
+            : window.EdgeInquiryName.messages.address);
     }
 
     function validateTextFieldSoftly(field, errorElement, validator) {
@@ -2457,7 +2468,7 @@ function initWalkInInquiryPanel() {
         syncWalkInDateWindow();
         const value = String(dateInput?.value || '');
         const valid = value !== '' && value >= dateInput.min && value <= dateInput.max;
-        return setValidation(dateInput, dateError, valid ? '' : 'Select an allowed inspection date.');
+        return setValidation(dateInput, dateError, valid ? '' : window.EdgeInquiryName.messages.date);
     }
 
     function validateLocation(input, options, errorElement, label) {
@@ -3084,16 +3095,22 @@ function initWalkInInquiryPanel() {
         if (contactEdited) validateContact();
         checkExistingContact();
     });
-    clientName?.addEventListener('input', function () {
-        if (shouldShowValidation(clientName)) validateName();
-    });
-    clientName?.addEventListener('blur', function () {
-        markValidationTouched(clientName);
-        validateName();
-        checkExistingContact();
+    nameParts.forEach(function (field) {
+        field.addEventListener('input', function () {
+            if (!field.required) {
+                const hadError = field.classList.contains('is-invalid-live');
+                if (!validateNamePart(field) && !hadError) resetValidation(field, field.closest('.input-group')?.querySelector('.walk-in-field-error'));
+            } else if (shouldShowValidation(field)) validateNamePart(field);
+        });
+        field.addEventListener('blur', function () {
+            markValidationTouched(field);
+            validateNamePart(field);
+            checkExistingContact();
+        });
     });
     companyName?.addEventListener('input', function () {
-        if (shouldShowValidation(companyName)) validateCompany();
+        const hadError = companyName.classList.contains('is-invalid-live');
+        if (!validateCompany() && !hadError) resetValidation(companyName, companyError);
     });
     companyName?.addEventListener('blur', function () {
         markValidationTouched(companyName);

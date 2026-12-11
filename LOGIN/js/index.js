@@ -527,32 +527,6 @@ const initInquiryForm = () => {
         return letters.length >= minimumLetters;
     };
 
-    const validateFullNameText = (field) => {
-        const value = field.value.trim();
-
-        if (value === '') {
-            return true;
-        }
-
-        if (Array.from(value).length > 150) {
-            setFieldError(field, 'Full name must be 150 characters or less.');
-            return false;
-        }
-
-        if (!/^[\p{L}\p{M} .'\u2019\-]+$/u.test(value)) {
-            setFieldError(field, 'Use letters, spaces, periods, hyphens, or apostrophes only.');
-            return false;
-        }
-
-        if (!hasMeaningfulText(value, 2)) {
-            setFieldError(field, 'Please enter a real full name.');
-            return false;
-        }
-
-        setFieldValid(field);
-        return true;
-    };
-
     const validateMeaningfulTextField = (field, label, minimumLetters = 4) => {
         const value = field.value.trim();
 
@@ -576,11 +550,11 @@ const initInquiryForm = () => {
             return true;
         }
         if (Array.from(value).length < 2 || Array.from(value).length > 150) {
-            setFieldError(field, 'Company name must be 2 to 150 characters.');
+            setFieldError(field, window.EdgeInquiryName.messages.company);
             return false;
         }
         if (!/^[\p{L}\p{M}\p{N} .,'\u2019&()\-]+$/u.test(value) || !hasMeaningfulText(value, 1)) {
-            setFieldError(field, 'Use a real company name. Numbers and common business symbols are allowed.');
+            setFieldError(field, window.EdgeInquiryName.messages.company);
             return false;
         }
         setFieldValid(field);
@@ -594,11 +568,11 @@ const initInquiryForm = () => {
             return true;
         }
         if (Array.from(value).length < 5) {
-            setFieldError(field, 'Enter at least 5 characters.');
+            setFieldError(field, window.EdgeInquiryName.messages.address);
             return false;
         }
         if (!/^[\p{L}\p{M}\p{N}\s#.,'\u2019\/()&\-]+$/u.test(value) || !hasMeaningfulText(value, 3)) {
-            setFieldError(field, 'Enter a real address with at least 3 letters. Common address symbols are allowed.');
+            setFieldError(field, window.EdgeInquiryName.messages.address);
             return false;
         }
         setFieldValid(field);
@@ -614,11 +588,16 @@ const initInquiryForm = () => {
         }
 
         if (Array.from(value).length < 10) {
-            setFieldError(field, 'Enter at least 10 characters.');
+            setFieldError(field, window.EdgeInquiryName.messages.description);
             return false;
         }
 
-        return validateMeaningfulTextField(field, 'Project Description', 5);
+        if (!hasMeaningfulText(value, 5)) {
+            setFieldError(field, window.EdgeInquiryName.messages.description);
+            return false;
+        }
+        setFieldValid(field);
+        return true;
     };
 
     const normalizeContactNumber = (field) => {
@@ -635,7 +614,8 @@ const initInquiryForm = () => {
 
     inquiryForms.forEach((inquiryForm) => {
         const contactInput = inquiryForm.querySelector('.js-inquiry-contact');
-        const clientNameInput = inquiryForm.querySelector('input[name="client_name"]');
+        const clientNameInput = inquiryForm.querySelector('input[name="first_name"]');
+        const fullClientName = () => window.EdgeInquiryName.fullName(inquiryForm);
         const inspectionDateInput = inquiryForm.querySelector('.js-inspection-date');
         let preferredDateMin = inspectionDateInput?.min || '';
         let preferredDateMax = inspectionDateInput?.max || '';
@@ -786,7 +766,7 @@ const initInquiryForm = () => {
         };
 
         const checkContactDetails = async () => {
-            const name = (clientNameInput?.value || '').trim();
+            const name = fullClientName();
             const email = (emailInput?.value || '').trim();
             const phone = (contactInput?.value || '').trim();
             const requestId = ++contactCheckId;
@@ -1033,11 +1013,11 @@ const initInquiryForm = () => {
         };
 
         const sendInquiryOtp = async (isResend = false) => {
-            const name = clientNameInput?.value.trim() || '';
+            const name = fullClientName();
             const email = emailInput?.value.trim() || '';
             const phone = contactInput?.value.trim() || '';
             if (!isValidInquiryEmail(email)) {
-                setFieldError(emailInput, 'Please enter a complete email address.');
+                setFieldError(emailInput, window.EdgeInquiryName.messages.email);
                 gentlyRevealField(emailInput, true);
                 emailInput?.focus();
                 return;
@@ -1332,7 +1312,7 @@ const initInquiryForm = () => {
             syncPreferredDateWindow();
             const value = inspectionDateInput.value;
             if (value !== '' && (value < preferredDateMin || value > preferredDateMax)) {
-                setFieldError(inspectionDateInput, 'Before 5:00 PM, today is allowed. From 5:00 PM, choose tomorrow onward.');
+                setFieldError(inspectionDateInput, window.EdgeInquiryName.messages.date);
                 return false;
             }
 
@@ -1538,7 +1518,7 @@ const initInquiryForm = () => {
             const siteAddress = inquiryForm.querySelector('textarea[name="site_address"]')?.value.trim() || '';
             const description = inquiryForm.querySelector('textarea[name="description"]')?.value.trim() || '';
             const descriptionLetters = description.match(/\p{L}/gu) || [];
-            const clientName = (clientNameInput?.value || '').trim();
+            const clientName = fullClientName();
             const clientNameLetters = clientName.match(/\p{L}/gu) || [];
             const selectedServiceNeedsDetails = serviceSelect?.value === 'Other / Not sure yet';
             const otherServiceReady = !selectedServiceNeedsDetails
@@ -1599,15 +1579,22 @@ const initInquiryForm = () => {
                 return !field.required;
             }
 
-            if (field === clientNameInput) return validateFullNameText(field);
+            if (field.matches('[data-name-part]')) {
+                if (!window.EdgeInquiryName.validField(field)) {
+                    setFieldError(field, window.EdgeInquiryName.messages.name);
+                    return false;
+                }
+                setFieldValid(field);
+                return true;
+            }
             if (field === contactInput) {
                 if (!phonePattern.test(value)) {
-                    setFieldError(field, 'Contact number must start with 09 and have 11 digits.');
+                    setFieldError(field, window.EdgeInquiryName.messages.phone);
                     return false;
                 }
             } else if (field === emailInput) {
                 if (!isValidInquiryEmail(value)) {
-                    setFieldError(field, 'Please enter a complete email address.');
+                    setFieldError(field, window.EdgeInquiryName.messages.email);
                     return false;
                 }
                 if (value.toLowerCase() !== verifiedEmail) {
@@ -2157,6 +2144,9 @@ const restoreInquiryDraft = () => {
                     resetFieldState(field);
                 } else if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
                     validateLocationFieldSoftly(field);
+                } else if (field.name === 'company_name' || (field.matches('[data-name-part]') && !field.required)) {
+                    const hadError = field.classList.contains('is-invalid');
+                    if (!validateLiveField(field, false) && !hadError) resetFieldState(field);
                 } else {
                     validateWithTiming(field);
                 }
@@ -2199,8 +2189,8 @@ const restoreInquiryDraft = () => {
         });
 
         const validateAutofilledIdentity = (field) => {
-            if (field === clientNameInput && field.value.trim() !== '') {
-                validateFullNameText(field);
+            if (field.matches('[data-name-part]') && field.value.trim() !== '') {
+                validateLiveField(field);
             }
             if (field === contactInput && field.value.trim() !== '09') {
                 normalizeContactNumber(field);
@@ -2307,7 +2297,7 @@ const restoreInquiryDraft = () => {
                     continue;
                 }
 
-                if (field.name === 'client_name' && value !== '' && !validateFullNameText(field)) {
+                if (field.matches('[data-name-part]') && value !== '' && !validateLiveField(field)) {
                     firstInvalidField = firstInvalidField || field;
                 }
 
@@ -2324,7 +2314,7 @@ const restoreInquiryDraft = () => {
                 }
 
                 if (field.type === 'email' && value !== '' && !isValidInquiryEmail(value)) {
-                    setFieldError(field, 'Please enter a complete email address.');
+                    setFieldError(field, window.EdgeInquiryName.messages.email);
                     firstInvalidField = firstInvalidField || field;
                 } else if (field === emailInput && value !== '' && value.toLowerCase() !== verifiedEmail) {
                     setFieldWarning(field, contactNote || 'Verify your email to continue.');
@@ -2333,7 +2323,7 @@ const restoreInquiryDraft = () => {
 
                 if (field === inspectionDateInput && value !== ''
                     && (value < preferredDateMin || value > preferredDateMax)) {
-                    setFieldError(field, 'Before 5:00 PM, today is allowed. From 5:00 PM, choose tomorrow onward.');
+                    setFieldError(field, window.EdgeInquiryName.messages.date);
                     firstInvalidField = firstInvalidField || field;
                 }
 
@@ -2348,8 +2338,13 @@ const restoreInquiryDraft = () => {
                 }
             }
 
+            if (Array.from(fullClientName()).length > 150) {
+                setFieldError(clientNameInput, 'Full name must be 150 characters or less.');
+                firstInvalidField = firstInvalidField || clientNameInput;
+            }
+
             if (!phonePattern.test(contactInput.value.trim())) {
-                setFieldError(contactInput, 'Contact number must start with 09 and have 11 digits.');
+                setFieldError(contactInput, window.EdgeInquiryName.messages.phone);
                 firstInvalidField = firstInvalidField || contactInput;
             }
 

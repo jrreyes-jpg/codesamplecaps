@@ -791,6 +791,12 @@ h4 {
     display: block;
 }
 
+.inquiry-grid--contact-details label:has([data-name-part], [name="company_name"]) .field-error {
+    display: block;
+    min-height: 2.5em;
+    overflow-wrap: anywhere;
+}
+
 .inquiry-contact-feedback {
     display: none;
     margin: -7px 0;

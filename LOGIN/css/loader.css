@@ -10,17 +10,6 @@
     --loader-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Loader muna ang unang makikita bago ang landing page. */
-.page-is-loading body > :not(.page-loader) {
-    visibility: hidden;
-}
-
-.page-is-loading .page-loader {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-}
-
 .page-loader {
     position: fixed;
     inset: 0;
@@ -34,7 +23,6 @@
     background:
         linear-gradient(118deg, rgba(255, 255, 255, 0.86), rgba(226, 247, 247, 0.7) 42%, rgba(242, 251, 245, 0.88)),
         var(--loader-bg);
-    backdrop-filter: blur(14px) saturate(120%);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;

@@ -1602,8 +1602,6 @@ function initWalkInInquiryPanel() {
     let engineerAvailabilityPending = false;
     let engineerAvailabilityFailed = false;
     let engineerAvailabilityChecked = false;
-    let emailEdited = false;
-    let contactEdited = false;
     let emailIsVerified = false;
     let emailOtpWasSent = false;
     let otpTargetEmail = '';
@@ -1805,9 +1803,19 @@ function initWalkInInquiryPanel() {
         input.addEventListener('focus', function () {
             renderLocationOptions(input, getOptions());
         });
-        input.addEventListener('blur', function () {
+        input.addEventListener('blur', function (event) {
+            if (event.relatedTarget && input.closest('[data-walk-in-combobox]')?.contains(event.relatedTarget)) return;
             window.setTimeout(function () {
-                validateLocationSoftly(input, getOptions(), errorElement);
+                if (input.disabled || document.activeElement === input) return;
+                const label = input === regionSelect ? 'region'
+                    : input === areaSelect ? 'province'
+                        : input === citySelect ? 'city' : 'barangay';
+                const displayName = input === regionSelect ? 'Region'
+                    : input === areaSelect ? 'Province / Area'
+                        : input === citySelect ? 'City / Municipality' : 'Barangay';
+                const message = !input.value.trim() ? `${displayName} is required.`
+                    : (isSelectedLocation(input, getOptions()) ? '' : `Select a valid ${label}.`);
+                setValidation(input, errorElement, message);
             }, 120);
         });
         toggle?.addEventListener('click', function () {
@@ -1984,6 +1992,7 @@ function initWalkInInquiryPanel() {
 
     function validateEmail() {
         const value = String(emailAddress?.value || '').trim();
+        if (!value) return setValidation(emailAddress, emailError, 'Email Address is required.');
         const valid = isValidInquiryEmail(value);
         if (!valid) return setValidation(emailAddress, emailError, window.EdgeInquiryName.messages.email);
         if (emailIsVerified) return setValidation(emailAddress, emailError, '');
@@ -2380,7 +2389,6 @@ function initWalkInInquiryPanel() {
             contactCanVerifyEmail = false;
             if (!emailIsVerified) {
                 setEmailVerified(false);
-                resetValidation(emailAddress, emailError);
             }
             syncVerifyEmailButton();
             return false;
@@ -2760,6 +2768,27 @@ function initWalkInInquiryPanel() {
         return true;
     }
 
+    function validateRestoredValues() {
+        nameParts.forEach(function (field) {
+            if (!field.value.trim()) return;
+            markValidationTouched(field);
+            validateNamePart(field);
+        });
+        if (companyName?.value.trim()) validateCompany();
+        if (contactNumber?.value && contactNumber.value !== '09') {
+            markValidationTouched(contactNumber);
+            validateContact();
+        }
+        if (emailAddress?.value.trim() && !isValidInquiryEmail(emailAddress.value)) {
+            markValidationTouched(emailAddress);
+            validateEmail();
+        }
+        if (siteAddress?.value.trim()) validateSiteAddress();
+        if (description?.value.trim()) validateDescription();
+        if (otherService && !otherService.disabled && otherService.value.trim()) validateOtherService();
+        if (dateInput?.value) validateDate();
+    }
+
     function showConfirm(options, action) {
         if (!confirmModal) return;
         pendingConfirmAction = action;
@@ -2844,8 +2873,6 @@ function initWalkInInquiryPanel() {
             if (field) delete field.dataset.touched;
         });
         clearSavedDraft();
-        emailEdited = false;
-        contactEdited = false;
         contactCanVerifyEmail = false;
         emailOtpWasSent = false;
         otpExpiresAt = 0;
@@ -2860,6 +2887,7 @@ function initWalkInInquiryPanel() {
     function openPanel(restoreScroll) {
         syncWalkInDateWindow();
         window.EdgeValidationTiming?.resetFormFeedback(form);
+        validateRestoredValues();
         panel.classList.add('is-open');
         panel.setAttribute('aria-hidden', 'false');
         document.body.classList.add('project-modal-open');
@@ -2983,7 +3011,6 @@ function initWalkInInquiryPanel() {
     });
 
     contactNumber?.addEventListener('input', function () {
-        contactEdited = true;
         keepContactPrefix();
         keepContactCursorAfterPrefix();
         if (shouldShowValidation(contactNumber)) validateContact();
@@ -3007,7 +3034,7 @@ function initWalkInInquiryPanel() {
         }
     });
     emailAddress?.addEventListener('input', function () {
-        emailEdited = true;
+        contactCheckId++;
         const pendingEmailChanged = otpTargetEmail
             && emailAddress.value.trim().toLowerCase() !== otpTargetEmail;
         if (pendingEmailChanged) {
@@ -3081,7 +3108,8 @@ function initWalkInInquiryPanel() {
         }
     });
     emailAddress?.addEventListener('blur', function () {
-        if (emailEdited) validateEmail();
+        markValidationTouched(emailAddress);
+        validateEmail();
         checkExistingContact();
     });
     form.addEventListener('animationstart', function (event) {
@@ -3092,7 +3120,8 @@ function initWalkInInquiryPanel() {
         contactCheckTimer = window.setTimeout(checkExistingContact, 450);
     });
     contactNumber?.addEventListener('blur', function () {
-        if (contactEdited) validateContact();
+        markValidationTouched(contactNumber);
+        validateContact();
         checkExistingContact();
     });
     nameParts.forEach(function (field) {
@@ -3301,6 +3330,7 @@ function initWalkInInquiryPanel() {
         const restoredDraft = restoreDraft();
         if (!restoredDraft && form.dataset.hasServerInput !== '1') cancelPendingOtp();
         window.EdgeValidationTiming?.resetFormFeedback(form);
+        if (restoredDraft) validateRestoredValues();
         panel.setAttribute('aria-hidden', 'false');
         document.body.classList.add('project-modal-open');
         if (!restoreScroll) {

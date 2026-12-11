@@ -153,7 +153,7 @@ const initInquiryStatusToast = () => {
         email_error: ['We could not send the verification code. Please try again later.', 'error'],
         email_not_verified: ['Please verify your email before submitting.', 'error'],
         account_email_exists: ['This email is already registered. Please use another email.', 'error'],
-        active_inquiry_exists: ["You already have an active inquiry under review. Please wait for our team's update.", 'error'],
+        active_inquiry_exists: ["You already have an active inquiry. Please wait for our team's update.", 'error'],
         expired: ['The verification code expired. Please submit the inquiry again.', 'error'],
     };
     const [message, type] = messages[status] || ['Sorry, the inquiry service had a problem. Please try again later.', 'error'];
@@ -311,6 +311,7 @@ const initConsultationModal = () => {
         }
         window.edgeFormNavigation?.bindRefreshRestore(formScroller, inquiryFormScrollKey, Boolean(restoreScroll));
         window.EdgeValidationTiming?.resetFormFeedback(inquiryModal.querySelector('.js-inquiry-form'));
+        if (restoreScroll) inquiryModal.querySelector('.js-inquiry-form')?.dispatchEvent(new Event('inquiry:validate-restored'));
         try {
             window.sessionStorage.setItem(inquiryModalStateKey, '1');
         } catch (error) {
@@ -477,13 +478,14 @@ const initInquiryForm = () => {
     const isValidInquiryEmail = (value) => window.edgeEmailVerificationUI?.isValidEmail
         ? window.edgeEmailVerificationUI.isValidEmail(value)
         : emailPattern.test(String(value || '').trim());
+    const getFieldError = (field) => field.closest('label, .inquiry-email-field')?.querySelector('.field-error');
     const clearFieldError = (field) => {
         field.classList.remove('is-invalid', 'is-unverified');
         field.removeAttribute('aria-invalid');
-        const error = field.closest('label')?.querySelector('.field-error');
+        const error = getFieldError(field);
         if (error) {
             error.textContent = '';
-            error.classList.remove('is-visible', 'is-warning');
+            error.classList.remove('is-visible', 'is-warning', 'is-checking');
         }
     };
 
@@ -502,10 +504,10 @@ const initInquiryForm = () => {
         field.classList.remove('is-valid', 'is-unverified');
         field.classList.add('is-invalid');
         field.setAttribute('aria-invalid', 'true');
-        const error = field.closest('label')?.querySelector('.field-error');
+        const error = getFieldError(field);
         if (error) {
             error.textContent = text;
-            error.classList.remove('is-warning');
+            error.classList.remove('is-warning', 'is-checking');
             error.classList.add('is-visible');
         }
     };
@@ -515,7 +517,7 @@ const initInquiryForm = () => {
         field.classList.remove('is-valid');
         field.classList.add('is-unverified');
         field.setAttribute('aria-invalid', 'false');
-        const error = field.closest('label')?.querySelector('.field-error');
+        const error = getFieldError(field);
         if (error) {
             error.textContent = text;
             error.classList.add('is-visible', 'is-warning');
@@ -635,7 +637,6 @@ const initInquiryForm = () => {
         const submitButton = inquiryForm.querySelector('.inquiry-submit');
         const emailInput = inquiryForm.querySelector('input[name="email"]');
         const verifyEmailButton = inquiryForm.querySelector('.js-inquiry-email-verify');
-        const verifyEmailRow = verifyEmailButton?.closest('.inquiry-email-verify-row');
         const emailVerifyStatus = inquiryForm.querySelector('.js-inquiry-email-status');
         const otpModal = document.querySelector('[data-inquiry-otp-modal]');
         const otpCodeInput = otpModal?.querySelector('.js-inquiry-otp-code');
@@ -667,8 +668,10 @@ const initInquiryForm = () => {
         let otpTargetEmail = '';
         let contactCheckTimer = 0;
         let contactCheckId = 0;
+        let contactCheckState = 'idle';
+        let contactCheckedEmail = '';
+        let contactCheckMessage = '';
         let contactCanVerifyEmail = false;
-        let contactEmailBlocked = false;
         let contactNote = '';
         let syncSubmitReadyState = () => {};
         let syncClearActionState = () => {};
@@ -691,9 +694,6 @@ const initInquiryForm = () => {
                 status: emailVerifyStatus,
                 verified: isVerified,
             });
-            if (verifyEmailRow) {
-                verifyEmailRow.hidden = contactEmailBlocked && !isVerified;
-            }
             if (Date.now() >= otpLockedUntil) {
                 verifyEmailButton.textContent = isVerified
                     ? 'Change Email'
@@ -710,9 +710,13 @@ const initInquiryForm = () => {
         };
 
         const unlockVerifiedEmail = () => {
+            contactCheckId++;
+            window.clearTimeout(contactCheckTimer);
+            contactCheckState = 'idle';
+            contactCheckedEmail = '';
+            contactCheckMessage = '';
             verifiedEmail = '';
             otpWasSent = false;
-            contactEmailBlocked = false;
             contactNote = '';
             window.edgeEmailVerificationUI?.clearAndFocus({
                 input: emailInput,
@@ -725,11 +729,16 @@ const initInquiryForm = () => {
         };
 
         const applyContactCheck = (result) => {
-            if (!result || result.status === 'checking') return false;
+            if (!result) return false;
+
+            if (result.status === 'checking') {
+                contactCheckTimer = window.setTimeout(checkContactDetails, 450);
+                return false;
+            }
 
             if (result.complete === false) {
+                contactCheckState = 'idle';
                 contactCanVerifyEmail = false;
-                contactEmailBlocked = false;
                 contactNote = '';
                 clearFieldError(emailInput);
                 updateEmailVerification();
@@ -737,20 +746,22 @@ const initInquiryForm = () => {
             }
 
             if (!result.valid) {
+                contactCheckState = ['active_inquiry_exists', 'account_email_exists', 'invalid_email'].includes(result.status) ? 'blocked' : 'failed';
                 const error = result.message || 'Invalid client details.';
+                contactCheckMessage = error;
                 clearFieldError(clientNameInput);
                 clearFieldError(contactInput);
                 setFieldError(emailInput, error);
                 verifiedEmail = '';
                 contactCanVerifyEmail = false;
-                contactEmailBlocked = ['active_inquiry_exists', 'account_email_exists'].includes(result.status);
                 contactNote = '';
                 updateEmailVerification();
                 return false;
             }
 
             contactCanVerifyEmail = result.can_verify_email !== false;
-            contactEmailBlocked = false;
+            contactCheckState = 'ready';
+            contactCheckMessage = '';
             if (result.email_verified) {
                 verifiedEmail = (emailInput?.value || '').trim().toLowerCase();
                 otpTargetEmail = '';
@@ -765,6 +776,15 @@ const initInquiryForm = () => {
             return contactCanVerifyEmail || result.email_verified;
         };
 
+        const showEmailChecking = () => {
+            resetFieldState(emailInput);
+            const feedback = getFieldError(emailInput);
+            if (feedback) {
+                feedback.textContent = 'Checking email…';
+                feedback.classList.add('is-visible', 'is-checking');
+            }
+        };
+
         const checkContactDetails = async () => {
             const name = fullClientName();
             const email = (emailInput?.value || '').trim();
@@ -776,6 +796,16 @@ const initInquiryForm = () => {
                 updateEmailVerification();
                 return false;
             }
+
+            const normalizedEmail = email.toLowerCase();
+            if (contactCheckedEmail === normalizedEmail && ['ready', 'blocked'].includes(contactCheckState)) {
+                return contactCheckState === 'ready';
+            }
+            contactCheckState = 'checking';
+            contactCheckedEmail = normalizedEmail;
+            contactCanVerifyEmail = false;
+            showEmailChecking();
+            updateEmailVerification();
 
             try {
                 const response = await fetch('check_inquiry_contact.php', {
@@ -793,15 +823,30 @@ const initInquiryForm = () => {
                 if (requestId === contactCheckId) return applyContactCheck(result);
                 return false;
             } catch (error) {
+                if (requestId !== contactCheckId) return false;
                 // Server validation will still protect the final submit.
+                contactCheckState = 'failed';
                 contactCanVerifyEmail = false;
+                contactCheckMessage = 'Unable to check email. Please try again.';
+                setFieldError(emailInput, contactCheckMessage);
                 updateEmailVerification();
                 return false;
             }
         };
 
         const queueContactCheck = () => {
+            const email = (emailInput?.value || '').trim().toLowerCase();
+            if (!isValidInquiryEmail(email)) {
+                window.clearTimeout(contactCheckTimer);
+                return;
+            }
+            if (contactCheckedEmail === email && ['checking', 'ready', 'blocked'].includes(contactCheckState)) return;
             window.clearTimeout(contactCheckTimer);
+            contactCheckState = 'checking';
+            contactCheckedEmail = email;
+            contactCanVerifyEmail = false;
+            showEmailChecking();
+            updateEmailVerification();
             contactCheckTimer = window.setTimeout(checkContactDetails, 450);
         };
 
@@ -1597,6 +1642,9 @@ const initInquiryForm = () => {
                     setFieldError(field, window.EdgeInquiryName.messages.email);
                     return false;
                 }
+                if (contactCheckedEmail === value.toLowerCase() && ['checking', 'blocked', 'failed'].includes(contactCheckState)) {
+                    return false;
+                }
                 if (value.toLowerCase() !== verifiedEmail) {
                     setFieldWarning(field, contactNote || 'Verify your email to continue.');
                     return false;
@@ -2088,6 +2136,10 @@ const restoreInquiryDraft = () => {
         });
 
         inquiryForm.querySelector('input[name="email"]')?.addEventListener('input', (event) => {
+            contactCheckId++;
+            contactCheckState = 'idle';
+            contactCheckedEmail = '';
+            contactCheckMessage = '';
             clearContactMismatchFeedback(event.currentTarget);
             const pendingEmailChanged = otpTargetEmail
                 && event.currentTarget.value.trim().toLowerCase() !== otpTargetEmail;
@@ -2098,7 +2150,6 @@ const restoreInquiryDraft = () => {
                 cancelPendingOtp();
             }
             contactCanVerifyEmail = false;
-            contactEmailBlocked = false;
             contactNote = '';
             updateEmailVerification();
             resetFieldState(event.currentTarget);
@@ -2134,6 +2185,16 @@ const restoreInquiryDraft = () => {
             return isValid;
         };
 
+        inquiryForm.addEventListener('inquiry:validate-restored', () => {
+            inquiryForm.querySelectorAll('input[name], select[name], textarea[name]').forEach((field) => {
+                const value = field.value.trim();
+                if (field.disabled || field.type === 'hidden' || !value || (field === contactInput && value === '09')) return;
+                if (field === emailInput && isValidInquiryEmail(value)) return;
+                markTouched(field);
+                validateLiveField(field, false);
+            });
+        });
+
         inquiryForm.querySelectorAll('input, select, textarea').forEach((field) => {
             field.addEventListener('focus', () => {
                 gentlyRevealField(field);
@@ -2141,7 +2202,7 @@ const restoreInquiryDraft = () => {
             field.addEventListener('input', (event) => {
                 if (event.isTrusted) inquiryFormDirty = true;
                 if (field === emailInput) {
-                    resetFieldState(field);
+                    if (contactCheckState !== 'checking') resetFieldState(field);
                 } else if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
                     validateLocationFieldSoftly(field);
                 } else if (field.name === 'company_name' || (field.matches('[data-name-part]') && !field.required)) {
@@ -2224,7 +2285,11 @@ const restoreInquiryDraft = () => {
             verifiedEmail = '';
             draftExpiresAt = 0;
             contactCanVerifyEmail = false;
-            contactEmailBlocked = false;
+            contactCheckId++;
+            window.clearTimeout(contactCheckTimer);
+            contactCheckState = 'idle';
+            contactCheckedEmail = '';
+            contactCheckMessage = '';
             inquiryFormDirty = false;
             updateEmailVerification();
             syncClearActionState();
@@ -2316,6 +2381,13 @@ const restoreInquiryDraft = () => {
                 if (field.type === 'email' && value !== '' && !isValidInquiryEmail(value)) {
                     setFieldError(field, window.EdgeInquiryName.messages.email);
                     firstInvalidField = firstInvalidField || field;
+                } else if (field === emailInput && value !== '' && contactCheckedEmail === value.toLowerCase()
+                    && ['blocked', 'failed'].includes(contactCheckState)) {
+                    setFieldError(field, contactCheckMessage);
+                    firstInvalidField = firstInvalidField || field;
+                } else if (field === emailInput && value !== '' && contactCheckState === 'checking') {
+                    showEmailChecking();
+                    firstInvalidField = firstInvalidField || field;
                 } else if (field === emailInput && value !== '' && value.toLowerCase() !== verifiedEmail) {
                     setFieldWarning(field, contactNote || 'Verify your email to continue.');
                     firstInvalidField = firstInvalidField || field;
@@ -2333,7 +2405,8 @@ const restoreInquiryDraft = () => {
 
                 if (value !== ''
                     && !field.classList.contains('is-invalid')
-                    && !field.classList.contains('is-unverified')) {
+                    && !field.classList.contains('is-unverified')
+                    && !(field === emailInput && contactCheckState === 'checking')) {
                     setFieldValid(field);
                 }
             }

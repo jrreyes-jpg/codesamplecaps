@@ -31,8 +31,8 @@
                 <div class="input-group">
                     <label for="walk_in_company_name">Company / Organization Name <span class="optional-indicator">(Optional)</span></label>
                     <input id="walk_in_company_name" name="company_name" type="text" minlength="2" maxlength="150" value="<?php echo htmlspecialchars((string)($walkInOldInput['company_name'] ?? ''), ENT_QUOTES); ?>" placeholder="Leave blank for an individual client" data-walk-in-company>
-                    <small class="walk-in-field-error" data-walk-in-company-error></small>
                     <small class="walk-in-field-help">Blank will be shown as Individual Client.</small>
+                    <small class="walk-in-field-error" data-walk-in-company-error></small>
                 </div>
 
                 <div class="input-group">
@@ -45,14 +45,16 @@
                     <small class="walk-in-field-help">Enter 11 digits starting with 09.</small>
                 </div>
 
-                <div class="input-group">
+                <div class="input-group input-group-wide">
                     <label for="walk_in_email">Email Address <span class="required-indicator">*</span></label>
-                    <input id="walk_in_email" name="email" type="email" maxlength="190" autocomplete="email" value="<?php echo htmlspecialchars((string)($walkInOldInput['email'] ?? ''), ENT_QUOTES); ?>" placeholder="name@example.com" data-walk-in-email required>
-                    <small class="walk-in-field-error" data-walk-in-email-error></small>
-                    <span class="walk-in-email-tools">
-                        <button type="button" class="walk-in-verify-email-button shared-email-verify-button" data-walk-in-send-otp disabled>Send Verification Code</button>
-                        <small class="walk-in-email-status" data-walk-in-email-status aria-live="polite" hidden></small>
-                    </span>
+                    <div class="walk-in-email-control">
+                        <input id="walk_in_email" name="email" type="email" maxlength="190" autocomplete="email" value="<?php echo htmlspecialchars((string)($walkInOldInput['email'] ?? ''), ENT_QUOTES); ?>" placeholder="name@example.com" data-walk-in-email aria-describedby="walk_in_email_error" required>
+                        <span class="walk-in-email-tools">
+                            <button type="button" class="walk-in-verify-email-button shared-email-verify-button" data-walk-in-send-otp disabled>Send Verification Code</button>
+                            <small class="walk-in-email-status" data-walk-in-email-status aria-live="polite" hidden></small>
+                        </span>
+                    </div>
+                    <small id="walk_in_email_error" class="walk-in-field-error" data-walk-in-email-error aria-live="polite"></small>
                 </div>
 
                 <div class="input-group">

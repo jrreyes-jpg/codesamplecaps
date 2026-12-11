@@ -16,7 +16,7 @@ function inquiry_contact_validation_message(array $result): string
         return 'This email is already registered. Please use another email.';
     }
     if ($status === 'active_inquiry_exists') {
-        return "You already have an active inquiry under review. Please wait for our team's update.";
+        return "You already have an active inquiry. Please wait for our team's update.";
     }
     if ($status === 'invalid_email') {
         return inquiry_email_invalid_message();

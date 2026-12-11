@@ -2899,6 +2899,11 @@ input[data-inline-editable]:disabled {
     display: flex;
 }
 
+.project-create-modal[data-walk-in-inquiry-panel] {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
 .project-create-page {
     display: block;
 }
@@ -3071,7 +3076,7 @@ body.walk-in-save-lock {
 .walk-in-inquiry-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 14px;
+    gap: 6px 14px;
 }
 
 .walk-in-inquiry-form .input-group {
@@ -3324,8 +3329,29 @@ body.walk-in-save-lock {
     flex-wrap: wrap;
 }
 
+.walk-in-email-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.walk-in-inquiry-form .walk-in-email-control input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 0;
+}
+
+.walk-in-inquiry-form [data-walk-in-email-error],
+.walk-in-inquiry-form [data-walk-in-email-error]:empty {
+    display: block;
+    min-height: 2.5em;
+    overflow-wrap: anywhere;
+}
+
 .walk-in-verify-email-button {
-    min-height: 34px;
+    min-height: 42px;
+    white-space: nowrap;
     padding: 7px 12px;
     border: 1px solid #86efac;
     border-radius: 9px;
@@ -3525,6 +3551,19 @@ body.walk-in-save-lock {
 }
 
 @media (max-width: 640px) {
+    .walk-in-email-control {
+        flex-wrap: wrap;
+    }
+
+    .walk-in-inquiry-form .walk-in-email-control input {
+        flex-basis: 100%;
+    }
+
+    .walk-in-inquiry-form [data-walk-in-email-error],
+    .walk-in-inquiry-form [data-walk-in-email-error]:empty {
+        min-height: 3.75em;
+    }
+
     .walk-in-inquiry-panel {
         width: 100%;
         max-height: calc(100dvh - 28px);

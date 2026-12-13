@@ -561,9 +561,9 @@ if (empty($_SESSION['inquiry_form_token'])) {
                         <input id="inquiryEmail" type="email" name="email" data-label="Email Address" required autocomplete="email" aria-describedby="inquiryEmailError">
                         <span class="inquiry-email-verify-row">
                             <button type="button" class="inquiry-email-verify-button shared-email-verify-button js-inquiry-email-verify" disabled>Verify Email</button>
-                            <small class="inquiry-email-verify-status js-inquiry-email-status" aria-live="polite" hidden></small>
                         </span>
                     </div>
+                    <small class="inquiry-email-verify-status js-inquiry-email-status" aria-live="polite" hidden></small>
                     <small id="inquiryEmailError" class="field-error" aria-live="polite"></small>
                 </div>
             </div>

@@ -145,7 +145,7 @@ if (!$insert->execute()) {
 
 $expiresAt = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->modify('+' . $validity . ' seconds');
 if (!(new EmailService())->sendInquiryOtp($email, 'Client', $otp, $expiresAt)) {
-    inquiry_otp_json(['success' => false, 'message' => 'Could not send the code. Check your internet and try again.'], 502);
+    inquiry_otp_json(['success' => false, 'message' => 'Could not send the code. Please try again.'], 502);
 }
 
 $_SESSION['public_inquiry_otp_token'] = $pendingToken;
@@ -157,7 +157,7 @@ inquiry_otp_json([
     'success' => true,
     'status' => 'sent',
     'email' => $email,
-    'message' => 'Verification code sent.',
+    'message' => 'Verification code sent. Check your inbox and spam.',
     'expires_in' => $validity,
     'resend_after' => $cooldown,
 ]);

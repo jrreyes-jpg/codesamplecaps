@@ -2020,10 +2020,9 @@ function initWalkInInquiryPanel() {
             if (verified) setValidation(emailAddress, emailError, '');
             else emailAddress.classList.remove('is-valid-live');
         }
-        if (emailStatus) {
-            emailStatus.textContent = verified ? '' : statusMessage;
-            emailStatus.hidden = emailStatus.textContent === '';
-            emailStatus.classList.remove('is-verified');
+        if (emailStatus && !verified && statusMessage) {
+            emailStatus.textContent = statusMessage;
+            emailStatus.hidden = false;
         }
         if (sendOtpButton) {
             syncVerifyEmailButton();
@@ -2267,9 +2266,13 @@ function initWalkInInquiryPanel() {
             emailOtpWasSent = true;
             startOtpClock(result.expires_in, Number(result.resend_after) || 60);
             showOtpEntry();
+            if (otpError) {
+                otpError.textContent = result.message || 'Verification code sent. Check your inbox and spam.';
+                otpError.classList.add('is-success');
+            }
         } catch (error) {
             closeOtpModal();
-            setValidation(emailAddress, emailError, 'Email cannot be sent right now.');
+            setValidation(emailAddress, emailError, 'Could not send the code. Please try again.');
         } finally {
             syncVerifyEmailButton();
         }
@@ -2304,7 +2307,7 @@ function initWalkInInquiryPanel() {
             otpTargetEmail = String(result.email || emailAddress.value).trim().toLowerCase();
             if (otpEmail) otpEmail.textContent = otpTargetEmail;
             if (otpError) {
-                otpError.textContent = 'A new code was sent.';
+                otpError.textContent = result.message || 'Verification code sent. Check your inbox and spam.';
                 otpError.classList.add('is-success');
             }
             if (otpCode) otpCode.value = '';
@@ -2323,6 +2326,10 @@ function initWalkInInquiryPanel() {
     }
 
     async function verifyEmailOtp() {
+        if (otpError) {
+            otpError.textContent = '';
+            otpError.classList.remove('is-success');
+        }
         if (Date.now() >= otpExpiresAt) {
             updateOtpClock();
             return;

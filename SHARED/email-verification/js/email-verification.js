@@ -11,9 +11,9 @@
             input.classList.toggle('shared-email-verified', verified);
         }
         if (status) {
-            status.textContent = '';
-            status.hidden = true;
-            status.classList.remove('is-verified');
+            status.textContent = verified ? 'Email verified.' : '';
+            status.hidden = !verified;
+            status.classList.toggle('is-verified', verified);
         }
     }
 

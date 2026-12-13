@@ -51,9 +51,9 @@
                         <input id="walk_in_email" name="email" type="email" maxlength="190" autocomplete="email" value="<?php echo htmlspecialchars((string)($walkInOldInput['email'] ?? ''), ENT_QUOTES); ?>" placeholder="name@example.com" data-walk-in-email aria-describedby="walk_in_email_error" required>
                         <span class="walk-in-email-tools">
                             <button type="button" class="walk-in-verify-email-button shared-email-verify-button" data-walk-in-send-otp disabled>Send Verification Code</button>
-                            <small class="walk-in-email-status" data-walk-in-email-status aria-live="polite" hidden></small>
                         </span>
                     </div>
+                    <small class="walk-in-email-status" data-walk-in-email-status aria-live="polite" hidden></small>
                     <small id="walk_in_email_error" class="walk-in-field-error" data-walk-in-email-error aria-live="polite"></small>
                 </div>
 

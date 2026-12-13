@@ -108,7 +108,7 @@ $validSeconds = inquiry_otp_validity_seconds();
 $expiresAt = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->modify('+' . $validSeconds . ' seconds');
 
 if (!(new EmailService())->sendInquiryOtp($email, $name, $otp, $expiresAt)) {
-    echo json_encode(['success' => false, 'message' => 'Email cannot be sent right now.']);
+    echo json_encode(['success' => false, 'message' => 'Could not send the code. Please try again.']);
     exit();
 }
 
@@ -117,7 +117,7 @@ echo json_encode([
     'success' => true,
     'status' => 'sent',
     'email' => $email,
-    'message' => 'Code sent.',
+    'message' => 'Verification code sent. Check your inbox and spam.',
     'expires_in' => $validSeconds,
     'resend_after' => inquiry_otp_resend_cooldown_seconds(),
 ]);

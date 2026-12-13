@@ -98,6 +98,8 @@
 }
 
 .email-otp-message.is-error { color: #b91c1c; }
+.email-otp-message[data-walk-in-otp-error] { color: #b91c1c; }
+.email-otp-message[data-walk-in-otp-error].is-success { color: #15803d; }
 .email-otp-timer { margin: 6px 0 12px; color: #475569; font-size: 0.86rem; font-weight: 700; }
 .email-otp-timer.is-warning { color: #b45309; }
 .email-otp-timer.is-expired { color: #b91c1c; }

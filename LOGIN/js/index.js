@@ -1109,7 +1109,7 @@ const initInquiryForm = () => {
                 resendAfter = Number(result.resend_after) || 0;
                 expiresIn = Math.max(0, Number(result.expires_in) || 0);
                 requestCompleted = true;
-                successMessage = result.message || 'If the email is valid, a verification code was sent.';
+                successMessage = result.message || 'Verification code sent. Check your inbox and spam.';
             } catch (error) {
                 if (error.locked) {
                     lockRetryAfter = error.retryAfter || 900;
@@ -1118,11 +1118,16 @@ const initInquiryForm = () => {
                         otpMessage.classList.add('is-error');
                     } else {
                         closeOtpModal(true);
+                        setFieldError(emailInput, error.message || 'Could not send the code. Please try again.');
                     }
                 } else if (error.retryAfter > 0) {
-                    resendAfter = error.retryAfter;
-                    expiresIn = error.expiresIn || 180;
-                    requestCompleted = true;
+                    if (isResend) {
+                        otpMessage.textContent = error.message || 'Please wait before requesting another code.';
+                        otpMessage.classList.add('is-error');
+                    } else {
+                        closeOtpModal(true);
+                        setFieldError(emailInput, error.message || 'Please wait before requesting another code.');
+                    }
                 } else {
                     if (isResend) {
                         otpMessage.textContent = error.message || 'Could not resend code.';
@@ -1147,10 +1152,10 @@ const initInquiryForm = () => {
                 if (requestCompleted) {
                     otpWasSent = true;
                     startOtpClock(expiresIn, resendAfter);
-                    otpMessage.textContent = expiresIn > 0 ? successMessage : '';
-                    otpMessage.classList.remove('is-error');
                     window.requestAnimationFrame(() => {
                         openOtpModal(false);
+                        otpMessage.textContent = expiresIn > 0 ? successMessage : '';
+                        otpMessage.classList.remove('is-error');
                         otpCodeInput?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                         otpCodeInput?.focus({ preventScroll: true });
                     });

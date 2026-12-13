@@ -1,5 +1,6 @@
 <?php
 // Walk-in form ng Admin Inquiry page.
+require_once __DIR__ . '/../../../../config/inquiry_service_categories.php';
 ?>
 <section class="project-create-modal<?php echo $openWalkInInquiry ? ' is-open' : ''; ?>" data-walk-in-inquiry-panel aria-hidden="<?php echo $openWalkInInquiry ? 'false' : 'true'; ?>">
     <div class="form-panel walk-in-inquiry-panel" role="dialog" aria-modal="true" aria-labelledby="walk-in-inquiry-title">
@@ -57,15 +58,23 @@
                     <small id="walk_in_email_error" class="walk-in-field-error" data-walk-in-email-error aria-live="polite"></small>
                 </div>
 
+                <div class="walk-in-service-stack">
                 <div class="input-group">
                     <label for="walk_in_service">Service Category <span class="required-indicator">*</span></label>
                     <select id="walk_in_service" name="service_category" required>
                         <option value="" disabled<?php echo empty($walkInOldInput['service_category']) ? ' selected' : ''; ?>>Select service</option>
-                        <?php foreach (['New Automation Installation', 'System Upgrade/Retrofitting', 'Preventive Maintenance', 'Emergency Troubleshooting', 'Other Service'] as $service): ?>
+                        <?php foreach (inquiry_service_categories('Other Service') as $service): ?>
                             <option value="<?php echo htmlspecialchars($service, ENT_QUOTES); ?>" <?php echo (string)($walkInOldInput['service_category'] ?? '') === $service ? 'selected' : ''; ?>><?php echo htmlspecialchars($service); ?></option>
                         <?php endforeach; ?>
                     </select>
                     <small class="walk-in-field-error" data-walk-in-service-error></small>
+                </div>
+
+                <div class="input-group" data-walk-in-other-service hidden>
+                    <label for="walk_in_other_service">Other Service Details <span class="required-indicator">*</span></label>
+                    <input id="walk_in_other_service" name="other_service_details" type="text" minlength="4" maxlength="250" value="<?php echo htmlspecialchars((string)($walkInOldInput['other_service_details'] ?? ''), ENT_QUOTES); ?>" placeholder="Briefly describe the service" disabled>
+                    <small class="walk-in-field-error" data-walk-in-other-error></small>
+                </div>
                 </div>
 
                 <div class="input-group">
@@ -78,12 +87,6 @@
                     </select>
                     <small class="walk-in-field-error" data-walk-in-budget-error></small>
                     <small class="walk-in-field-help">Guide only. Final cost may change after inspection.</small>
-                </div>
-
-                <div class="input-group input-group-wide" data-walk-in-other-service hidden>
-                    <label for="walk_in_other_service">Other Service Details <span class="required-indicator">*</span></label>
-                    <input id="walk_in_other_service" name="other_service_details" type="text" minlength="4" maxlength="250" value="<?php echo htmlspecialchars((string)($walkInOldInput['other_service_details'] ?? ''), ENT_QUOTES); ?>" placeholder="Briefly describe the service" disabled>
-                    <small class="walk-in-field-error" data-walk-in-other-error></small>
                 </div>
 
                 <div class="input-group">

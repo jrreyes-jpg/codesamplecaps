@@ -825,6 +825,7 @@ h4 {
     gap: 4px;
     min-width: 0;
     align-content: start;
+    text-align: left;
 }
 
 .inquiry-email-control {
@@ -1153,8 +1154,15 @@ body.has-inquiry-otp-open {
     display: none;
 }
 
-.inquiry-grid > .other-service-field {
-    grid-column: 1 / -1;
+.inquiry-service-stack {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.other-service-field .field-error {
+    min-height: 2.5em;
+    overflow-wrap: anywhere;
 }
 
 .inquiry-form-message {

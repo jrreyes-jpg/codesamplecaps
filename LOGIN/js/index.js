@@ -545,6 +545,15 @@ const initInquiryForm = () => {
         return true;
     };
 
+    const validateOtherServiceField = (field) => {
+        if (!window.EdgeInquiryName.validOtherService(field.value)) {
+            setFieldError(field, window.EdgeInquiryName.messages.otherService);
+            return false;
+        }
+        setFieldValid(field);
+        return true;
+    };
+
     const validateCompanyName = (field) => {
         const value = field.value.trim();
         if (value === '') {
@@ -1657,7 +1666,7 @@ const initInquiryForm = () => {
             } else if (field === inspectionDateInput) {
                 return validatePreferredDateRange();
             } else if (field === otherServiceInput) {
-                return validateMeaningfulTextField(field, 'Other Service Details');
+                return validateOtherServiceField(field);
             } else if (field.name === 'company_name') {
                 return validateCompanyName(field);
             } else if (field.name === 'site_address') {
@@ -1986,13 +1995,18 @@ const initInquiryForm = () => {
                 if (!shouldShow) {
                     otherServiceInput.value = '';
                     resetFieldState(otherServiceInput);
+                    window.EdgeValidationTiming?.clear(otherServiceInput);
+                    delete otherServiceInput.dataset.touched;
                     clearFormMessageIfReady();
                 }
             }
         };
 
         if (serviceSelect) {
-            serviceSelect.addEventListener('change', syncOtherServiceField);
+            serviceSelect.addEventListener('change', (event) => {
+                syncOtherServiceField();
+                if (event.isTrusted && serviceSelect.value === 'Other / Not sure yet') otherServiceInput?.focus();
+            });
             syncOtherServiceField();
         }
 
@@ -2371,7 +2385,7 @@ const restoreInquiryDraft = () => {
                     firstInvalidField = firstInvalidField || field;
                 }
 
-                if (field.name === 'other_service_details' && value !== '' && !validateMeaningfulTextField(field, 'Other Service Details')) {
+                if (field.name === 'other_service_details' && value !== '' && !validateOtherServiceField(field)) {
                     firstInvalidField = firstInvalidField || field;
                 }
 

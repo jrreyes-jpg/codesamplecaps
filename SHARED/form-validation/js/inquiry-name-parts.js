@@ -7,6 +7,7 @@
         if (!value) return !field.required;
         return /^[\p{L}\p{M} .'\u2019-]+$/u.test(value) && /\p{L}/u.test(value);
     };
+    const validOtherService = (value) => (String(value || '').match(/\p{L}/gu) || []).length >= 4;
     const messages = Object.freeze({
         name: 'Use letters and valid punctuation.',
         company: 'Enter a valid company name.',
@@ -15,6 +16,7 @@
         description: 'Enter at least 10 characters with 5 letters.',
         date: 'Select an allowed inspection date.',
         email: 'Please enter a complete email address.',
+        otherService: 'Enter at least 4 letters.',
     });
-    window.EdgeInquiryName = { fullName, validField, messages };
+    window.EdgeInquiryName = { fullName, validField, validOtherService, messages };
 }());

@@ -3079,6 +3079,20 @@ body.walk-in-save-lock {
     gap: 6px 14px;
 }
 
+.walk-in-service-stack {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.walk-in-inquiry-form [data-walk-in-other-error],
+.walk-in-inquiry-form [data-walk-in-other-error]:empty {
+    display: block;
+    min-height: 2.5em;
+    overflow-wrap: anywhere;
+}
+
 .walk-in-inquiry-form .input-group {
     gap: 4px;
 }
@@ -3369,6 +3383,7 @@ body.walk-in-save-lock {
 }
 
 .walk-in-email-status {
+    text-align: left;
     color: #b45309;
     font-size: 0.8rem;
     font-weight: 700;

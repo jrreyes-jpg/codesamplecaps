@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../../config/inquiry_contact_validation.php';
 require_once __DIR__ . '/../../config/inquiry_name_validation.php';
 require_once __DIR__ . '/../../config/inquiry_budget.php';
+require_once __DIR__ . '/../../config/inquiry_service_categories.php';
 require_once __DIR__ . '/../../config/service_areas.php';
 require_once __DIR__ . '/../../config/service_barangays.php';
 require_once __DIR__ . '/../../config/walk_in_inquiry_schedule.php';
@@ -153,13 +154,7 @@ function walk_in_send_confirmed_inspection_notifications(
 
 function create_walk_in_inquiry(mysqli $conn, array $input, array &$notificationResult = []): int
 {
-    $allowedServices = [
-        'New Automation Installation',
-        'System Upgrade/Retrofitting',
-        'Preventive Maintenance',
-        'Emergency Troubleshooting',
-        'Other Service',
-    ];
+    $allowedServices = inquiry_service_categories('Other Service');
 
     $nameParts = inquiry_name_parts($input);
     $clientName = inquiry_name_join($nameParts);
@@ -255,9 +250,8 @@ function create_walk_in_inquiry(mysqli $conn, array $input, array &$notification
         throw new InvalidArgumentException('Enter a valid project description with at least 10 characters.');
     }
     if ($serviceCategory === 'Other Service') {
-        preg_match_all('/\p{L}/u', $otherServiceDetails, $otherLetters);
-        if (mb_strlen($otherServiceDetails, 'UTF-8') < 4 || count($otherLetters[0]) < 4) {
-            throw new InvalidArgumentException('Enter the other service details.');
+        if (!inquiry_other_service_details_valid($otherServiceDetails)) {
+            throw new InvalidArgumentException('Enter other service details with at least 4 letters and at most 250 characters.');
         }
         $description .= "\n\nOther service details: " . $otherServiceDetails;
     }

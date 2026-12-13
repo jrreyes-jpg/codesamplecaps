@@ -10,8 +10,6 @@ require_role('admin');
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: private, max-age=300');
 
-service_location_dataset_maybe_refresh();
-
 echo json_encode([
     'success' => true,
     'areas' => service_area_hierarchy(),

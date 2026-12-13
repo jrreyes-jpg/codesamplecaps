@@ -24,6 +24,12 @@ location_test_assert($rows[0][4] === 'Renamed Barangay' || $rows[1][4] === 'Rena
 location_test_assert($rows[0][9] === '0301401002' || $rows[1][9] === '0301401002', 'PSGC code was not kept as a string.');
 location_test_assert(!service_location_dataset_rows_are_complete($rows), 'Incomplete data must not replace the cache.');
 location_test_assert(service_location_dataset_csv_is_valid(service_location_dataset_bundled_path()), 'Bundled fallback must be valid.');
+location_test_assert(service_location_dataset_version_date('2026-Q2') === '2026-06-30', 'Quarter version was not understood.');
+location_test_assert(service_location_dataset_version_date('2026-10-12') === '2026-10-12', 'Date version was not understood.');
+location_test_assert(service_location_dataset_version_date('2026-02-30') === '', 'Invalid version date was accepted.');
+location_test_assert(service_location_dataset_version_is_newer('2026-Q4', '2026-10-12'), 'Newer bundled version was not selected.');
+location_test_assert(!service_location_dataset_version_is_newer('2026-Q2', '2026-10-12'), 'Older bundled version must not replace cache.');
+location_test_assert(!service_location_dataset_version_is_newer('invalid', '2026-10-12'), 'Invalid version must not replace cache.');
 
 if (in_array('--live', $argv, true)) {
     $settings = service_location_dataset_settings();

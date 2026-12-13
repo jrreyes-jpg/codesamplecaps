@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../config/service_barangays.php';
 require_once __DIR__ . '/../../config/service_location_dataset.php';
 require_once __DIR__ . '/../../config/inquiry_preferred_date.php';
 require_once __DIR__ . '/../../config/inquiry_budget.php';
+require_once __DIR__ . '/../../config/inquiry_service_categories.php';
 require_once __DIR__ . '/../../config/inquiry_email_verification.php';
 
 // Gamitin ang saved location data para mabilis ang page.
@@ -570,18 +571,24 @@ if (empty($_SESSION['inquiry_form_token'])) {
             <p class="inquiry-contact-feedback" data-inquiry-contact-feedback aria-live="polite"></p>
 
             <div class="inquiry-grid">
+                <div class="inquiry-service-stack">
                 <label>
                     <span>Service Category <b class="required-mark">*</b></span>
                     <select name="service_category" data-label="Service Category" required>
                         <option value="" selected disabled>Select service</option>
-                        <option>New Automation Installation</option>
-                        <option>System Upgrade/Retrofitting</option>
-                        <option>Preventive Maintenance</option>
-                        <option>Emergency Troubleshooting</option>
-                        <option>Other / Not sure yet</option>
+                        <?php foreach (inquiry_service_categories('Other / Not sure yet') as $service): ?>
+                            <option value="<?php echo htmlspecialchars($service, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($service, ENT_QUOTES, 'UTF-8'); ?></option>
+                        <?php endforeach; ?>
                     </select>
                     <small class="field-error"></small>
                 </label>
+
+                <label class="other-service-field is-hidden">
+                    <span>Other Service Details <b class="required-mark">*</b></span>
+                    <input type="text" name="other_service_details" data-label="Other Service Details" maxlength="250" placeholder="Briefly describe the service needed" disabled>
+                    <small class="field-error"></small>
+                </label>
+                </div>
 
                 <label>
                     <span>Estimated Budget <small>(Optional)</small></span>
@@ -595,11 +602,6 @@ if (empty($_SESSION['inquiry_form_token'])) {
                     <small class="field-error"></small>
                 </label>
 
-                <label class="other-service-field is-hidden">
-                    <span>Other Service Details <b class="required-mark">*</b></span>
-                    <input type="text" name="other_service_details" data-label="Other Service Details" placeholder="Briefly describe the service needed" disabled>
-                    <small class="field-error"></small>
-                </label>
             </div>
 
             <div class="inquiry-grid">
@@ -720,7 +722,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
     <script src="/codesamplecaps/SHARED/email-verification/js/email-verification.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/email-verification/js/email-verification.js') ?: 1)); ?>" defer></script>
     <script src="/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1" defer></script>
     <script src="/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/form-validation/js/validation-timing.js') ?: 1)); ?>" defer></script>
-    <script src="/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261211-2" defer></script>
+    <script src="/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261213-1" defer></script>
     <script src="/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1" defer></script>
     <script src="/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)); ?>" defer></script>
     <script src="../js/index.js?v=<?php echo rawurlencode($inquiryFormScriptVersion); ?>" defer></script>

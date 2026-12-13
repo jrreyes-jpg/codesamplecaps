@@ -2656,6 +2656,8 @@ function initWalkInInquiryPanel() {
             if (!shouldShow) {
                 otherService.value = '';
                 setValidation(otherService, otherError, '');
+                validationTiming?.clear(otherService);
+                delete otherService.dataset.touched;
             }
         }
     }
@@ -2663,8 +2665,9 @@ function initWalkInInquiryPanel() {
     function validateOtherService() {
         if (serviceSelect?.value !== 'Other Service') return true;
         const value = String(otherService?.value || '').trim();
-        const letters = value.match(/\p{L}/gu) || [];
-        return setValidation(otherService, otherError, value.length >= 4 && letters.length >= 4 ? '' : 'Enter the other service details.');
+        const error = value === '' ? 'Other Service Details is required.'
+            : (window.EdgeInquiryName.validOtherService(value) ? '' : window.EdgeInquiryName.messages.otherService);
+        return setValidation(otherService, otherError, error);
     }
 
     function getDraftData() {
@@ -3173,9 +3176,10 @@ function initWalkInInquiryPanel() {
         markValidationTouched(otherService);
         validateOtherService();
     });
-    serviceSelect?.addEventListener('change', function () {
+    serviceSelect?.addEventListener('change', function (event) {
         syncOtherService();
         validateService();
+        if (event.isTrusted && serviceSelect.value === 'Other Service') otherService?.focus();
     });
     budgetSelect?.addEventListener('change', validateBudget);
     dateInput?.addEventListener('input', function () {

@@ -44,11 +44,46 @@ function service_location_dataset_bundled_metadata_path(): string
 function service_location_dataset_path(): string
 {
     $cached = service_location_dataset_cache_path();
-    if (service_location_dataset_cache_is_valid()) {
+    $bundled = service_location_dataset_bundled_path();
+    if (service_location_dataset_cache_is_valid()
+        && (!service_location_dataset_csv_is_valid($bundled)
+            || !service_location_dataset_bundled_is_newer())) {
         return $cached;
     }
 
-    return service_location_dataset_bundled_path();
+    return $bundled;
+}
+
+function service_location_dataset_version_date(string $version): string
+{
+    if (preg_match('/^(\d{4})-Q([1-4])$/i', $version, $matches)) {
+        $month = (int)$matches[2] * 3;
+        return date('Y-m-t', strtotime(sprintf('%s-%02d-01', $matches[1], $month)));
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $version)) {
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $version);
+        return $date && $date->format('Y-m-d') === $version ? $version : '';
+    }
+    return '';
+}
+
+function service_location_dataset_bundled_is_newer(): bool
+{
+    $bundledPath = service_location_dataset_bundled_metadata_path();
+    $cachePath = service_location_dataset_metadata_path();
+    $bundled = is_readable($bundledPath) ? json_decode((string)file_get_contents($bundledPath), true) : null;
+    $cache = is_readable($cachePath) ? json_decode((string)file_get_contents($cachePath), true) : null;
+    return service_location_dataset_version_is_newer(
+        (string)($bundled['dataset_version'] ?? ''),
+        (string)($cache['dataset_version'] ?? '')
+    );
+}
+
+function service_location_dataset_version_is_newer(string $bundled, string $cache): bool
+{
+    $bundledVersion = service_location_dataset_version_date($bundled);
+    $cacheVersion = service_location_dataset_version_date($cache);
+    return $bundledVersion !== '' && $cacheVersion !== '' && $bundledVersion > $cacheVersion;
 }
 
 function service_location_dataset_cache_is_valid(): bool

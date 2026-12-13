@@ -2346,6 +2346,14 @@
     font-weight: 700;
 }
 
+.inquiry-card__service-preview {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 .inquiry-service-description strong {
     display: block;
     margin-top: 2px;
@@ -2354,12 +2362,17 @@
     overflow-wrap: anywhere;
 }
 
+.inquiry-service-description > div {
+    min-width: 0;
+}
+
 .inquiry-service-description__project {
     grid-column: 1 / -1;
 }
 
 @media (max-width: 720px) {
-    .inquiry-service-description {
+    .inquiry-service-description,
+    .inquiry-modal--page .inquiry-service-description {
         grid-template-columns: 1fr;
     }
 

@@ -108,6 +108,23 @@ function inquiry_otp_consume_rate_limit(
     int $windowSeconds,
     int $lockSeconds
 ): array {
+    // Linisin lang ang lumang records, isang beses kada OTP request.
+    static $cleanupDone = false;
+    if (!$cleanupDone) {
+        $cleanupDone = true;
+        try {
+            $conn->query(
+                'DELETE FROM inquiry_otp_rate_limits
+                 WHERE updated_at < NOW() - INTERVAL 1 DAY
+                   AND window_started_at < NOW() - INTERVAL 1 DAY
+                   AND (blocked_until IS NULL OR blocked_until < NOW())
+                 LIMIT 100'
+            );
+        } catch (mysqli_sql_exception $e) {
+            error_log('Inquiry OTP rate-limit cleanup failed.');
+        }
+    }
+
     $status = inquiry_otp_rate_status($conn, $scopeType, $identity);
     if (!$status['ok']) {
         return $status;

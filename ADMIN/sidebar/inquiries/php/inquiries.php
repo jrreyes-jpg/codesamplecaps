@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../../../config/inquiry_quotation_module.php';
 require_once __DIR__ . '/../../../../config/user_notifications.php';
 require_once __DIR__ . '/../../../../config/walk_in_inquiry_schedule.php';
 require_once __DIR__ . '/../../../../config/inquiry_budget.php';
+require_once __DIR__ . '/../../../../config/inquiry_service_categories.php';
 require_once __DIR__ . '/../../../../config/inspection_evidence.php';
 require_once __DIR__ . '/../../../../config/inquiry_reference.php';
 require_once __DIR__ . '/../../../../services/EmailService.php';
@@ -975,13 +976,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $estimatedBudget = trim((string)($_POST['estimated_budget'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
         $preferredDate = trim((string)($_POST['preferred_inspection_date'] ?? ''));
-        $serviceOptions = [
-            'New Automation Installation',
-            'System Upgrade/Retrofitting',
-            'Preventive Maintenance',
-            'Emergency Troubleshooting',
-            'Other / Not sure yet',
-        ];
+        $serviceOptions = inquiry_service_categories('Other / Not sure yet');
 
         if ($inquiryId <= 0) {
             $error = 'Invalid inquiry request.';
@@ -995,8 +990,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Enter a clear site address.';
         } elseif (!in_array($serviceCategory, $serviceOptions, true)) {
             $error = 'Select a valid service category.';
-        } elseif ($serviceCategory === 'Other / Not sure yet' && mb_strlen($otherServiceDetails, 'UTF-8') < 4) {
-            $error = 'Enter clear other service details.';
+        } elseif ($serviceCategory === 'Other / Not sure yet' && !inquiry_other_service_details_valid($otherServiceDetails)) {
+            $error = 'Enter other service details with at least 4 letters and at most 250 characters.';
         } elseif (!inquiry_budget_is_valid($estimatedBudget)) {
             $error = 'Select a valid budget range.';
         } elseif (mb_strlen($description, 'UTF-8') < 10 || mb_strlen($description, 'UTF-8') > 2000) {
@@ -2644,7 +2639,7 @@ $adminCssFiles = [
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-3',
     '/codesamplecaps/SHARED/toast/css/toast.css',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css?v=20261103-3',
-    '/codesamplecaps/ADMIN/sidebar/projects/css/projects.css?v=20261211-2',
+    '/codesamplecaps/ADMIN/sidebar/projects/css/projects.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../projects/css/projects.css') ?: 1)),
     '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../css/inquiries.css') ?: 1)),
     '/codesamplecaps/SHARED/dropdown/css/filter-menu.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
@@ -2665,7 +2660,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/email-verification/js/email-verification.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-verification/js/email-verification.js') ?: 1)),
     '/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-validation/js/validation-timing.js') ?: 1)),
-    '/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261211-2',
+    '/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261213-1',
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
     '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261206-2',
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
@@ -2886,15 +2881,11 @@ include __DIR__ . '/../../../admin_sidebar.php';
                             $cardLocation = trim((string)($inquiry['province'] ?? '')) ?: 'Not set';
                         }
                         $cardService = trim((string)($inquiry['service_category'] ?? ''));
-                        if ($cardService === 'Other Service') {
-                            $descriptionValue = (string)($inquiry['description'] ?? '');
-                            $otherDetails = '';
-                            if (preg_match('/Other service details:\s*(.+)/is', $descriptionValue, $matches)) {
-                                $otherDetails = preg_replace('/\s+/u', ' ', trim((string)$matches[1])) ?? '';
-                            }
-                            $cardService = $otherDetails !== ''
-                                ? 'Other: ' . mb_strimwidth($otherDetails, 0, 42, '...')
-                                : 'Other Service';
+                        $otherDetails = '';
+                        $isOtherService = in_array($cardService, ['Other Service', 'Other / Not sure yet'], true);
+                        if ($isOtherService) {
+                            [, $otherDetails] = inquiry_service_description_parts((string)($inquiry['description'] ?? ''));
+                            $cardService = inquiry_other_service_preview($otherDetails);
                         }
                     ?>
                     <?php $showCosting = $costingReview && !empty($latestCostItems); ?>
@@ -2931,7 +2922,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                             && $latestInspection
                             && !in_array($latestInspectionStatus, ['Submitted'], true);
                     ?>
-                    <article class="inquiry-card shared-list-card shared-workflow-card <?php echo $isViewed ? 'is-viewed' : 'is-unviewed'; ?>" data-inquiry-card-id="<?php echo (int)$inquiry['id']; ?>" data-list-search="<?php echo htmlspecialchars(implode(' ', [inquiry_reference_number((int)$inquiry['id']), (string)$inquiry['client_name'], $cardService, $cardLocation]), ENT_QUOTES, 'UTF-8'); ?>">
+                    <article class="inquiry-card shared-list-card shared-workflow-card <?php echo $isViewed ? 'is-viewed' : 'is-unviewed'; ?>" data-inquiry-card-id="<?php echo (int)$inquiry['id']; ?>" data-list-search="<?php echo htmlspecialchars(implode(' ', [inquiry_reference_number((int)$inquiry['id']), (string)$inquiry['client_name'], $cardService, $otherDetails, $cardLocation]), ENT_QUOTES, 'UTF-8'); ?>">
                         <div class="inquiry-card__head shared-workflow-card__head">
                             <div class="inquiry-card__identity shared-workflow-card__identity">
                                 <?php if (!$isViewed): ?>
@@ -2949,7 +2940,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         <div class="inquiry-card__summary shared-workflow-card__summary">
                             <div class="inquiry-card__info shared-workflow-card__info">
                                 <span>Service</span>
-                                <strong><?php echo htmlspecialchars($cardService, ENT_QUOTES, 'UTF-8'); ?></strong>
+                                <strong<?php echo $isOtherService ? ' class="inquiry-card__service-preview"' : ''; ?>><?php echo htmlspecialchars($cardService, ENT_QUOTES, 'UTF-8'); ?></strong>
                             </div>
                             <div class="inquiry-card__info shared-workflow-card__info">
                                 <span>Location</span>
@@ -3028,12 +3019,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         $inquiryListUrl = $detailsReturnUrl !== ''
                             ? $detailsReturnUrl
                             : '/codesamplecaps/ADMIN/sidebar/inquiries/php/inquiries.php' . (!empty($inquiry['archived_at']) ? '?view=archive' : '');
-                        $projectDescription = trim((string)$inquiry['description']);
-                        $otherServiceDetails = '';
-                        if (preg_match('/(?:\r?\n){2}Other service details:\s*(.+)\z/is', $projectDescription, $otherServiceMatch)) {
-                            $otherServiceDetails = trim((string)$otherServiceMatch[1]);
-                            $projectDescription = trim(substr($projectDescription, 0, -strlen((string)$otherServiceMatch[0])));
-                        }
+                        [$projectDescription, $otherServiceDetails] = inquiry_service_description_parts((string)$inquiry['description']);
                         ?>
                         <div class="inquiry-modal<?php echo $isDetailsPage ? ' inquiry-modal--page' : ''; ?>" id="<?php echo $inquiryModalId; ?>" data-inquiry-id="<?php echo (int)$inquiry['id']; ?>" data-inspection-id="<?php echo (int)($latestInspection['id'] ?? 0); ?>" data-inspection-status="<?php echo htmlspecialchars((string)($latestInspection['status'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" data-inspection-submitted-at="<?php echo htmlspecialchars((string)($latestInspection['submitted_at'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" data-quotation-status="<?php echo htmlspecialchars($quotationStage, ENT_QUOTES, 'UTF-8'); ?>"<?php echo $isServerOpenedModal ? '' : ' hidden'; ?>>
                             <div class="inquiry-modal__panel" id="inquiryDetailsTop<?php echo (int)$inquiry['id']; ?>" role="<?php echo $isDetailsPage ? 'region' : 'dialog'; ?>" <?php echo $isDetailsPage ? '' : 'aria-modal="true"'; ?> aria-labelledby="inquiryModalTitle<?php echo (int)$inquiry['id']; ?>">
@@ -3159,7 +3145,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 <label>
                                                     <span>Service Category</span>
                                                     <select name="service_category" data-inquiry-service-category required>
-                                                        <?php foreach (['New Automation Installation', 'System Upgrade/Retrofitting', 'Preventive Maintenance', 'Emergency Troubleshooting', 'Other / Not sure yet'] as $service): ?>
+                                                        <?php foreach (inquiry_service_categories('Other / Not sure yet') as $service): ?>
                                                             <?php $selectedService = (string)$inquiry['service_category'] === 'Other Service' ? 'Other / Not sure yet' : (string)$inquiry['service_category']; ?>
                                                             <option value="<?php echo htmlspecialchars($service, ENT_QUOTES, 'UTF-8'); ?>"<?php echo $selectedService === $service ? ' selected' : ''; ?>><?php echo htmlspecialchars($service, ENT_QUOTES, 'UTF-8'); ?></option>
                                                         <?php endforeach; ?>

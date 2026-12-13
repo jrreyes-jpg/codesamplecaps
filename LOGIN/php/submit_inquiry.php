@@ -14,16 +14,11 @@ require_once __DIR__ . '/../../config/inquiry_contact_validation.php';
 require_once __DIR__ . '/../../config/inquiry_name_validation.php';
 require_once __DIR__ . '/../../config/inquiry_preferred_date.php';
 require_once __DIR__ . '/../../config/inquiry_budget.php';
+require_once __DIR__ . '/../../config/inquiry_service_categories.php';
 require_once __DIR__ . '/../../config/inquiry_email_verification.php';
 require_once __DIR__ . '/../../services/EmailService.php';
 
-$allowedCategories = [
-    'New Automation Installation',
-    'System Upgrade/Retrofitting',
-    'Preventive Maintenance',
-    'Emergency Troubleshooting',
-    'Other / Not sure yet',
-];
+$allowedCategories = inquiry_service_categories('Other / Not sure yet');
 
 function redirect_to_form(string $status): void
 {
@@ -161,7 +156,7 @@ if (
 
 if (
     $serviceCategory === 'Other / Not sure yet'
-    && ($otherServiceDetails === '' || !has_meaningful_letters($otherServiceDetails, 4))
+    && !inquiry_other_service_details_valid($otherServiceDetails)
 ) {
     $errors[] = 'other_service_details';
 }
@@ -184,7 +179,7 @@ if (!inquiry_email_is_verified('public_inquiry_email_verified', $email)) {
 }
 
 $companyName = $companyName !== '' ? $companyName : null;
-if ($otherServiceDetails !== '') {
+if ($serviceCategory === 'Other / Not sure yet' && $otherServiceDetails !== '') {
     $description .= "\n\nOther service details: " . $otherServiceDetails;
 }
 

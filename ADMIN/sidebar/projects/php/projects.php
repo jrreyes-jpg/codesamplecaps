@@ -3260,8 +3260,9 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/location-picker/js/location-selection.js?v=20261125-1',
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
     '/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261211-2',
+    '/codesamplecaps/SHARED/email-verification/js/email-verification.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-verification/js/email-verification.js') ?: 1)),
     '/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)),
-    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=20261211-3',
+    '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../js/projects.js') ?: 1)),
 ];
 
 include __DIR__ . '/../../../layout/header.php';

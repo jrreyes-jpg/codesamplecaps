@@ -252,6 +252,22 @@ class AuthService {
         ];
     }
 
+    // Linisin ang lumang records nang hindi naaapektuhan ang reset request.
+    try {
+        if (!$this->passwordResetAttemptRepo->deleteOlderThanDays(7)) {
+            error_log('Password reset attempt cleanup failed.');
+        }
+    } catch (Throwable $exception) {
+        error_log('Password reset attempt cleanup failed.');
+    }
+    try {
+        if (!$this->userRepo->deleteExpiredPasswordResetTokens()) {
+            error_log('Password reset token cleanup failed.');
+        }
+    } catch (Throwable $exception) {
+        error_log('Password reset token cleanup failed.');
+    }
+
     $emailAttempts = $this->passwordResetAttemptRepo
         ->countRecentByEmail($email, $windowMinutes);
 

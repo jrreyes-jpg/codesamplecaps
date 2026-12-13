@@ -577,7 +577,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
                     <select name="service_category" data-label="Service Category" required>
                         <option value="" selected disabled>Select service</option>
                         <?php foreach (inquiry_service_categories('Other / Not sure yet') as $service): ?>
-                            <option value="<?php echo htmlspecialchars($service, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($service, ENT_QUOTES, 'UTF-8'); ?></option>
+                            <option value="<?php echo htmlspecialchars($service, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($service === 'Other / Not sure yet' ? 'Other Service' : $service, ENT_QUOTES, 'UTF-8'); ?></option>
                         <?php endforeach; ?>
                     </select>
                     <small class="field-error"></small>

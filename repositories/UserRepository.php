@@ -48,6 +48,15 @@ class UserRepository {
         return $stmt->get_result()->fetch_assoc();
     }
 
+    public function deleteExpiredPasswordResetTokens(): bool {
+        return $this->conn->query(
+            "DELETE FROM password_reset_tokens
+             WHERE purpose = 'password_reset'
+               AND expires_at < DATE_SUB(NOW(), INTERVAL 1 DAY)
+             LIMIT 100"
+        ) === true;
+    }
+
     /**
      * Find user by reset token
      */

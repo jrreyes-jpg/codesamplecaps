@@ -20,6 +20,7 @@
 - Put schema changes in versioned files under `DB/migrations` (no runtime `CREATE`/`ALTER TABLE` in page files). Keep server/DB validation safe.
 
 ## Workflow & Response Format
+- Focus on the core capstone flow. If a proposed feature is not needed for that flow, say "No" clearly and keep the focus on the flow.
 - Read the applicable `AGENTS.md` instructions at the start of each user task before working.
 - Reply in short, simple Taglish.
 - State the exact small change before editing.

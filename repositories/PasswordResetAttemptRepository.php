@@ -84,7 +84,8 @@ class PasswordResetAttemptRepository
 
         $stmt = $this->conn->prepare(
             "DELETE FROM password_reset_attempts
-             WHERE attempted_at < DATE_SUB(NOW(), INTERVAL ? DAY)"
+             WHERE attempted_at < DATE_SUB(NOW(), INTERVAL ? DAY)
+             LIMIT 100"
         );
 
         $stmt->bind_param('i', $days);

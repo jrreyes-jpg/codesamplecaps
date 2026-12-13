@@ -123,6 +123,16 @@ function inquiry_otp_consume_rate_limit(
         } catch (mysqli_sql_exception $e) {
             error_log('Inquiry OTP rate-limit cleanup failed.');
         }
+        try {
+            $conn->query(
+                'DELETE FROM pending_service_inquiries
+                 WHERE verified_at IS NOT NULL
+                   AND verified_at < NOW() - INTERVAL 1 DAY
+                 LIMIT 100'
+            );
+        } catch (mysqli_sql_exception $e) {
+            error_log('Verified inquiry OTP cleanup failed.');
+        }
     }
 
     $status = inquiry_otp_rate_status($conn, $scopeType, $identity);

@@ -672,6 +672,7 @@ const initInquiryForm = () => {
         let otpExpiresAt = 0;
         let otpResendAt = 0;
         let otpLockedUntil = 0;
+        const otpEmailLocks = window.edgeEmailVerificationUI.createOtpLockTracker();
         let otpIsExpired = false;
         let otpWasSent = false;
         let otpTargetEmail = '';
@@ -1019,16 +1020,15 @@ const initInquiryForm = () => {
             window.clearInterval(otpClock);
             window.clearInterval(otpLockClock);
             otpLockedUntil = Date.now() + Math.max(1, Number(retryAfter) || 900) * 1000;
+            const lockedEmail = (emailInput?.value || '').trim().toLowerCase();
+            if (lockedEmail) otpEmailLocks.set(lockedEmail, otpLockedUntil);
             otpIsExpired = true;
             if (otpCodeInput) {
                 otpCodeInput.value = '';
                 otpCodeInput.disabled = true;
                 otpCodeInput.classList.remove('is-invalid');
             }
-            if (emailInput) {
-                emailInput.disabled = true;
-                emailInput.setAttribute('aria-disabled', 'true');
-            }
+            if (emailInput) emailInput.readOnly = false;
             if (otpVerifyButton) otpVerifyButton.disabled = true;
             if (otpVerifyButton) otpVerifyButton.textContent = 'Verify Code (Locked)';
             if (otpResendButton) {
@@ -1050,10 +1050,7 @@ const initInquiryForm = () => {
                     return;
                 }
                 window.clearInterval(otpLockClock);
-                if (emailInput) {
-                    emailInput.disabled = false;
-                    emailInput.removeAttribute('aria-disabled');
-                }
+                otpEmailLocks.clear(lockedEmail);
                 clearFieldError(emailInput);
                 updateEmailVerification();
                 if (otpResendButton) {
@@ -2155,6 +2152,10 @@ const restoreInquiryDraft = () => {
         });
 
         inquiryForm.querySelector('input[name="email"]')?.addEventListener('input', (event) => {
+            window.clearInterval(otpLockClock);
+            const currentEmail = event.currentTarget.value.trim().toLowerCase();
+            const savedLock = otpEmailLocks.get(currentEmail) || 0;
+            otpLockedUntil = savedLock > Date.now() ? savedLock : 0;
             contactCheckId++;
             contactCheckState = 'idle';
             contactCheckedEmail = '';
@@ -2172,6 +2173,9 @@ const restoreInquiryDraft = () => {
             contactNote = '';
             updateEmailVerification();
             resetFieldState(event.currentTarget);
+            if (otpLockedUntil > Date.now()) {
+                startOtpLockClock(Math.ceil((otpLockedUntil - Date.now()) / 1000));
+            }
             if (pendingEmailChanged) {
                 setFieldWarning(event.currentTarget, 'Email changed. Send a new verification code.');
             }
@@ -2287,6 +2291,8 @@ const restoreInquiryDraft = () => {
 
         const clearInquiryForm = () => {
             cancelPendingOtp();
+            window.clearInterval(otpLockClock);
+            otpLockedUntil = 0;
             window.clearTimeout(draftExpiryTimer);
             localStorage.removeItem(draftKey);
             inquiryForm.reset();

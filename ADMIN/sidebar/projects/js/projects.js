@@ -1618,6 +1618,7 @@ function initWalkInInquiryPanel() {
 
     if (!panel || !form) return;
 
+    const otpEmailLocks = window.edgeEmailVerificationUI.createOtpLockTracker();
     const validationTiming = window.EdgeValidationTiming;
     const markValidationTouched = function (field) {
         validationTiming?.mark(field);
@@ -2002,6 +2003,11 @@ function initWalkInInquiryPanel() {
     function syncVerifyEmailButton() {
         if (!sendOtpButton) return;
         const hasValidEmail = isValidInquiryEmail(emailAddress?.value);
+        if (Date.now() < otpLockedUntil) {
+            sendOtpButton.disabled = true;
+            sendOtpButton.textContent = `Locked (${formatOtpTime(Math.ceil((otpLockedUntil - Date.now()) / 1000))})`;
+            return;
+        }
         sendOtpButton.disabled = Date.now() < otpLockedUntil
             || (!emailIsVerified && (!hasValidEmail || !contactCanVerifyEmail));
         sendOtpButton.textContent = emailIsVerified
@@ -2144,6 +2150,9 @@ function initWalkInInquiryPanel() {
         window.clearInterval(otpClock);
         window.clearInterval(otpLockClock);
         otpLockedUntil = Date.now() + Math.max(1, Number(retryAfter) || 900) * 1000;
+        const lockedEmail = String(emailAddress?.value || '').trim().toLowerCase();
+        otpEmailLocks.set(lockedEmail, otpLockedUntil);
+        if (emailAddress) emailAddress.readOnly = false;
         if (otpCode) {
             otpCode.value = '';
             otpCode.disabled = true;
@@ -2169,6 +2178,7 @@ function initWalkInInquiryPanel() {
                 return;
             }
             window.clearInterval(otpLockClock);
+            otpEmailLocks.clear(lockedEmail);
             validateEmail();
             emailOtpWasSent = false;
             syncVerifyEmailButton();
@@ -2858,6 +2868,8 @@ function initWalkInInquiryPanel() {
 
     function clearForm() {
         cancelPendingOtp();
+        window.clearInterval(otpLockClock);
+        otpLockedUntil = 0;
         form.reset();
         keepContactPrefix();
         syncWalkInSaveAction();
@@ -3044,6 +3056,8 @@ function initWalkInInquiryPanel() {
         }
     });
     emailAddress?.addEventListener('input', function () {
+        window.clearInterval(otpLockClock);
+        otpLockedUntil = otpEmailLocks.get(emailAddress.value);
         contactCheckId++;
         const pendingEmailChanged = otpTargetEmail
             && emailAddress.value.trim().toLowerCase() !== otpTargetEmail;
@@ -3056,6 +3070,9 @@ function initWalkInInquiryPanel() {
         otpResendAt = 0;
         setEmailVerified(false);
         resetValidation(emailAddress, emailError);
+        if (otpLockedUntil > Date.now()) {
+            startOtpLockClock(Math.ceil((otpLockedUntil - Date.now()) / 1000));
+        }
         if (pendingEmailChanged) {
             setEmailWarning('Email changed. Send a new verification code.');
         }

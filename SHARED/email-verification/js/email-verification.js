@@ -51,5 +51,26 @@
         return format.test(email) && !commonTypos.has(domain);
     }
 
-    window.edgeEmailVerificationUI = { setState, clearAndFocus, isValidEmail };
+    function createOtpLockTracker() {
+        const locks = new Map();
+        const key = (email) => String(email || '').trim().toLowerCase();
+        return {
+            set(email, until) {
+                const normalized = key(email);
+                if (normalized) locks.set(normalized, until);
+            },
+            get(email) {
+                const normalized = key(email);
+                const until = locks.get(normalized) || 0;
+                if (until <= Date.now()) {
+                    locks.delete(normalized);
+                    return 0;
+                }
+                return until;
+            },
+            clear(email) { locks.delete(key(email)); },
+        };
+    }
+
+    window.edgeEmailVerificationUI = { setState, clearAndFocus, isValidEmail, createOtpLockTracker };
 }());

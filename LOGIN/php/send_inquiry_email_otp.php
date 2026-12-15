@@ -33,7 +33,7 @@ if ($token === '' || empty($_SESSION['inquiry_form_token']) || !hash_equals((str
 if (!inquiry_email_is_valid_format($email)) {
     inquiry_otp_json(['success' => false, 'message' => inquiry_email_invalid_message()], 422);
 }
-$contactValidation = inquiry_contact_validation_result($conn, $name, $email, $phone);
+$contactValidation = inquiry_contact_validation_result($conn, $name, $email, $phone, false, true);
 if (empty($contactValidation['valid'])) {
     inquiry_otp_json([
         'success' => false,

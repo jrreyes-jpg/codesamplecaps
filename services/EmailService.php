@@ -357,6 +357,32 @@ class EmailService {
         }
     }
 
+    public function sendInquiryClosedNotification(string $recipientEmail, string $recipientName, int $inquiryId, string $reason): bool {
+        try {
+            if ($this->error !== '') return false;
+            $name = $recipientName !== '' ? $recipientName : 'Client';
+            $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+            $safeReason = nl2br(htmlspecialchars($reason, ENT_QUOTES, 'UTF-8'));
+            $reference = inquiry_reference_number($inquiryId);
+            $safeReference = htmlspecialchars($reference, ENT_QUOTES, 'UTF-8');
+            $safeContactNumber = htmlspecialchars(self::COMPANY_CONTACT_NUMBER, ENT_QUOTES, 'UTF-8');
+            $safeContactEmail = htmlspecialchars(self::COMPANY_CONTACT_EMAIL, ENT_QUOTES, 'UTF-8');
+            $this->mailer->clearAddresses();
+            $this->mailer->clearAttachments();
+            $this->mailer->addAddress($recipientEmail);
+            $this->mailer->isHTML(true);
+            $this->mailer->Subject = 'Inquiry Update - Edge Automation';
+            $this->mailer->Body = "<div style='font-family:Arial,sans-serif;line-height:1.5'><p>Hello {$safeName},</p><p>Thank you for your inquiry. We're writing to let you know that your inquiry ({$safeReference}) has been closed.</p><p><strong>Reason:</strong> {$safeReason}</p><p>If you have questions, please contact us at {$safeContactNumber} or {$safeContactEmail}.</p><p>Thank you,<br>Edge Automation</p></div>";
+            $this->mailer->AltBody = "Hello {$name},\n\nThank you for your inquiry. We're writing to let you know that your inquiry ({$reference}) has been closed.\n\nReason: {$reason}\n\nIf you have questions, please contact us at " . self::COMPANY_CONTACT_NUMBER . ' or ' . self::COMPANY_CONTACT_EMAIL . ".\n\nThank you,\nEdge Automation";
+            $this->mailer->send();
+            return true;
+        } catch (Exception $exception) {
+            error_log('Inquiry close email failed: ' . $exception->getMessage());
+            $this->error = 'Email service cannot send right now.';
+            return false;
+        }
+    }
+
     public function sendEngineerPasswordOtp(string $recipientEmail, string $recipientName, string $otp, int $expiryMinutes = 10): bool {
         try {
             if ($this->error !== '') {

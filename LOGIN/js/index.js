@@ -53,6 +53,8 @@ const showNotification = (message, type = 'info') => {
 const inquiryFormReturnStatuses = new Set([
     'invalid',
     'account_email_exists',
+    'active_inquiry_exists',
+    'inquiry_daily_limit',
     'email_error',
     'email_not_verified',
     'expired',
@@ -154,6 +156,7 @@ const initInquiryStatusToast = () => {
         email_not_verified: ['Please verify your email before submitting.', 'error'],
         account_email_exists: ['This email is already registered. Please use another email.', 'error'],
         active_inquiry_exists: ["You already have an active inquiry. Please wait for our team's update.", 'error'],
+        inquiry_daily_limit: ['You have reached the online inquiry limit. Please try again later.', 'error'],
         expired: ['The verification code expired. Please submit the inquiry again.', 'error'],
     };
     const [message, type] = messages[status] || ['Sorry, the inquiry service had a problem. Please try again later.', 'error'];
@@ -756,7 +759,7 @@ const initInquiryForm = () => {
             }
 
             if (!result.valid) {
-                contactCheckState = ['active_inquiry_exists', 'account_email_exists', 'invalid_email'].includes(result.status) ? 'blocked' : 'failed';
+                contactCheckState = ['active_inquiry_exists', 'account_email_exists', 'invalid_email', 'inquiry_daily_limit'].includes(result.status) ? 'blocked' : 'failed';
                 const error = result.message || 'Invalid client details.';
                 contactCheckMessage = error;
                 clearFieldError(clientNameInput);

@@ -169,13 +169,16 @@ if ($errors !== []) {
     redirect_to_form('invalid');
 }
 
-$contactValidation = inquiry_contact_validation_result($conn, $clientName, $email, $contactNo);
-if (!$contactValidation['valid']) {
-    redirect_to_form((string)$contactValidation['status']);
-}
-
 if (!inquiry_email_is_verified('public_inquiry_email_verified', $email)) {
     redirect_to_form('email_not_verified');
+}
+
+$onlineInquiryLock = inquiry_contact_lock_online_email($conn, $email);
+if ($onlineInquiryLock === null) redirect_to_form('server_error');
+$contactValidation = inquiry_contact_validation_result($conn, $clientName, $email, $contactNo, false, true);
+if (!$contactValidation['valid']) {
+    inquiry_contact_unlock_online_email($conn, $onlineInquiryLock);
+    redirect_to_form((string)$contactValidation['status']);
 }
 
 $companyName = $companyName !== '' ? $companyName : null;
@@ -202,6 +205,7 @@ $stmt = $hasEstimatedBudget
     );
 if (!$stmt) {
     $conn->rollback();
+    inquiry_contact_unlock_online_email($conn, $onlineInquiryLock);
     redirect_to_form('server_error');
 }
 
@@ -240,14 +244,17 @@ if ($hasEstimatedBudget) {
 }
 if (!$stmt->execute()) {
     $conn->rollback();
+    inquiry_contact_unlock_online_email($conn, $onlineInquiryLock);
     redirect_to_form('server_error');
 }
 $inquiryId = (int)$stmt->insert_id;
 try {
     inquiry_name_store_parts($conn, $inquiryId, $nameParts);
     $conn->commit();
+    inquiry_contact_unlock_online_email($conn, $onlineInquiryLock);
 } catch (Throwable $exception) {
     $conn->rollback();
+    inquiry_contact_unlock_online_email($conn, $onlineInquiryLock);
     error_log('Inquiry name save failed: ' . $exception->getMessage());
     redirect_to_form('server_error');
 }

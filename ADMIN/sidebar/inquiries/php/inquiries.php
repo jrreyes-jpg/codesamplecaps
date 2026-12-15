@@ -44,6 +44,31 @@ function inquiry_center_has_table(mysqli $conn, string $tableName): bool
     return (bool)($result && $result->fetch_assoc());
 }
 
+function inquiry_center_close_email_ready(mysqli $conn): bool
+{
+    $result = $conn->query("SHOW COLUMNS FROM service_inquiries LIKE 'close_email_status'");
+    return $result && $result->num_rows > 0;
+}
+
+function inquiry_center_send_close_email(mysqli $conn, int $inquiryId): bool
+{
+    $stmt = $conn->prepare('SELECT client_name, email, archive_reason FROM service_inquiries WHERE id = ? AND archived_at IS NOT NULL AND close_email_status = ?');
+    $sending = 'sending';
+    $stmt->bind_param('is', $inquiryId, $sending);
+    $stmt->execute();
+    $inquiry = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$inquiry) return false;
+    $sent = filter_var($inquiry['email'], FILTER_VALIDATE_EMAIL)
+        && (new EmailService())->sendInquiryClosedNotification((string)$inquiry['email'], (string)$inquiry['client_name'], $inquiryId, (string)$inquiry['archive_reason']);
+    $status = $sent ? 'sent' : 'failed';
+    $update = $conn->prepare('UPDATE service_inquiries SET close_email_status = ? WHERE id = ? AND archived_at IS NOT NULL AND close_email_status = ?');
+    $update->bind_param('sis', $status, $inquiryId, $sending);
+    $update->execute();
+    $update->close();
+    return (bool)$sent;
+}
+
 function inquiry_center_format_datetime(?string $dateTime): string
 {
     $timestamp = $dateTime ? strtotime($dateTime) : false;
@@ -862,11 +887,12 @@ if ($openedInquiryId > 0 && inquiry_center_has_table($conn, 'service_inquiries')
     unset($_SESSION['super_admin_sidebar_notification_data']);
 }
 
+$closeEmailReady = inquiry_center_close_email_ready($conn);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!inquiry_center_is_valid_csrf($_POST['csrf_token'] ?? null)) {
         $error = 'Invalid request. Please try again.';
     } elseif (
-        !in_array((string)($_POST['action'] ?? ''), ['restore_inquiry', 'archive_inquiry'], true)
+        !in_array((string)($_POST['action'] ?? ''), ['restore_inquiry', 'archive_inquiry', 'retry_close_email'], true)
         && inquiry_center_is_archived($conn, (int)($_POST['inquiry_id'] ?? 0))
     ) {
         $error = 'This inquiry is archived. Restore it before making changes.';
@@ -878,7 +904,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $restoreStmt = $conn->prepare(
                 'UPDATE service_inquiries
-                 SET archived_at = NULL, archived_by = NULL, archive_reason = NULL
+                 SET archived_at = NULL, archived_by = NULL, archive_reason = NULL' . ($closeEmailReady ? ', close_email_status = NULL' : '') . '
                  WHERE id = ? AND archived_at IS NOT NULL'
             );
 
@@ -902,11 +928,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         }
+    } elseif (($_POST['action'] ?? '') === 'retry_close_email') {
+        $inquiryId = (int)($_POST['inquiry_id'] ?? 0);
+        if (!$closeEmailReady || $inquiryId <= 0) {
+            $error = 'Close email setup is not ready.';
+        } else {
+            $claim = $conn->prepare("UPDATE service_inquiries SET close_email_status = 'sending' WHERE id = ? AND archived_at IS NOT NULL AND close_email_status = 'failed'");
+            $claim->bind_param('i', $inquiryId);
+            $claim->execute();
+            $claimed = $claim->affected_rows === 1;
+            $claim->close();
+            if (!$claimed) {
+                $error = 'This email is not available for retry.';
+            } else {
+                $sent = inquiry_center_send_close_email($conn, $inquiryId);
+                inquiry_center_redirect('archive', $sent ? 'Email was accepted by the mail service. Delivery is not guaranteed.' : 'Email could not be sent. Please try again.');
+            }
+        }
     } elseif (($_POST['action'] ?? '') === 'archive_inquiry') {
         $inquiryId = (int)($_POST['inquiry_id'] ?? 0);
         $archiveReason = trim((string)($_POST['archive_reason'] ?? ''));
         $archiveReasonOther = trim((string)($_POST['archive_reason_other'] ?? ''));
-        $contactRecorded = (string)($_POST['contact_recorded'] ?? '') === '1';
         $archiveReasons = [
             'Duplicate inquiry',
             'Client cancelled',
@@ -920,28 +962,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!in_array($archiveReason, $archiveReasons, true)) {
             $archiveReason = '';
         }
-        $hasManualArchiveNote = $archiveReasonOther !== '';
-        if ($archiveReason === 'Other' || $hasManualArchiveNote) {
+        if ($archiveReason === 'Other') {
             $compactOtherReason = preg_replace('/\s+/u', '', $archiveReasonOther) ?? '';
             if (mb_strlen($compactOtherReason, 'UTF-8') < 5 || preg_match('/\p{L}/u', $archiveReasonOther) !== 1) {
                 $archiveReason = '';
                 $error = 'Enter a clear manual reason with at least 5 characters.';
-            } elseif ($archiveReason === 'Other') {
-                $archiveReason = $archiveReasonOther;
             } else {
-                $archiveReason .= ' - ' . $archiveReasonOther;
+                $archiveReason = $archiveReasonOther;
             }
         }
 
-        if ($error === '' && !$contactRecorded) {
-            $error = 'Confirm that the client contact or contact attempt was recorded.';
+        if ($error === '' && !$closeEmailReady) {
+            $error = 'Close email setup is not ready. Apply the inquiry close email migration first.';
         } elseif ($error === '' && ($inquiryId <= 0 || $archiveReason === '')) {
             $error = 'Please add archive reason.';
         } elseif ($error === '') {
             $archiveStmt = $conn->prepare(
-                'UPDATE service_inquiries
-                 SET archived_at = NOW(), archived_by = ?, archive_reason = ?
-                 WHERE id = ? AND archived_at IS NULL'
+                "UPDATE service_inquiries
+                 SET archived_at = NOW(), archived_by = ?, archive_reason = ?, close_email_status = 'sending'
+                 WHERE id = ? AND archived_at IS NULL"
             );
 
             if (!$archiveStmt) {
@@ -949,7 +988,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $archivedBy = (int)($_SESSION['user_id'] ?? 0);
                 $archiveStmt->bind_param('isi', $archivedBy, $archiveReason, $inquiryId);
-                if ($archiveStmt->execute()) {
+                if ($archiveStmt->execute() && $archiveStmt->affected_rows === 1) {
                     audit_log_event(
                         $conn,
                         $archivedBy,
@@ -959,7 +998,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         null,
                         ['archive_reason' => $archiveReason]
                     );
-                    inquiry_center_redirect_back('Inquiry closed and archived.');
+                    $sent = inquiry_center_send_close_email($conn, $inquiryId);
+                    inquiry_center_redirect('archive', $sent ? 'Inquiry closed. Email accepted by the mail service; delivery is not guaranteed.' : 'Inquiry closed, but the email could not be sent. Retry from Archived.');
                 } else {
                     $error = 'Failed to close inquiry.';
                 }
@@ -2337,7 +2377,7 @@ if (inquiry_center_has_table($conn, 'service_inquiries')) {
                    province, city_municipality, barangay, service_category, ' . $budgetSelect . ', description, preferred_inspection_date,
                    ' . $preferredTimeSelect . ',
                    ' . $sourceSelect . ',
-                   status, admin_notes, client_review_reason, reviewed_at, viewed_at, archived_at, archive_reason, created_at
+                   status, admin_notes, client_review_reason, reviewed_at, viewed_at, archived_at, archive_reason, ' . ($closeEmailReady ? 'close_email_status' : 'NULL AS close_email_status') . ', created_at
             FROM service_inquiries';
     if (!empty($where)) {
         $sql .= ' WHERE ' . implode(' AND ', $where);
@@ -2674,7 +2714,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-validation/js/validation-timing.js') ?: 1)),
     '/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261213-1',
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
-    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=20261206-2',
+    '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../js/inquiries.js') ?: 1)),
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
     '/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)),
     '/codesamplecaps/ADMIN/sidebar/projects/js/projects.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../projects/js/projects.js') ?: 1)),
@@ -3056,6 +3096,9 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                             <strong>Archived</strong>
                                             <span><?php echo htmlspecialchars(inquiry_center_format_datetime($inquiry['archived_at'] ?? null), ENT_QUOTES, 'UTF-8'); ?></span>
                                             <span>Reason: <?php echo htmlspecialchars((string)($inquiry['archive_reason'] ?: 'No reason'), ENT_QUOTES, 'UTF-8'); ?></span>
+                                            <?php if (!empty($inquiry['close_email_status'])): ?>
+                                                <span>Email: <?php echo $inquiry['close_email_status'] === 'sent' ? 'Accepted by mail service (delivery not guaranteed)' : ($inquiry['close_email_status'] === 'failed' ? 'Failed to send' : 'Sending'); ?></span>
+                                            <?php endif; ?>
                                         </div>
                                     <?php endif; ?>
                                     <div class="inquiry-modal__tools">
@@ -3065,6 +3108,14 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 <?php if ($isDetailsPage): ?><span>Close Inquiry</span><?php endif; ?>
                                             </button>
                                         <?php elseif (!empty($inquiry['archived_at'])): ?>
+                                            <?php if (($inquiry['close_email_status'] ?? '') === 'failed'): ?>
+                                            <form method="POST">
+                                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                                                <input type="hidden" name="action" value="retry_close_email">
+                                                <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">
+                                                <button type="submit" class="btn-secondary">Retry email</button>
+                                            </form>
+                                            <?php endif; ?>
                                             <form method="POST" class="inquiry-restore-form">
                                                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                                 <input type="hidden" name="action" value="restore_inquiry">
@@ -3826,7 +3877,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         <input type="hidden" name="action" value="archive_inquiry">
                                         <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">
                                         <input type="hidden" name="return_url" value="<?php echo htmlspecialchars((string)($_SERVER['REQUEST_URI'] ?? '/codesamplecaps/ADMIN/sidebar/inquiries/php/inquiries.php'), ENT_QUOTES, 'UTF-8'); ?>">
-                                        <p class="inquiry-archive-guidance">This inquiry will move to the Archived list.</p>
+                                        <p class="inquiry-archive-guidance">The reason will be emailed to the client.</p>
                                         <label>
                                             <span>Close Reason</span>
                                             <select name="archive_reason" required>
@@ -3841,13 +3892,9 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 <option value="Other">Other reason</option>
                                             </select>
                                         </label>
-                                        <label data-archive-manual-reason>
-                                            <span data-archive-manual-label>Additional Notes (Optional) <b class="archive-other-required" data-archive-other-required hidden>*</b></span>
-                                            <textarea name="archive_reason_other" rows="2" placeholder="Add custom reason or extra note"></textarea>
-                                        </label>
-                                        <label class="inquiry-close-confirmation">
-                                            <input type="checkbox" name="contact_recorded" value="1" required>
-                                            <span>I confirm that the Client was contacted or a contact attempt was made.</span>
+                                        <label data-archive-manual-reason hidden>
+                                            <span>Other Reason <b>*</b></span>
+                                            <textarea name="archive_reason_other" rows="2" placeholder="Enter a reason for the client" disabled></textarea>
                                         </label>
                                         <div class="inquiry-review-actions">
                                             <button type="button" class="btn-secondary" data-archive-modal-close>Cancel</button>

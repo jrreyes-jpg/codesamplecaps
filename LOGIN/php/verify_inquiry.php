@@ -208,8 +208,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $requestAction === 'resend') {
             verify_inquiry_redirect_home('invalid');
         }
 
-        $contactValidation = inquiry_contact_validation_result($conn, $clientName, $email, $contactNo);
+        $onlineInquiryLock = inquiry_contact_lock_online_email($conn, $email);
+        if ($onlineInquiryLock === null) verify_inquiry_redirect_home('server_error');
+        $contactValidation = inquiry_contact_validation_result($conn, $clientName, $email, $contactNo, false, true);
         if (!$contactValidation['valid']) {
+            inquiry_contact_unlock_online_email($conn, $onlineInquiryLock);
             verify_inquiry_redirect_home((string)$contactValidation['status']);
         }
 
@@ -238,6 +241,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $requestAction === 'resend') {
 
         if ($insert->execute()) {
             $inquiryId = (int)$conn->insert_id;
+            inquiry_contact_unlock_online_email($conn, $onlineInquiryLock);
             $pendingId = (int)$pending['id'];
             $done = $conn->prepare('UPDATE pending_service_inquiries SET verified_at = NOW() WHERE id = ?');
             $done->bind_param('i', $pendingId);
@@ -255,6 +259,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $requestAction === 'resend') {
             verify_inquiry_redirect_home('success');
         }
 
+        inquiry_contact_unlock_online_email($conn, $onlineInquiryLock);
         verify_inquiry_redirect_verify($token, 'save_failed');
     }
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {

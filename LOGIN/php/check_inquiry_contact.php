@@ -47,7 +47,7 @@ if (!inquiry_email_is_valid_format($email)) {
     exit;
 }
 
-$result = inquiry_contact_validation_result($conn, $name, $email, (string)($_POST['contact_no'] ?? ''));
+$result = inquiry_contact_validation_result($conn, $name, $email, (string)($_POST['contact_no'] ?? ''), false, true);
 $valid = (bool)($result['valid'] ?? false);
 
 echo json_encode([

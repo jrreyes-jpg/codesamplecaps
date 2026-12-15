@@ -1738,8 +1738,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const reasonSelect = form.querySelector('select[name="archive_reason"]');
         const manualReason = form.querySelector('textarea[name="archive_reason_other"]');
-        const manualReasonMark = form.querySelector('[data-archive-other-required]');
-        const manualReasonLabel = form.querySelector('[data-archive-manual-label]');
+        const manualReasonHolder = form.querySelector('[data-archive-manual-reason]');
 
         const syncArchiveReasonRequirement = function () {
             if (!reasonSelect || !manualReason) {
@@ -1748,14 +1747,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const isOther = reasonSelect.value === 'Other';
             manualReason.required = isOther;
-            if (manualReasonLabel) {
-                manualReasonLabel.childNodes[0].nodeValue = isOther
-                    ? 'Manual Reason / Notes '
-                    : 'Additional Notes (Optional) ';
-            }
-            if (manualReasonMark) {
-                manualReasonMark.hidden = !isOther;
-            }
+            manualReason.disabled = !isOther;
+            if (manualReasonHolder) manualReasonHolder.hidden = !isOther;
             if (!isOther) {
                 manualReason.classList.remove('is-invalid');
                 manualReason.setCustomValidity('');
@@ -1782,8 +1775,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const compactOtherReason = manualReason?.value.replace(/\s+/g, '') || '';
             const hasOtherLetter = /[A-Za-z]/.test(manualReason?.value || '');
             const manualNoteIsRequired = reasonSelect?.value === 'Other';
-            const manualNoteHasText = manualReason?.value.trim() !== '';
-            if ((manualNoteIsRequired || manualNoteHasText) && (!hasOtherLetter || compactOtherReason.length < 5)) {
+            if (manualNoteIsRequired && (!hasOtherLetter || compactOtherReason.length < 5)) {
                 event.preventDefault();
                 manualReason.setCustomValidity('Enter a clear manual reason with at least 5 characters.');
                 manualReason.reportValidity();
@@ -1796,6 +1788,17 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             if (form.dataset.confirmed === '1') {
+                if (form.dataset.submitting === '1') {
+                    event.preventDefault();
+                    return;
+                }
+                form.dataset.submitting = '1';
+                form.setAttribute('aria-busy', 'true');
+                form.querySelectorAll('button').forEach(function (button) { button.disabled = true; });
+                window.edgeActionLoading?.show({
+                    title: 'Closing inquiry...',
+                    message: 'Please wait while we process the request.',
+                });
                 return;
             }
 
@@ -1809,6 +1812,17 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     bindInquiryArchiveForms(document);
+
+    window.addEventListener('pageshow', function (event) {
+        if (!event.persisted) return;
+        document.querySelectorAll('.inquiry-archive-form[data-submitting="1"]').forEach(function (form) {
+            delete form.dataset.submitting;
+            delete form.dataset.confirmed;
+            form.removeAttribute('aria-busy');
+            form.querySelectorAll('button').forEach(function (button) { button.disabled = false; });
+            window.edgeActionLoading?.hide();
+        });
+    });
 
     document.querySelectorAll('.inquiry-restore-form').forEach(function (form) {
         form.addEventListener('submit', function (event) {

@@ -4867,19 +4867,18 @@ body.inquiry-modal-open {
 
 .inquiry-archive-guidance {
     margin: 0;
-    padding: 10px 12px;
-    border: 1px solid #fed7aa;
-    border-radius: 10px;
-    background: #fff7ed;
-    color: #9a3412;
-    font-size: 0.86rem;
-    font-weight: 700;
+    color: #475569;
+    font-size: 0.82rem;
     line-height: 1.4;
 }
 
 .inquiry-archive-form label {
     display: grid;
     gap: 7px;
+}
+
+.inquiry-archive-form label[hidden] {
+    display: none;
 }
 
 .inquiry-archive-form textarea {

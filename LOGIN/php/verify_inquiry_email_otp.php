@@ -54,7 +54,7 @@ if ($submittedEmail === '' || !hash_equals($email, $submittedEmail)) {
     inquiry_verify_json(['success' => false, 'message' => 'Email changed. Send a new verification code.'], 422);
 }
 
-$contactValidation = inquiry_contact_validation_result($conn, 'Client', $email, '');
+$contactValidation = inquiry_contact_validation_result($conn, 'Client', $email, '', false, true);
 if (empty($contactValidation['valid'])) {
     inquiry_verify_json([
         'success' => false,

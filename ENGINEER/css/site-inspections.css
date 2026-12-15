@@ -708,6 +708,28 @@
     background: rgba(255, 255, 255, 0.72);
 }
 
+.inspection-section-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0;
+    padding: 11px;
+    color: #166534;
+    font-size: 0.86rem;
+    font-weight: 900;
+}
+
+.inspection-section-title span {
+    color: #64748b;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.inspection-submitted-costs > .inspection-initial-quotation__table-wrap {
+    margin: 0 11px 11px;
+}
+
 .inspection-disclosure summary span {
     grid-column: 2;
     color: #64748b;
@@ -1691,17 +1713,6 @@ body.inspection-modal-open {
     color: #64748b;
 }
 
-.inspection-material-notes > summary {
-    color: #166534;
-    font-size: 0.75rem;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.inspection-material-notes[open] > summary {
-    margin-bottom: 6px;
-}
-
 .inspection-evidence figure {
     display: grid;
     gap: 4px;
@@ -1805,6 +1816,20 @@ body.inspection-modal-open {
 
 .costing-row.shared-material-cost-row {
     gap: 8px;
+}
+
+@media (min-width: 1201px) {
+    .costing-row.shared-material-cost-row {
+        grid-template-columns: minmax(150px, 1.2fr) minmax(150px, 1.2fr) minmax(65px, .45fr) minmax(85px, .55fr) minmax(135px, .85fr) minmax(140px, 1fr) minmax(90px, .55fr);
+    }
+
+    .costing-row.shared-material-cost-row > .shared-material-cost-row__notes {
+        grid-column: 6;
+    }
+
+    .costing-row.shared-material-cost-row > .shared-material-cost-row__remove {
+        grid-column: 7;
+    }
 }
 
 .costing-row__number {

@@ -989,11 +989,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $error = 'Choose Use from stock or Keep as Non-stock.';
                         break;
                     }
-                    $itemNotes = preg_replace('/\s+/u', ' ', $itemNotes) ?? $itemNotes;
-                    if (mb_strlen($itemNotes) < 5 || mb_strlen($itemNotes) > 200 || preg_match('/\p{L}/u', $itemNotes) !== 1) {
-                        $error = 'Enter a short reason for keeping this as Non-stock.';
-                        break;
-                    }
                 }
 
             }
@@ -2169,8 +2164,8 @@ require __DIR__ . '/../layout/header.php';
                             <?php endif; ?>
 
                             <?php if ($canEditCosting || trim((string)($inspection['risk_notes'] ?? '')) !== '' || trim((string)($inspection['client_requests'] ?? '')) !== ''): ?>
-                            <details class="inspection-disclosure inspection-disclosure--notes">
-                                <summary>Additional Notes (Optional)</summary>
+                            <section class="inspection-disclosure inspection-disclosure--notes">
+                                <h3 class="inspection-section-title">Additional Notes (Optional)</h3>
                                 <div class="inspection-costing-notes inspection-costing-notes--optional">
                                     <?php if ($canEditCosting || trim((string)($inspection['risk_notes'] ?? '')) !== ''): ?>
                                     <label>
@@ -2185,12 +2180,12 @@ require __DIR__ . '/../layout/header.php';
                                     </label>
                                     <?php endif; ?>
                                 </div>
-                            </details>
+                            </section>
                             <?php endif; ?>
 
                             <?php if ($isSubmittedToAdmin): ?>
-                            <details class="inspection-disclosure inspection-initial-quotation inspection-submitted-costs" open>
-                                <summary>Cost Estimate <span>Read-only submitted costs</span></summary>
+                            <section class="inspection-disclosure inspection-initial-quotation inspection-submitted-costs">
+                                <h3 class="inspection-section-title">Cost Estimate <span>Read-only submitted costs</span></h3>
                                 <div class="inspection-initial-quotation__table-wrap">
                                     <table>
                                         <thead><tr><th>Type</th><th>Item</th><th>Qty</th><th>Unit</th><th>Unit Cost</th><th>Total</th></tr></thead>
@@ -2233,10 +2228,10 @@ require __DIR__ . '/../layout/header.php';
                                         </tfoot>
                                     </table>
                                 </div>
-                            </details>
+                            </section>
                             <?php else: ?>
-                            <details class="inspection-disclosure" open>
-                                <summary>Cost Estimate</summary>
+                            <section class="inspection-disclosure">
+                                <h3 class="inspection-section-title">Cost Estimate</h3>
                             <div class="costing-rows" data-costing-rows>
                                 <?php foreach ($materialCostItems as $itemIndex => $item): ?>
                                     <?php
@@ -2300,13 +2295,6 @@ require __DIR__ . '/../layout/header.php';
                                                     <button type="button" data-keep-non-stock>Keep as Non-stock</button>
                                                 </span>
                                             </span>
-                                            <details class="inspection-material-notes" data-material-notes<?php echo trim((string)($item['notes'] ?? '')) !== '' ? ' open' : ''; ?>>
-                                            <summary>+ Add Notes</summary>
-                                            <label class="shared-material-cost-row__notes">
-                                                <span data-material-notes-label>Notes (Optional)</span>
-                                                <input type="text" name="notes[]" maxlength="200" placeholder="Add a note if needed" value="<?php echo htmlspecialchars((string)($item['notes'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" <?php echo $materialDetailsDisabled; ?>>
-                                            </label>
-                                            </details>
                                         </div>
                                         <label class="shared-material-cost-row__quantity">
                                             <span>Qty <b aria-hidden="true">*</b></span>
@@ -2327,14 +2315,12 @@ require __DIR__ . '/../layout/header.php';
                                             <span>Estimated Unit Cost (PHP) <b aria-hidden="true">*</b></span>
                                             <input type="text" name="unit_cost[]" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="0.00" value="<?php echo $isBlankMaterialRow || $unitCostValue === '' ? '' : htmlspecialchars(inquiry_quote_editable_unit_cost($unitCostValue), ENT_QUOTES, 'UTF-8'); ?>" data-costing-decimal required <?php echo $materialDetailsDisabled; ?>>
                                         </label>
+                                        <label class="shared-material-cost-row__notes">
+                                            <span>Notes (Optional)</span>
+                                            <input type="text" name="notes[]" maxlength="200" placeholder="Add a note" value="<?php echo htmlspecialchars((string)($item['notes'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" <?php echo $materialDetailsDisabled; ?>>
+                                        </label>
                                         <?php if ($canEditCosting): ?>
                                             <button type="button" class="btn-remove-row shared-material-cost-row__remove" data-remove-costing-row>Remove</button>
-                                        <?php endif; ?>
-                                        <?php if (!$canEditCosting && trim((string)($item['notes'] ?? '')) !== ''): ?>
-                                            <label>
-                                                <span>Notes</span>
-                                                <span class="costing-readonly-value"><?php echo htmlspecialchars((string)$item['notes'], ENT_QUOTES, 'UTF-8'); ?></span>
-                                            </label>
                                         <?php endif; ?>
                                     </div>
                                 <?php endforeach; ?>
@@ -2371,7 +2357,7 @@ require __DIR__ . '/../layout/header.php';
                                     </label>
                                 <?php endforeach; ?>
                             </div>
-                            </details>
+                            </section>
 
                             <div class="inspection-costing-summary" aria-label="Estimated costing summary">
                                 <?php foreach (inquiry_quote_item_type_options() as $typeValue => $typeLabel): ?>

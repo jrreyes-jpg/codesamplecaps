@@ -320,6 +320,8 @@ document.addEventListener('DOMContentLoaded', function () {
             ? ''
             : window.SharedCostingValues.editableUnitCost(data.unit_cost);
         row.querySelector('input[name="notes[]"]').value = data.notes || '';
+        const notesSection = row.querySelector('[data-material-notes]');
+        if (notesSection) notesSection.open = Boolean(String(data.notes || '').trim());
         const nonStockChoice = row.querySelector('[data-non-stock-choice]');
         if (nonStockChoice) nonStockChoice.value = data.non_stock_choice || '';
     };
@@ -608,6 +610,8 @@ document.addEventListener('DOMContentLoaded', function () {
         row.querySelector('select[name="unit[]"]').selectedIndex = 0;
         row.querySelector('input[name="unit_cost[]"]').value = '';
         row.querySelector('input[name="notes[]"]').value = '';
+        const materialNotes = row.querySelector('[data-material-notes]');
+        if (materialNotes) materialNotes.open = false;
         row.querySelectorAll('.costing-field-error').forEach((error) => error.remove());
         row.querySelectorAll('.is-invalid').forEach((field) => field.classList.remove('is-invalid'));
         row.querySelectorAll('.is-valid').forEach((field) => field.classList.remove('is-valid'));
@@ -742,6 +746,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const field = row.querySelector('input[name="notes[]"]');
         if (label) label.textContent = isRequired ? 'Notes *' : 'Notes (Optional)';
         if (field) field.toggleAttribute('required', isRequired);
+        const notesSection = row.querySelector('[data-material-notes]');
+        if (notesSection && (isRequired || field?.value.trim())) notesSection.open = true;
     };
 
     const clearDuplicateMaterialErrors = function (form) {
@@ -1408,6 +1414,9 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const bindRow = function (form, row) {
+        row.querySelector('[data-material-notes] > summary')?.addEventListener('click', function (event) {
+            if (row.querySelector('input[name="notes[]"]')?.required) event.preventDefault();
+        });
         const typeField = row.querySelector('[name="item_type[]"]');
         let previousType = typeField?.value || 'material';
         setLinkedMaterialState(row);
@@ -1721,6 +1730,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const preview = evidence?.querySelector('[data-inspection-photo-preview]');
         const feedback = evidence?.querySelector('[data-inspection-photo-feedback]');
         const photoLimit = evidence?.querySelector('[data-inspection-photo-limit]');
+        const photoAdd = evidence?.querySelector('[data-inspection-photo-add]');
         const driveUrl = evidence?.querySelector('[data-inspection-drive-url]');
         if (!evidence) return;
 
@@ -1731,6 +1741,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!photoInput) return;
             const atLimit = savedPhotoCount >= 3;
             photoInput.disabled = atLimit || evidence.dataset.photoUploading === 'true';
+            if (photoAdd) photoAdd.hidden = atLimit;
             if (photoLimit) photoLimit.hidden = !atLimit;
         };
 
@@ -1759,7 +1770,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 savedBox = document.createElement('div');
                 savedBox.className = 'inspection-evidence__saved';
                 savedBox.setAttribute('aria-label', 'Saved inspection photos');
-                evidence.insertBefore(savedBox, evidence.querySelector('.inspection-evidence__fields'));
+                const photoArea = evidence.querySelector('[data-inspection-photo-area]');
+                if (!photoArea) return;
+                photoArea.insertBefore(savedBox, photoAdd || null);
             }
 
             photos.forEach(function (photo) {

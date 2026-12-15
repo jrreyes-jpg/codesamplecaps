@@ -2426,6 +2426,18 @@ if ($inspectionResult) {
     }
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'GET'
+    && $detailsInquiryId > 0
+    && (string)($_GET['tab'] ?? '') === 'inspection'
+    && isset($inspectionByInquiry[$detailsInquiryId])
+    && array_filter($inquiryRows, static fn(array $inquiry): bool => (int)($inquiry['id'] ?? 0) === $detailsInquiryId)) {
+    user_notifications_mark_inspection_overdue_read(
+        $conn,
+        (int)($_SESSION['user_id'] ?? 0),
+        (int)$inspectionByInquiry[$detailsInquiryId]['id']
+    );
+}
+
 $inquiryOriginalOrder = array_flip(array_map(
     static fn(array $inquiry): int => (int)($inquiry['id'] ?? 0),
     $inquiryRows

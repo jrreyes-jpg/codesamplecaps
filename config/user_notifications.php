@@ -80,6 +80,61 @@ if (!function_exists('user_notifications_site_inspection_assignment_key')) {
     }
 }
 
+if (!function_exists('user_notifications_ensure_overdue_inspections')) {
+    function user_notifications_ensure_overdue_inspections(mysqli $conn, int $userId, int $inspectionId = 0): void
+    {
+        if ($userId <= 0 || !user_notifications_table_exists($conn)) {
+            return;
+        }
+
+        // Isang alert lang kada user, engineer at inspection date.
+        $stmt = $conn->prepare(
+            "SELECT si.id, si.inquiry_id, si.engineer_id, DATE(si.scheduled_at) AS schedule_date,
+                    inquiry.client_name, LOWER(viewer.role) AS viewer_role
+             FROM site_inspections si
+             INNER JOIN service_inquiries inquiry ON inquiry.id = si.inquiry_id AND inquiry.archived_at IS NULL
+             INNER JOIN users viewer ON viewer.id = ?
+             WHERE si.status IN ('Assigned', 'Acknowledged')
+               AND si.started_at IS NULL AND si.scheduled_at < CURDATE()
+               AND (? = 0 OR si.id = ?)
+               AND (LOWER(viewer.role) = 'admin'
+                    OR (LOWER(viewer.role) = 'engineer' AND si.engineer_id = viewer.id))
+               AND NOT EXISTS (
+                   SELECT 1 FROM user_notifications un
+                   WHERE un.dedupe_key = CONCAT('inspection_overdue:', viewer.id, ':', si.id, ':', si.engineer_id, ':', DATE(si.scheduled_at))
+               )
+             ORDER BY si.scheduled_at ASC, si.id ASC LIMIT 30"
+        );
+        if (!$stmt) {
+            return;
+        }
+        $stmt->bind_param('iii', $userId, $inspectionId, $inspectionId);
+        if (!$stmt->execute()) {
+            $stmt->close();
+            return;
+        }
+        $inspections = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        foreach ($inspections as $inspection) {
+            $inspectionId = (int)$inspection['id'];
+            $inquiryId = (int)$inspection['inquiry_id'];
+            $engineerId = (int)$inspection['engineer_id'];
+            $date = (string)$inspection['schedule_date'];
+            $isEngineer = $inspection['viewer_role'] === 'engineer';
+            $target = $isEngineer
+                ? '/codesamplecaps/ENGINEER/dashboards/site_inspections.php?inspection_id=' . $inspectionId
+                : '/codesamplecaps/ADMIN/sidebar/inquiries/php/inquiries.php?details=' . $inquiryId . '&tab=inspection';
+            user_notifications_create_if_missing(
+                $conn, $userId, 'inspection_overdue_not_started', $inspectionId,
+                'Inspection Overdue',
+                'Inspection for ' . (trim((string)$inspection['client_name']) ?: 'Client') . ' has not been started in the system.',
+                $target, 'inspection_overdue:' . $userId . ':' . $inspectionId . ':' . $engineerId . ':' . $date
+            );
+        }
+    }
+}
+
 if (!function_exists('user_notifications_active_target_condition')) {
     function user_notifications_active_target_condition(string $alias = 'un'): string
     {
@@ -92,7 +147,20 @@ if (!function_exists('user_notifications_active_target_condition')) {
             . "'engineer_reschedule_approved', 'inspection_returned_for_revision', 'inspection_costing_approved'";
 
         return "(
-            {$alias}.type NOT IN ({$inspectionTypes}, 'client_quotation_response', 'client_inquiry_review')
+            {$alias}.type NOT IN ({$inspectionTypes}, 'inspection_overdue_not_started', 'client_quotation_response', 'client_inquiry_review')
+            OR (
+                {$alias}.type = 'inspection_overdue_not_started'
+                AND EXISTS (
+                    SELECT 1 FROM site_inspections overdue_inspection
+                    INNER JOIN service_inquiries overdue_inquiry ON overdue_inquiry.id = overdue_inspection.inquiry_id AND overdue_inquiry.archived_at IS NULL
+                    INNER JOIN users overdue_viewer ON overdue_viewer.id = {$alias}.user_id
+                    WHERE overdue_inspection.id = {$alias}.reference_id
+                      AND overdue_inspection.status IN ('Assigned', 'Acknowledged')
+                      AND overdue_inspection.started_at IS NULL AND overdue_inspection.scheduled_at < CURDATE()
+                      AND (LOWER(overdue_viewer.role) = 'admin' OR (LOWER(overdue_viewer.role) = 'engineer' AND overdue_inspection.engineer_id = overdue_viewer.id))
+                      AND {$alias}.dedupe_key = CONCAT('inspection_overdue:', {$alias}.user_id, ':', overdue_inspection.id, ':', overdue_inspection.engineer_id, ':', DATE(overdue_inspection.scheduled_at))
+                )
+            )
             OR (
                 {$alias}.type IN ({$inspectionTypes})
                 AND EXISTS (
@@ -146,6 +214,7 @@ if (!function_exists('user_notifications_retire_for_inquiry')) {
                     'engineer_inspection_reschedule_requested',
                     'engineer_reschedule_approved',
                     'inspection_returned_for_revision',
+                    'inspection_overdue_not_started',
                     'inspection_costing_approved'
                 )
                 AND EXISTS (
@@ -194,6 +263,7 @@ if (!function_exists('user_notifications_delete_for_inquiry')) {
                     'engineer_inspection_reschedule_requested',
                     'engineer_reschedule_approved',
                     'inspection_returned_for_revision',
+                    'inspection_overdue_not_started',
                     'inspection_costing_approved'
                 )
                 AND EXISTS (
@@ -232,6 +302,12 @@ if (!function_exists('user_notifications_fetch_unread_state')) {
             return $state;
         }
 
+        try {
+            user_notifications_ensure_overdue_inspections($conn, $userId);
+        } catch (mysqli_sql_exception $exception) {
+            error_log('Unable to check overdue inspection notifications.');
+        }
+
         $limit = max(1, min(20, $limit));
         $activeTargetCondition = user_notifications_active_target_condition('un');
         $countStmt = $conn->prepare(
@@ -263,6 +339,41 @@ if (!function_exists('user_notifications_fetch_unread_state')) {
         }
 
         return $state;
+    }
+}
+
+if (!function_exists('user_notifications_mark_inspection_overdue_read')) {
+    function user_notifications_mark_inspection_overdue_read(mysqli $conn, int $userId, int $inspectionId): bool
+    {
+        if ($userId <= 0 || $inspectionId <= 0 || !user_notifications_table_exists($conn)) {
+            return false;
+        }
+
+        // Gumawa muna ng alert kung unang bukas ito pagkatapos maging overdue.
+        try {
+            user_notifications_ensure_overdue_inspections($conn, $userId, $inspectionId);
+        } catch (mysqli_sql_exception $exception) {
+            error_log('Unable to prepare overdue inspection notification.');
+            return false;
+        }
+        $stmt = $conn->prepare(
+            "UPDATE user_notifications un
+             INNER JOIN site_inspections si ON si.id = un.reference_id
+             INNER JOIN service_inquiries inquiry ON inquiry.id = si.inquiry_id AND inquiry.archived_at IS NULL
+             INNER JOIN users viewer ON viewer.id = un.user_id
+             SET un.read_at = NOW()
+             WHERE un.user_id = ? AND un.reference_id = ?
+               AND un.type = 'inspection_overdue_not_started' AND un.read_at IS NULL
+               AND (LOWER(viewer.role) = 'admin'
+                    OR (LOWER(viewer.role) = 'engineer' AND si.engineer_id = viewer.id))"
+        );
+        if (!$stmt) {
+            return false;
+        }
+        $stmt->bind_param('ii', $userId, $inspectionId);
+        $success = $stmt->execute();
+        $stmt->close();
+        return $success;
     }
 }
 

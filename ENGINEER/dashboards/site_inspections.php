@@ -19,6 +19,7 @@ require_once __DIR__ . '/../../config/audit_log.php';
 require_once __DIR__ . '/../../config/user_notifications.php';
 require_once __DIR__ . '/../../config/material_stock.php';
 require_once __DIR__ . '/../../config/inquiry_budget.php';
+require_once __DIR__ . '/../../config/inquiry_service_categories.php';
 require_once __DIR__ . '/../../config/inspection_evidence.php';
 require_once __DIR__ . '/../../config/inquiry_reference.php';
 require_once __DIR__ . '/../../services/EmailService.php';
@@ -1566,6 +1567,8 @@ if ($requestedInspectionId !== false && $error === '') {
     }
     if (!$requestedInspectionFound) {
         $error = 'Inspection not found or not assigned to you.';
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        user_notifications_mark_inspection_overdue_read($conn, $userId, (int)$requestedInspectionId);
     }
 }
 
@@ -1834,17 +1837,21 @@ require __DIR__ . '/../layout/header.php';
                     }
 
                     $cardService = trim((string)($inspection['service_category'] ?? ''));
-                    if ($cardService === 'Other Service') {
-                        $otherServiceDetails = '';
-                        if (preg_match('/Other service details:\s*(.+)/is', (string)($inspection['description'] ?? ''), $matches)) {
-                            $otherServiceDetails = preg_replace('/\s+/u', ' ', trim((string)$matches[1])) ?? '';
-                        }
+                    $projectDescription = trim((string)($inspection['description'] ?? ''));
+                    $detailService = $cardService;
+                    if (in_array($cardService, ['Other Service', 'Other / Not sure yet'], true)) {
+                        [$projectDescription, $otherServiceDetails] = inquiry_service_description_parts($projectDescription);
+                        $otherServiceDetails = preg_replace('/\s+/u', ' ', $otherServiceDetails) ?? '';
+                        $detailService = $otherServiceDetails !== '' ? $otherServiceDetails : 'Other Service';
                         $cardService = $otherServiceDetails !== ''
                             ? mb_strimwidth($otherServiceDetails, 0, 48, '...')
                             : 'Other Service';
                     }
                     if ($cardService === '') {
                         $cardService = 'Service request';
+                    }
+                    if ($detailService === '') {
+                        $detailService = 'Service request';
                     }
 
                     $cardLocation = implode(', ', array_filter([
@@ -1928,8 +1935,9 @@ require __DIR__ . '/../layout/header.php';
 
                         <div class="inspection-modal<?php echo $isInspectionDetailsPage ? ' inspection-modal--page is-restoring-tab' : ''; ?>" id="inspectionModal<?php echo $inspectionId; ?>" data-report-submitted="<?php echo $isSubmittedToAdmin ? 'true' : 'false'; ?>"<?php echo $isInspectionDetailsPage ? '' : ' hidden'; ?>>
                             <?php if ($isInspectionDetailsPage): ?>
+                                <a href="/codesamplecaps/ENGINEER/dashboards/site_inspections.php" class="inspection-details-back shared-back-button">&larr; Back to Site Inspections</a>
                                 <div class="inspection-details-navigation">
-                                    <a href="/codesamplecaps/ENGINEER/dashboards/site_inspections.php" class="inspection-details-back shared-back-button">&larr; Back to Site Inspections</a>
+                                    <span class="inspection-details-navigation__spacer" aria-hidden="true"></span>
                                     <h1 class="inspection-details-title shared-list-title">Site Inspection Details</h1>
                                     <span class="inspection-details-navigation__spacer" aria-hidden="true"></span>
                                 </div>
@@ -1939,7 +1947,7 @@ require __DIR__ . '/../layout/header.php';
                                     <div>
                                         <span class="inspection-modal__eyebrow">Site Inspection</span>
                                         <h2 id="inspectionModalTitle<?php echo $inspectionId; ?>"><?php echo htmlspecialchars((string)$inspection['client_name'], ENT_QUOTES, 'UTF-8'); ?></h2>
-                                        <p><?php echo htmlspecialchars($cardService, ENT_QUOTES, 'UTF-8'); ?></p>
+                                        <p><?php echo htmlspecialchars($detailService, ENT_QUOTES, 'UTF-8'); ?></p>
                                     </div>
                                     <?php if ($isInspectionDetailsPage && !$isInspectionStarted && $isScheduleDateReached): ?>
                                         <div class="inspection-details-action inspection-details-action--header">
@@ -2024,8 +2032,8 @@ require __DIR__ . '/../layout/header.php';
                                     <div class="inspection-detail inspection-detail--basic"><span>Email Address</span><strong><?php echo htmlspecialchars((string)$inspection['email'], ENT_QUOTES, 'UTF-8'); ?></strong></div>
                                     <div class="inspection-detail inspection-detail--basic"><span>Company</span><strong><?php echo htmlspecialchars((string)($inspection['company_name'] ?: 'Individual client'), ENT_QUOTES, 'UTF-8'); ?></strong></div>
                                     <div class="inspection-detail inspection-detail--basic"><span>Estimated Budget</span><strong><?php echo htmlspecialchars(inquiry_budget_label($inspection['estimated_budget'] ?? null), ENT_QUOTES, 'UTF-8'); ?></strong></div>
-                                    <?php if (trim((string)$inspection['description']) !== ''): ?>
-                                        <div class="inspection-detail inspection-detail--basic inspection-detail--span-2"><span>Project Description</span><strong class="inspection-detail__multiline"><?php echo nl2br(htmlspecialchars((string)$inspection['description'], ENT_QUOTES, 'UTF-8')); ?></strong></div>
+                                    <?php if ($projectDescription !== ''): ?>
+                                        <div class="inspection-detail inspection-detail--basic inspection-detail--span-2"><span>Project Description</span><strong class="inspection-detail__multiline"><?php echo htmlspecialchars($projectDescription, ENT_QUOTES, 'UTF-8'); ?></strong></div>
                                     <?php endif; ?>
                                     <?php if ($visibleSiteNotes !== ''): ?>
                                         <div class="inspection-detail inspection-detail--wide"><span>Site Notes</span><strong class="inspection-detail__multiline"><?php echo nl2br(htmlspecialchars($visibleSiteNotes, ENT_QUOTES, 'UTF-8')); ?></strong></div>
@@ -2119,7 +2127,8 @@ require __DIR__ . '/../layout/header.php';
                                     </div>
                                 </div>
 
-                                <?php if ($inspectionPhotos): ?>
+                                <div class="inspection-evidence__fields">
+                                <div class="inspection-evidence__photos" data-inspection-photo-area>
                                     <div class="inspection-evidence__saved" aria-label="Saved inspection photos">
                                         <?php foreach ($inspectionPhotos as $inspectionPhoto): ?>
                                             <figure data-saved-evidence-id="<?php echo (int)$inspectionPhoto['id']; ?>">
@@ -2131,18 +2140,17 @@ require __DIR__ . '/../layout/header.php';
                                             </figure>
                                         <?php endforeach; ?>
                                     </div>
-                                <?php endif; ?>
-
-                                <div class="inspection-evidence__fields">
                                     <?php if ($canEditCosting): ?>
-                                        <label class="inspection-evidence__upload">
-                                            <span>Upload Photos</span>
+                                        <label class="inspection-evidence__upload" data-inspection-photo-add<?php echo count($inspectionPhotos) >= 3 ? ' hidden' : ''; ?>>
+                                            <span>+ Add Photo</span>
                                             <input type="file" name="inspection_photos[]" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple data-inspection-photo-input<?php echo count($inspectionPhotos) >= 3 ? ' disabled' : ''; ?>>
-                                            <small>JPG, PNG, WEBP &bull; Max 2 MB</small>
-                                            <small class="inspection-evidence__limit" data-inspection-photo-limit role="status"<?php echo count($inspectionPhotos) >= 3 ? '' : ' hidden'; ?>>3 of 3 photos added.</small>
-                                            <small class="inspection-evidence__feedback" data-inspection-photo-feedback role="status" aria-live="polite" hidden></small>
                                         </label>
+                                        <small class="inspection-evidence__hint">JPG, PNG, WEBP &bull; Max 2 MB each</small>
+                                        <small class="inspection-evidence__limit" data-inspection-photo-limit role="status"<?php echo count($inspectionPhotos) >= 3 ? '' : ' hidden'; ?>>3/3 photos &bull; Remove one to add another.</small>
+                                        <small class="inspection-evidence__feedback" data-inspection-photo-feedback role="status" aria-live="polite" hidden></small>
+                                        <div class="inspection-evidence__preview" data-inspection-photo-preview></div>
                                     <?php endif; ?>
+                                </div>
 
                                     <?php if ($canEditCosting): ?>
                                         <label class="inspection-evidence__drive">
@@ -2157,9 +2165,6 @@ require __DIR__ . '/../layout/header.php';
                                     <?php endif; ?>
                                 </div>
 
-                                <?php if ($canEditCosting): ?>
-                                    <div class="inspection-evidence__preview" data-inspection-photo-preview></div>
-                                <?php endif; ?>
                             </section>
                             <?php endif; ?>
 
@@ -2295,10 +2300,13 @@ require __DIR__ . '/../layout/header.php';
                                                     <button type="button" data-keep-non-stock>Keep as Non-stock</button>
                                                 </span>
                                             </span>
+                                            <details class="inspection-material-notes" data-material-notes<?php echo trim((string)($item['notes'] ?? '')) !== '' ? ' open' : ''; ?>>
+                                            <summary>+ Add Notes</summary>
                                             <label class="shared-material-cost-row__notes">
                                                 <span data-material-notes-label>Notes (Optional)</span>
                                                 <input type="text" name="notes[]" maxlength="200" placeholder="Add a note if needed" value="<?php echo htmlspecialchars((string)($item['notes'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" <?php echo $materialDetailsDisabled; ?>>
                                             </label>
+                                            </details>
                                         </div>
                                         <label class="shared-material-cost-row__quantity">
                                             <span>Qty <b aria-hidden="true">*</b></span>
@@ -2575,7 +2583,7 @@ $engineerJsFiles = [
     '/codesamplecaps/SHARED/modal/js/modal-controller.js?v=20261120-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=20261202-1',
     '/codesamplecaps/SHARED/feedback/js/inline-feedback.js?v=20261202-1',
-    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=20261206-2',
+    '/codesamplecaps/ENGINEER/js/site-inspections.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../js/site-inspections.js') ?: 1)),
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
 ];
 require __DIR__ . '/../layout/footer.php';

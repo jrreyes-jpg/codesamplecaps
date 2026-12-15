@@ -620,6 +620,11 @@
     font-size: 1.45rem;
 }
 
+.inspection-modal__head > div:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .inspection-modal__head p {
     margin: 0;
     color: #475569;
@@ -1467,8 +1472,8 @@ body.inspection-modal-open {
 
 .inspection-evidence {
     display: grid;
-    gap: 12px;
-    padding: 14px;
+    gap: 8px;
+    padding: 10px;
 }
 
 .inspection-evidence__fields {
@@ -1520,6 +1525,11 @@ body.inspection-modal-open {
     font-weight: 900;
 }
 
+.inspection-evidence__drive {
+    width: 100%;
+    min-width: 0;
+}
+
 .inspection-evidence__upload input,
 .inspection-evidence__drive input {
     width: 100%;
@@ -1556,15 +1566,20 @@ body.inspection-modal-open {
     cursor: not-allowed;
 }
 
-.inspection-evidence__upload .inspection-evidence__limit {
-    color: #9a3412;
+.inspection-evidence__limit {
+    color: #64748b;
 }
 
-.inspection-evidence__upload .inspection-evidence__limit[hidden] {
+.inspection-evidence__limit[hidden] {
     display: none;
 }
 
-.inspection-evidence__upload .inspection-evidence__feedback[hidden] {
+.inspection-evidence[data-saved-photo-count="3"] .inspection-evidence__hint {
+    display: none;
+}
+
+.inspection-evidence__feedback[hidden],
+.inspection-evidence__upload[hidden] {
     display: none;
 }
 
@@ -1599,16 +1614,100 @@ body.inspection-modal-open {
 .inspection-evidence__saved,
 .inspection-evidence__preview {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(0, 200px));
     gap: 10px;
+}
+
+.inspection-evidence__preview:empty {
+    display: none;
+}
+
+.inspection-evidence__photos {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.inspection-evidence__photos .inspection-evidence__saved {
+    display: contents;
+}
+
+.inspection-evidence__photos figure {
+    box-sizing: border-box;
+    flex: 0 1 150px;
+    width: 150px;
+}
+
+@media (min-width: 801px) {
+    .inspection-evidence[data-saved-photo-count="3"] .inspection-evidence__photos figure {
+        flex-basis: calc((100% - 16px) / 3);
+    }
+}
+
+.inspection-evidence__photos .inspection-evidence__upload {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid #b6dcca;
+    border-radius: 10px;
+    color: #166534;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.inspection-evidence__photos .inspection-evidence__upload[hidden] {
+    display: none;
+}
+
+.inspection-evidence__photos .inspection-evidence__upload input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    opacity: 0;
+}
+
+.inspection-evidence__upload:focus-within {
+    outline: 2px solid #166534;
+    outline-offset: 2px;
+}
+
+.inspection-evidence__hint,
+.inspection-evidence__limit,
+.inspection-evidence__photos .inspection-evidence__feedback,
+.inspection-evidence__photos .inspection-evidence__preview {
+    flex-basis: 100%;
+    min-width: 0;
+    font-size: 0.74rem;
+}
+
+.inspection-evidence__hint,
+.inspection-evidence__limit {
+    color: #64748b;
+}
+
+.inspection-material-notes > summary {
+    color: #166534;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.inspection-material-notes[open] > summary {
+    margin-bottom: 6px;
 }
 
 .inspection-evidence figure {
     display: grid;
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
     margin: 0;
-    padding: 8px;
+    padding: 6px;
     border: 1px solid #dbe5e1;
     border-radius: 10px;
     background: #ffffff;
@@ -1616,7 +1715,7 @@ body.inspection-modal-open {
 
 .inspection-evidence figure img {
     width: 100%;
-    height: 110px;
+    height: 80px;
     object-fit: cover;
     border-radius: 8px;
     background: #e2e8f0;
@@ -1624,12 +1723,10 @@ body.inspection-modal-open {
 
 .inspection-evidence figcaption {
     min-width: 0;
-    overflow: hidden;
     color: #475569;
     font-size: 0.72rem;
     font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .inspection-evidence figure button {
@@ -1682,18 +1779,18 @@ body.inspection-modal-open {
     text-decoration: underline;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 800px) {
     .inspection-evidence__fields {
         grid-template-columns: 1fr;
     }
 
     .inspection-evidence__saved,
     .inspection-evidence__preview {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .inspection-evidence figure img {
-        height: 180px;
+    .inspection-evidence__photos figure {
+        flex-basis: min(150px, calc(50% - 4px));
     }
 }
 
@@ -1704,6 +1801,10 @@ body.inspection-modal-open {
     align-items: start;
     position: relative;
     padding-bottom: 0;
+}
+
+.costing-row.shared-material-cost-row {
+    gap: 8px;
 }
 
 .costing-row__number {
@@ -1860,15 +1961,12 @@ body.inspection-modal-open {
     font-weight: 900;
 }
 
-.costing-row label.shared-material-cost-row__cost {
-    padding-bottom: 4rem;
+.costing-row.shared-material-cost-row > .shared-material-cost-row__name > label:first-child {
+    min-height: 76px;
 }
 
-.costing-row .shared-material-cost-row__cost .costing-field-error {
-    position: absolute;
-    top: calc(100% - 4rem);
-    left: 0;
-    right: 0;
+.costing-row label.shared-material-cost-row__cost {
+    padding-bottom: 0;
 }
 
 [data-costing-total].is-invalid-total {
@@ -2422,9 +2520,7 @@ body.inspection-is-submitting {
 }
 
 .inspection-details-navigation {
-    position: sticky;
-    top: 108px;
-    z-index: 40;
+    position: static;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
@@ -2435,8 +2531,13 @@ body.inspection-is-submitting {
 }
 
 .inspection-details-back {
+    position: sticky;
+    top: 108px;
+    z-index: 40;
+    display: inline-flex;
     justify-self: start;
     min-height: 42px;
+    margin: 0 auto -50px 0;
 }
 
 .inspection-details-title {
@@ -2484,7 +2585,6 @@ body.inspection-is-submitting {
     }
 
     .inspection-details-navigation {
-        top: 88px;
         grid-template-columns: minmax(0, 1fr);
         gap: 8px;
         margin: 0 0 4px;
@@ -2493,10 +2593,12 @@ body.inspection-is-submitting {
 
     .inspection-details-back {
         box-sizing: border-box;
+        top: 88px;
+        margin-bottom: 8px;
     }
 
     .inspection-details-title {
-        grid-row: 2;
+        grid-row: 1;
         font-size: 1.65rem;
         white-space: normal;
     }

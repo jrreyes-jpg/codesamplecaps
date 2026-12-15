@@ -16,7 +16,7 @@ $message = '';
 $error = '';
 $ajaxErrorStatus = 422;
 $allowedStatuses = ['Pending Review', 'Needs Information', 'For Inspection', 'Verified Lead', 'Not Qualified'];
-$inquiryFilterStatuses = ['Pending Review', 'Needs Information', 'For Inspection', 'Inspection Submitted', 'For Quotation', 'Rejected', 'Converted to Project'];
+$inquiryFilterStatuses = ['Pending Review', 'Needs Information', 'For Inspection', 'Inspection Scheduled', 'Inspection Ongoing', 'Inspection On Hold', 'Inspection Completed', 'Returned for Revision', 'Inspection Submitted', 'For Quotation', 'Rejected', 'Converted to Project'];
 
 function inquiry_center_csrf_token(): string
 {
@@ -150,10 +150,24 @@ function inquiry_center_status_label(string $status): string
     }
 
     if ($status === 'For Inspection') {
-        return 'Engineer Inspection Scheduled';
+        return 'For Inspection';
     }
 
     return $status;
+}
+
+function inquiry_center_inspection_label(string $status, string $reviewStatus): string
+{
+    return match (true) {
+        $status === 'Submitted' && $reviewStatus === 'Approved' => 'For Quotation',
+        $status === 'Submitted' => 'Inspection Submitted',
+        $status === 'Completed' && $reviewStatus === 'Returned' => 'Returned for Revision',
+        $status === 'Completed' => 'Inspection Completed',
+        $status === 'Ongoing' => 'Inspection Ongoing',
+        $status === 'On Hold' => 'Inspection On Hold',
+        in_array($status, ['Assigned', 'Acknowledged'], true) => 'Inspection Scheduled',
+        default => 'For Inspection',
+    };
 }
 
 function inquiry_center_filter_url(array $params = []): string
@@ -178,6 +192,37 @@ function inquiry_center_latest_inspection_review_status_sql(): string
              WHERE latest_inspection.inquiry_id = service_inquiries.id
              ORDER BY latest_inspection.scheduled_at DESC, latest_inspection.id DESC
              LIMIT 1)";
+}
+
+function inquiry_center_inspection_filter_conditions(): array
+{
+    $phase = inquiry_center_latest_inspection_status_sql();
+    $review = inquiry_center_latest_inspection_review_status_sql();
+    $base = "status IN ('Pending Review', 'Verified Lead', 'Not Qualified', 'For Inspection')";
+    return [
+        'For Inspection' => "status = 'For Inspection' AND {$phase} IS NULL",
+        'Inspection Scheduled' => "{$base} AND {$phase} IN ('Assigned', 'Acknowledged')",
+        'Inspection Ongoing' => "{$base} AND {$phase} = 'Ongoing'",
+        'Inspection On Hold' => "{$base} AND {$phase} = 'On Hold'",
+        'Inspection Completed' => "{$base} AND {$phase} = 'Completed' AND COALESCE({$review}, 'Pending') <> 'Returned'",
+        'Returned for Revision' => "{$base} AND {$phase} = 'Completed' AND {$review} = 'Returned'",
+        'Inspection Submitted' => "{$base} AND {$phase} = 'Submitted' AND COALESCE({$review}, 'Pending') <> 'Approved'",
+        'For Quotation' => "{$base} AND {$phase} = 'Submitted' AND {$review} = 'Approved'",
+    ];
+}
+
+function inquiry_center_inspection_filter_keys(): array
+{
+    return [
+        'For Inspection' => 'for_inspection',
+        'Inspection Scheduled' => 'inspection_scheduled',
+        'Inspection Ongoing' => 'inspection_ongoing',
+        'Inspection On Hold' => 'inspection_on_hold',
+        'Inspection Completed' => 'inspection_completed',
+        'Returned for Revision' => 'returned_for_revision',
+        'Inspection Submitted' => 'inspection_submitted',
+        'For Quotation' => 'for_quotation',
+    ];
 }
 
 function inquiry_center_allowed_next_statuses(string $currentStatus): array
@@ -538,9 +583,7 @@ function inquiry_center_quotation_filter_counts(mysqli $conn, array $scopeWhere,
 
 function inquiry_center_lifecycle_filter_counts(mysqli $conn, array $searchWhere, string $searchTypes, array $searchParams): array
 {
-    $counts = array_fill_keys(['all', 'pending_review', 'needs_information', 'qualified', 'for_inspection', 'inspection_submitted', 'for_quotation', 'not_qualified', 'archived'], 0);
-    $latestInspectionStatus = inquiry_center_latest_inspection_status_sql();
-    $latestInspectionReviewStatus = inquiry_center_latest_inspection_review_status_sql();
+    $counts = array_fill_keys(array_merge(['all', 'pending_review', 'needs_information', 'qualified', 'not_qualified', 'archived'], array_values(inquiry_center_inspection_filter_keys())), 0);
     $withoutProject = inquiry_quote_table_exists($conn, 'inquiry_quotation_drafts')
         && inquiry_quote_column_exists($conn, 'inquiry_quotation_drafts', 'project_id')
         ? " AND NOT EXISTS (
@@ -549,16 +592,22 @@ function inquiry_center_lifecycle_filter_counts(mysqli $conn, array $searchWhere
                 AND project_quote.project_id IS NOT NULL
             )"
         : '';
+    $withoutRejected = inquiry_quote_table_exists($conn, 'inquiry_quotation_drafts')
+        ? ' AND ' . inquiry_center_latest_rejected_quotation_exclusion()
+        : '';
+    $inspectionCountsSql = '';
+    foreach (inquiry_center_inspection_filter_keys() as $label => $key) {
+        $condition = inquiry_center_inspection_filter_conditions()[$label];
+        $inspectionCountsSql .= ", COUNT(CASE WHEN archived_at IS NULL AND {$condition}{$withoutProject}{$withoutRejected} THEN 1 END) AS {$key}_count";
+    }
     $sql = "SELECT
                 COUNT(CASE WHEN archived_at IS NULL THEN 1 END) AS all_count,
                 COUNT(CASE WHEN archived_at IS NULL AND status IN ('Pending Review', 'Verified Lead', 'Not Qualified') THEN 1 END) AS pending_review_count,
                 COUNT(CASE WHEN archived_at IS NULL AND status = 'Needs Information' THEN 1 END) AS needs_information_count,
                 COUNT(CASE WHEN archived_at IS NULL AND status = 'Verified Lead' THEN 1 END) AS qualified_count,
-                COUNT(CASE WHEN archived_at IS NULL AND status = 'For Inspection' AND COALESCE({$latestInspectionStatus}, '') <> 'Submitted' THEN 1 END) AS for_inspection_count,
-                COUNT(CASE WHEN archived_at IS NULL AND status = 'For Inspection' AND {$latestInspectionStatus} = 'Submitted' AND COALESCE({$latestInspectionReviewStatus}, 'Pending') = 'Pending'{$withoutProject} THEN 1 END) AS inspection_submitted_count,
-                COUNT(CASE WHEN archived_at IS NULL AND status = 'For Inspection' AND {$latestInspectionStatus} = 'Submitted' AND {$latestInspectionReviewStatus} = 'Approved'{$withoutProject} THEN 1 END) AS for_quotation_count,
                 COUNT(CASE WHEN archived_at IS NULL AND status = 'Not Qualified' THEN 1 END) AS not_qualified_count,
                 COUNT(CASE WHEN archived_at IS NOT NULL THEN 1 END) AS archived_count
+                {$inspectionCountsSql}
             FROM service_inquiries";
 
     if ($searchWhere !== []) {
@@ -577,17 +626,18 @@ function inquiry_center_lifecycle_filter_counts(mysqli $conn, array $searchWhere
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc() ?: [];
 
-    return [
+    $result = [
         'all' => (int)($row['all_count'] ?? 0),
         'pending_review' => (int)($row['pending_review_count'] ?? 0),
         'needs_information' => (int)($row['needs_information_count'] ?? 0),
         'qualified' => (int)($row['qualified_count'] ?? 0),
-        'for_inspection' => (int)($row['for_inspection_count'] ?? 0),
-        'inspection_submitted' => (int)($row['inspection_submitted_count'] ?? 0),
-        'for_quotation' => (int)($row['for_quotation_count'] ?? 0),
         'not_qualified' => (int)($row['not_qualified_count'] ?? 0),
         'archived' => (int)($row['archived_count'] ?? 0),
     ];
+    foreach (inquiry_center_inspection_filter_keys() as $key) {
+        $result[$key] = (int)($row[$key . '_count'] ?? 0);
+    }
+    return $result;
 }
 
 function inquiry_center_quotation_status_label(string $status): string
@@ -656,7 +706,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'monitor
 
     if ($inspectionId > 0) {
         $stmt = $conn->prepare(
-            "SELECT si.id, si.status, si.scheduled_at, si.created_at, si.acknowledged_at,
+            "SELECT si.id, si.status, si.admin_review_status, si.scheduled_at, si.created_at, si.acknowledged_at,
                     si.started_at, {$holdSelect} si.completed_at, si.submitted_at, si.updated_at,
                     u.full_name AS engineer_name
              FROM site_inspections si
@@ -680,6 +730,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'monitor
                     'inspection' => [
                         'engineer' => (string)($inspection['engineer_name'] ?? 'Not set'),
                         'status' => $monitorPhase,
+                        'display_status' => inquiry_center_inspection_label($inspectionStatus, (string)($inspection['admin_review_status'] ?? 'Pending')),
                         'scheduled_at' => site_inspection_format_date($inspection['scheduled_at'] ?? null),
                         'started_at' => site_inspection_format_datetime($inspection['started_at'] ?? null),
                         'hold_reason' => (string)($inspection['status'] ?? '') === 'On Hold'
@@ -980,7 +1031,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $archiveStmt = $conn->prepare(
                 "UPDATE service_inquiries
                  SET archived_at = NOW(), archived_by = ?, archive_reason = ?, close_email_status = 'sending'
-                 WHERE id = ? AND archived_at IS NULL"
+                 WHERE id = ? AND archived_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM inquiry_quotation_drafts q WHERE q.inquiry_id = service_inquiries.id AND q.project_id IS NOT NULL)"
             );
 
             if (!$archiveStmt) {
@@ -988,7 +1040,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $archivedBy = (int)($_SESSION['user_id'] ?? 0);
                 $archiveStmt->bind_param('isi', $archivedBy, $archiveReason, $inquiryId);
-                if ($archiveStmt->execute() && $archiveStmt->affected_rows === 1) {
+                $archiveExecuted = $archiveStmt->execute();
+                if ($archiveExecuted && $archiveStmt->affected_rows === 1) {
                     audit_log_event(
                         $conn,
                         $archivedBy,
@@ -1001,7 +1054,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $sent = inquiry_center_send_close_email($conn, $inquiryId);
                     inquiry_center_redirect('archive', $sent ? 'Inquiry closed. Email accepted by the mail service; delivery is not guaranteed.' : 'Inquiry closed, but the email could not be sent. Retry from Archived.');
                 } else {
-                    $error = 'Failed to close inquiry.';
+                    $error = $archiveExecuted
+                        ? 'Cannot close this inquiry if it is already closed or has a project.'
+                        : 'Failed to close inquiry.';
                 }
             }
         }
@@ -2281,21 +2336,8 @@ if (inquiry_center_has_table($conn, 'service_inquiries')) {
             WHERE quote_filter.inquiry_id = service_inquiries.id
             AND quote_filter.project_id IS NOT NULL
         )';
-    } elseif ($statusFilter === 'Inspection Submitted') {
-        $where[] = "status = 'For Inspection'";
-        $where[] = inquiry_center_latest_inspection_status_sql() . " = 'Submitted'";
-        $where[] = "COALESCE(" . inquiry_center_latest_inspection_review_status_sql() . ", 'Pending') = 'Pending'";
-        if ($hasQuotationProjectLink) {
-            $where[] = 'NOT EXISTS (
-                SELECT 1 FROM inquiry_quotation_drafts quote_filter
-                WHERE quote_filter.inquiry_id = service_inquiries.id
-                AND quote_filter.project_id IS NOT NULL
-            )';
-        }
-    } elseif ($statusFilter === 'For Quotation') {
-        $where[] = "status = 'For Inspection'";
-        $where[] = inquiry_center_latest_inspection_status_sql() . " = 'Submitted'";
-        $where[] = inquiry_center_latest_inspection_review_status_sql() . " = 'Approved'";
+    } elseif (isset(inquiry_center_inspection_filter_conditions()[$statusFilter])) {
+        $where[] = '(' . inquiry_center_inspection_filter_conditions()[$statusFilter] . ')';
         if ($hasQuotationProjectLink) {
             $where[] = 'NOT EXISTS (
                 SELECT 1 FROM inquiry_quotation_drafts quote_filter
@@ -2306,9 +2348,6 @@ if (inquiry_center_has_table($conn, 'service_inquiries')) {
     } elseif ($statusFilter !== '') {
         if ($statusFilter === 'Pending Review') {
             $where[] = "status IN ('Pending Review', 'Verified Lead', 'Not Qualified')";
-        } elseif ($statusFilter === 'For Inspection') {
-            $where[] = "status = 'For Inspection'";
-            $where[] = 'COALESCE(' . inquiry_center_latest_inspection_status_sql() . ", '') <> 'Submitted'";
         } else {
             $where[] = 'status = ?';
             $types .= 's';
@@ -2377,7 +2416,8 @@ if (inquiry_center_has_table($conn, 'service_inquiries')) {
                    province, city_municipality, barangay, service_category, ' . $budgetSelect . ', description, preferred_inspection_date,
                    ' . $preferredTimeSelect . ',
                    ' . $sourceSelect . ',
-                   status, admin_notes, client_review_reason, reviewed_at, viewed_at, archived_at, archive_reason, ' . ($closeEmailReady ? 'close_email_status' : 'NULL AS close_email_status') . ', created_at
+                   status, admin_notes, client_review_reason, reviewed_at, viewed_at, archived_at, archive_reason, ' . ($closeEmailReady ? 'close_email_status' : 'NULL AS close_email_status') . ', created_at,
+                   ' . ($hasQuotationProjectLink ? '(SELECT COUNT(*) FROM inquiry_quotation_drafts close_quote WHERE close_quote.inquiry_id = service_inquiries.id AND close_quote.project_id IS NOT NULL)' : '0') . ' AS linked_project_count
             FROM service_inquiries';
     if (!empty($where)) {
         $sql .= ' WHERE ' . implode(' AND ', $where);
@@ -2782,8 +2822,8 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 </summary>
                 <nav class="inquiry-filter-menu__panel" aria-label="Inquiry status filters">
                     <a class="inquiry-view-link <?php echo $view === 'active' && $statusFilter === '' ? 'is-active' : ''; ?>" href="<?php echo htmlspecialchars(inquiry_center_filter_url(['search' => $search, 'source' => $sourceFilter, 'sort' => $sortOrder]), ENT_QUOTES, 'UTF-8'); ?>"><span>All statuses</span><small><?php echo (int)($lifecycleFilterCounts['all'] ?? 0); ?></small></a>
-                    <?php foreach (['Pending Review', 'Needs Information', 'For Inspection', 'Inspection Submitted', 'For Quotation'] as $status): ?>
-                        <?php $lifecycleCountKey = match ($status) { 'Pending Review' => 'pending_review', 'Needs Information' => 'needs_information', 'For Inspection' => 'for_inspection', 'Inspection Submitted' => 'inspection_submitted', 'For Quotation' => 'for_quotation' }; ?>
+                    <?php foreach (array_merge(['Pending Review', 'Needs Information'], array_keys(inquiry_center_inspection_filter_keys())) as $status): ?>
+                        <?php $lifecycleCountKey = match ($status) { 'Pending Review' => 'pending_review', 'Needs Information' => 'needs_information', default => inquiry_center_inspection_filter_keys()[$status] }; ?>
                         <a class="inquiry-status-link inquiry-view-link <?php echo $view === 'active' && $statusFilter === $status ? 'is-active' : ''; ?>" data-status="<?php echo htmlspecialchars($status, ENT_QUOTES, 'UTF-8'); ?>" href="<?php echo htmlspecialchars(inquiry_center_filter_url(['status' => $status, 'search' => $search, 'source' => $sourceFilter, 'sort' => $sortOrder]), ENT_QUOTES, 'UTF-8'); ?>"><span><?php echo htmlspecialchars(inquiry_center_status_label($status), ENT_QUOTES, 'UTF-8'); ?></span><small><?php echo (int)($lifecycleFilterCounts[$lifecycleCountKey] ?? 0); ?></small></a>
                     <?php endforeach; ?>
                     <a class="inquiry-view-link <?php echo $view === 'archive' ? 'is-active' : ''; ?>" href="<?php echo htmlspecialchars(inquiry_center_filter_url(['view' => 'archive', 'search' => $search, 'source' => $sourceFilter, 'sort' => $sortOrder]), ENT_QUOTES, 'UTF-8'); ?>"><span>Archived</span><small><?php echo (int)($lifecycleFilterCounts['archived'] ?? 0); ?></small></a>
@@ -2918,6 +2958,14 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         ? $displayStatus
                         : inquiry_center_status_label($displayStatus); ?>
                     <?php
+                        if ($latestInspection && in_array($displayStatus, ['For Inspection', 'Inspection Submitted', 'For Quotation'], true)) {
+                            $displayStatusLabel = inquiry_center_inspection_label($latestInspectionStatus, (string)($latestInspection['admin_review_status'] ?? 'Pending'));
+                        } elseif ($displayStatus === 'For Inspection' && !$latestInspection) {
+                            $displayStatusLabel = 'For Inspection';
+                        }
+                        $visualStatus = $displayStatus === 'For Inspection' ? $displayStatusLabel : $displayStatus;
+                    ?>
+                    <?php
                         $addressParts = array_filter([
                             trim((string)($inquiry['site_address'] ?? '')),
                             trim((string)($inquiry['barangay'] ?? '')),
@@ -2986,7 +3034,12 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <h2 class="shared-workflow-card__title"><?php echo htmlspecialchars((string)$inquiry['client_name'], ENT_QUOTES, 'UTF-8'); ?></h2>
                                 <span class="shared-workflow-card__reference"><?php echo htmlspecialchars(inquiry_reference_number((int)$inquiry['id']), ENT_QUOTES, 'UTF-8'); ?></span>
                             </div>
-                            <span class="inquiry-status shared-workflow-state" data-status="<?php echo htmlspecialchars($displayStatus, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($displayStatusLabel, ENT_QUOTES, 'UTF-8'); ?></span>
+                            <div class="inquiry-card__status-actions">
+                                <?php if ($latestInspection && in_array($latestInspectionStatus, ['Ongoing', 'On Hold', 'Completed'], true)): ?>
+                                    <button type="button" class="btn-secondary inquiry-card__monitor" data-inspection-monitor-open data-inspection-id="<?php echo (int)$latestInspection['id']; ?>">Monitor Inspection</button>
+                                <?php endif; ?>
+                                <span class="inquiry-status shared-workflow-state" data-status="<?php echo htmlspecialchars($visualStatus, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($displayStatusLabel, ENT_QUOTES, 'UTF-8'); ?></span>
+                            </div>
                         </div>
 
                         <div class="inquiry-card__summary shared-workflow-card__summary">
@@ -3086,7 +3139,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         <h2 id="inquiryModalTitle<?php echo (int)$inquiry['id']; ?>"><?php echo htmlspecialchars((string)$inquiry['client_name'], ENT_QUOTES, 'UTF-8'); ?></h2>
                                         <div class="inquiry-modal__meta">
                                             <span class="inquiry-modal__reference"><?php echo htmlspecialchars(inquiry_reference_number((int)$inquiry['id']), ENT_QUOTES, 'UTF-8'); ?></span>
-                                            <span class="inquiry-status inquiry-status--modal shared-workflow-state" data-modal-status-chip data-status="<?php echo htmlspecialchars($displayStatus, ENT_QUOTES, 'UTF-8'); ?>" data-schedule-state="<?php echo htmlspecialchars($inspectionScheduleState, ENT_QUOTES, 'UTF-8'); ?>">
+                                            <span class="inquiry-status inquiry-status--modal shared-workflow-state" data-modal-status-chip data-status="<?php echo htmlspecialchars($visualStatus, ENT_QUOTES, 'UTF-8'); ?>" data-schedule-state="<?php echo htmlspecialchars($inspectionScheduleState, ENT_QUOTES, 'UTF-8'); ?>">
                                                 <?php echo htmlspecialchars($displayStatusLabel, ENT_QUOTES, 'UTF-8'); ?>
                                             </span>
                                         </div>
@@ -3102,7 +3155,9 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         </div>
                                     <?php endif; ?>
                                     <div class="inquiry-modal__tools">
-                                        <?php if (empty($inquiry['archived_at'])): ?>
+                                        <?php if (empty($inquiry['archived_at']) && (int)$inquiry['linked_project_count'] > 0): ?>
+                                            <span class="inquiry-close-project-notice">Cannot close: a project has already been created.</span>
+                                        <?php elseif (empty($inquiry['archived_at'])): ?>
                                             <button type="button" class="inquiry-icon-button inquiry-icon-button--archive<?php echo $isDetailsPage ? ' inquiry-close-action' : ''; ?>" data-tooltip="Close inquiry" data-archive-modal-open="archiveModal<?php echo (int)$inquiry['id']; ?>" aria-label="Close inquiry">
                                                 <span aria-hidden="true">&#8631;</span>
                                                 <?php if ($isDetailsPage): ?><span>Close Inquiry</span><?php endif; ?>
@@ -3878,6 +3933,9 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">
                                         <input type="hidden" name="return_url" value="<?php echo htmlspecialchars((string)($_SERVER['REQUEST_URI'] ?? '/codesamplecaps/ADMIN/sidebar/inquiries/php/inquiries.php'), ENT_QUOTES, 'UTF-8'); ?>">
                                         <p class="inquiry-archive-guidance">The reason will be emailed to the client.</p>
+                                        <?php if ($latestInspection && (int)($latestInspection['engineer_id'] ?? 0) > 0): ?>
+                                            <p class="inquiry-archive-guidance">An engineer is assigned. Please coordinate with the engineer before closing. No automatic notice will be sent to the engineer.</p>
+                                        <?php endif; ?>
                                         <label>
                                             <span>Close Reason</span>
                                             <select name="archive_reason" required>

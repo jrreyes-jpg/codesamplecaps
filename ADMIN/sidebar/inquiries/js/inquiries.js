@@ -411,15 +411,13 @@ document.addEventListener('DOMContentLoaded', function () {
         inspectionMonitorContent.appendChild(summary);
 
         const inquiryModal = inspectionMonitorTrigger?.closest('.inquiry-modal');
-        const inquiryCard = inquiryModal?.closest('.inquiry-card');
-        const visibleStatus = inspection.status === 'Submitted'
-            ? (inspection.admin_review_status === 'Approved' ? 'For Quotation' : 'Inspection Submitted')
-            : (inspection.status === 'Ongoing' ? 'Inspection Ongoing' : 'For Inspection');
+        const inquiryCard = inspectionMonitorTrigger?.closest('.inquiry-card');
+        const visibleStatus = inspection.display_status;
         [
             inquiryModal?.querySelector('[data-modal-status-chip]'),
             inquiryCard?.querySelector('.inquiry-card__head .inquiry-status'),
         ].forEach(function (statusChip) {
-            if (!statusChip) return;
+            if (!statusChip || !visibleStatus || ['Archived', 'Converted to Project', 'Needs Information'].includes(statusChip.dataset.status)) return;
             statusChip.dataset.status = visibleStatus;
             statusChip.textContent = visibleStatus;
         });

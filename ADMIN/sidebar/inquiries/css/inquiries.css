@@ -896,8 +896,19 @@
     background: #bfdbfe;
 }
 
-.inquiry-card__head > .inquiry-status {
+.inquiry-card__status-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-left: auto;
+    min-width: 0;
+}
+
+.inquiry-lifecycle-toolbar .inquiry-filter-menu__panel {
+    max-height: min(420px, 60vh);
+    overflow-y: auto;
 }
 
 .inquiry-card__eyebrow {
@@ -1001,7 +1012,8 @@
     color: #1d4ed8 !important;
 }
 
-.inquiry-status[data-status="Inspection Ongoing"] {
+.inquiry-status[data-status="Inspection Ongoing"],
+.inquiry-status[data-status="Inspection Scheduled"] {
     background: #dbeafe !important;
     color: #1d4ed8 !important;
 }
@@ -1084,6 +1096,16 @@
 .inquiry-status[data-status="Returned for Revision"] {
     background: #fef3c7 !important;
     color: #92400e !important;
+}
+
+.inquiry-status[data-status="Inspection On Hold"] {
+    background: #ffedd5 !important;
+    color: #9a3412 !important;
+}
+
+.inquiry-status[data-status="Inspection Completed"] {
+    background: #dcfce7 !important;
+    color: #166534 !important;
 }
 
 .inquiry-status[data-status="For Inspection"],
@@ -4870,6 +4892,13 @@ body.inquiry-modal-open {
     color: #475569;
     font-size: 0.82rem;
     line-height: 1.4;
+}
+
+.inquiry-close-project-notice {
+    color: #64748b;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
 }
 
 .inquiry-archive-form label {

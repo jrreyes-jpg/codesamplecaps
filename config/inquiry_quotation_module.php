@@ -7,6 +7,7 @@ require_once __DIR__ . '/site_inspections.php';
 require_once __DIR__ . '/user_notifications.php';
 require_once __DIR__ . '/../services/EmailService.php';
 require_once __DIR__ . '/../services/AuthService.php';
+require_once __DIR__ . '/inquiry_project_guard.php';
 
 function inquiry_quote_number_exists(mysqli $conn, string $number, int $excludeId = 0): bool
 {
@@ -1570,6 +1571,7 @@ function inquiry_quote_create_project(mysqli $conn, int $draftId, int $adminId):
     $conn->begin_transaction();
 
     try {
+        inquiry_project_lock_active_inquiry($conn, $draftId);
         $stmt = $conn->prepare(
             'INSERT INTO projects
              (project_name, description, client_id, contact_person, contact_number, project_site, project_address, project_email, project_code, start_date, project_start_date, estimated_completion_date, end_date, status, created_by)

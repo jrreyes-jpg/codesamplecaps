@@ -10,6 +10,7 @@
 */
 
 require_once __DIR__ . '/../../config/material_stock.php';
+require_once __DIR__ . '/../../config/inquiry_project_guard.php';
 
 if (!function_exists('get_column_type')) {
     function get_column_type(mysqli $conn, string $tableName, string $columnName): ?string {
@@ -140,6 +141,7 @@ if (!function_exists('project_service_create_project')) {
             $createdBy = $data['created_by'];
             $engineerIds = $data['engineer_ids'];
             $quotationDraftId = (int)($data['quotation_draft_id'] ?? 0);
+            if ($quotationDraftId > 0) inquiry_project_lock_active_inquiry($conn, $quotationDraftId);
             $budgetAmount = $data['budget_amount'];
             $budgetNotes = $data['budget_notes'];
             $additionalInfoJson = $data['additional_info_json'];

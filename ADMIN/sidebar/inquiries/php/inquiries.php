@@ -2878,6 +2878,12 @@ include __DIR__ . '/../../../admin_sidebar.php';
                     <?php $currentStatus = (string)($inquiry['status'] ?? 'Pending Review'); ?>
                     <?php $isViewed = !empty($inquiry['viewed_at']); ?>
                     <?php $latestInspection = $inspectionByInquiry[(int)$inquiry['id']] ?? null; ?>
+                    <?php
+                        $isWalkInForNotification = (string)($inquiry['inquiry_source'] ?? 'online') === 'walk_in'
+                            || str_starts_with((string)($inquiry['admin_notes'] ?? ''), '[Walk-in inquiry]')
+                            || (($inquiry['client_id'] ?? null) === null && (string)($inquiry['email'] ?? '') === '');
+                        $showNewIndicator = !$isViewed && !($isWalkInForNotification && $latestInspection);
+                    ?>
                     <?php $costingReview = $costingReviewByInquiry[(int)$inquiry['id']] ?? null; ?>
                     <?php $latestCostItems = $costingReview ? ($costItemsByInspection[(int)$costingReview['id']] ?? []) : []; ?>
                     <?php $latestInspectionEvidence = $costingReview ? ($inspectionEvidenceByInspection[(int)$costingReview['id']] ?? []) : []; ?>
@@ -3022,10 +3028,10 @@ include __DIR__ . '/../../../admin_sidebar.php';
                             && $latestInspection
                             && !in_array($latestInspectionStatus, ['Submitted'], true);
                     ?>
-                    <article class="inquiry-card shared-list-card shared-workflow-card <?php echo $isViewed ? 'is-viewed' : 'is-unviewed'; ?>" data-inquiry-card-id="<?php echo (int)$inquiry['id']; ?>" data-list-search="<?php echo htmlspecialchars(implode(' ', [inquiry_reference_number((int)$inquiry['id']), (string)$inquiry['client_name'], $cardService, $otherDetails, $cardLocation]), ENT_QUOTES, 'UTF-8'); ?>">
+                    <article class="inquiry-card shared-list-card shared-workflow-card <?php echo $showNewIndicator ? 'is-unviewed' : 'is-viewed'; ?>" data-inquiry-card-id="<?php echo (int)$inquiry['id']; ?>" data-list-search="<?php echo htmlspecialchars(implode(' ', [inquiry_reference_number((int)$inquiry['id']), (string)$inquiry['client_name'], $cardService, $otherDetails, $cardLocation]), ENT_QUOTES, 'UTF-8'); ?>">
                         <div class="inquiry-card__head shared-workflow-card__head">
                             <div class="inquiry-card__identity shared-workflow-card__identity">
-                                <?php if (!$isViewed): ?>
+                                <?php if ($showNewIndicator): ?>
                                     <span class="inquiry-card__new-indicator shared-workflow-card__new" data-inquiry-unread-indicator>
                                         <span aria-hidden="true"></span>New
                                     </span>

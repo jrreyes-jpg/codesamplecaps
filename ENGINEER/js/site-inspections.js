@@ -2364,6 +2364,7 @@ document.addEventListener('DOMContentLoaded', function () {
             : 'Cancel';
         inspectionActionConfirmCancel.classList.toggle('inspection-action-confirm__discard', Boolean(options.secondaryDestructive));
         inspectionActionConfirmSubmit.classList.toggle('inspection-action-confirm__save-draft', hasSecondaryAction);
+        inspectionActionConfirmSubmit.classList.toggle('inspection-action-confirm__hold', Boolean(options.holdAction));
         inspectionActionConfirmClose.hidden = Boolean(options.hideClose);
         if (inspectionActionConfirmSummary) {
             inspectionActionConfirmSummary.hidden = !options.summary;
@@ -2432,10 +2433,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const action = pendingInspectionActionConfirm;
         if (!action || inspectionActionConfirmModal?.dataset.submitting === 'true') return;
         const reason = inspectionActionConfirmReason?.value.trim() || '';
-        if (action.requiresReason && reason.replace(/\s+/g, '') === '') {
+        if (action.requiresReason && (reason.match(/\p{L}/gu) || []).length < 5) {
             inspectionActionConfirmReason?.setAttribute('aria-invalid', 'true');
             if (inspectionActionConfirmReasonError) {
-                inspectionActionConfirmReasonError.textContent = 'Enter a hold reason.';
+                inspectionActionConfirmReasonError.textContent = 'Enter a hold reason with at least 5 letters.';
                 inspectionActionConfirmReasonError.hidden = false;
             }
             inspectionActionConfirmReason?.focus();
@@ -2445,6 +2446,9 @@ document.addEventListener('DOMContentLoaded', function () {
         inspectionActionConfirmCancel.disabled = true;
         inspectionActionConfirmSubmit.disabled = true;
         inspectionActionConfirmSubmit.innerHTML = '<span class="inspection-button-spinner" aria-hidden="true"></span> Processing...';
+        if (action.holdAction) {
+            window.edgeActionLoading?.show({ title: 'Putting inspection on hold...', message: 'Please wait.' });
+        }
         Promise.resolve()
             .then(function () { return action.onConfirm(reason); })
             .then(function (success) {
@@ -2454,6 +2458,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             })
             .finally(function () {
+                if (action.holdAction) window.edgeActionLoading?.hide();
                 if (!inspectionActionConfirmModal.hidden) {
                     inspectionActionConfirmCancel.disabled = false;
                     inspectionActionConfirmSubmit.disabled = false;
@@ -2985,9 +2990,10 @@ document.addEventListener('DOMContentLoaded', function () {
             openInspectionActionConfirm({
                 trigger: button,
                 title: 'Put Inspection On Hold?',
-                message: 'Add a reason. Admin will see this while the inspection is on hold.',
+                message: 'Admin will see this reason.',
                 confirm: 'Put On Hold',
                 requiresReason: true,
+                holdAction: true,
                 onConfirm: function (reason) {
                     return requestWorkflowTransition(form, button, reason);
                 },

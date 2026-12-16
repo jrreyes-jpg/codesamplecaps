@@ -261,6 +261,19 @@
     color: #9a3412;
 }
 
+.inspection-report-actions .inspection-hold-button {
+    background: #fff7ed;
+    border-color: #fdba74;
+    color: #9a3412;
+}
+
+.inspection-report-actions .inspection-hold-button:hover,
+.inspection-report-actions .inspection-hold-button:focus-visible {
+    background: #ffedd5;
+    border-color: #ea580c;
+    color: #7c2d12;
+}
+
 .inspection-status[data-status="Completed"] {
     background: #dcfce7;
     color: #166534;
@@ -881,6 +894,23 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+}
+
+.inspection-action-confirm__required {
+    color: #b91c1c;
+}
+
+.inspection-confirm-modal__actions .inspection-action-confirm__hold {
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    color: #9a3412;
+}
+
+.inspection-confirm-modal__actions .inspection-action-confirm__hold:hover,
+.inspection-confirm-modal__actions .inspection-action-confirm__hold:focus-visible {
+    background: #ffedd5;
+    border-color: #ea580c;
+    color: #7c2d12;
 }
 
 .inspection-action-confirm__head .inspection-modal__close {

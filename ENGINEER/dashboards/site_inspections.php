@@ -691,7 +691,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif (in_array($workflowAction, ['hold', 'resume'], true)) {
         $holdReason = trim((string)($_POST['hold_reason'] ?? ''));
-        $meaningfulHoldReason = preg_replace('/\s+/u', '', $holdReason) ?? '';
+        $holdReasonLetterCount = preg_match_all('/\p{L}/u', $holdReason);
 
         if (!engineer_inspection_schedule_date_is_reached($inspectionState['scheduled_at'] ?? null)) {
             $error = 'This action is available on the scheduled inspection date.';
@@ -699,8 +699,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'On Hold setup is not ready. Please apply the site inspection hold migration first.';
         } elseif (!site_inspection_can_hold($currentStatus, $workflowAction)) {
             $error = 'This inspection cannot be updated right now. Please refresh the page.';
-        } elseif ($workflowAction === 'hold' && ($meaningfulHoldReason === '' || mb_strlen($holdReason, 'UTF-8') > 2000)) {
-            $error = 'Enter a valid hold reason before putting the inspection on hold.';
+        } elseif ($workflowAction === 'hold' && ($holdReasonLetterCount === false || $holdReasonLetterCount < 5 || mb_strlen($holdReason, 'UTF-8') > 2000)) {
+            $error = 'Enter a hold reason with at least 5 letters (maximum 2,000 characters).';
         } elseif (site_inspection_set_hold_state($conn, $inspectionId, $userId, $workflowAction, $holdReason)) {
             audit_log_event(
                 $conn,
@@ -1992,7 +1992,7 @@ require __DIR__ . '/../layout/header.php';
                                                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                                 <input type="hidden" name="inspection_id" value="<?php echo $inspectionId; ?>">
                                                 <input type="hidden" name="workflow_action" value="hold">
-                                                <button type="button" class="btn-secondary" data-workflow-transition>Put On Hold</button>
+                                                <button type="button" class="btn-secondary inspection-hold-button" data-workflow-transition>Put On Hold</button>
                                             </form>
                                         <?php endif; ?>
                                         <?php if ($workflowAction !== '' && !in_array($workflowAction, ['start', 'complete'], true)): ?>
@@ -2502,8 +2502,8 @@ require __DIR__ . '/../layout/header.php';
                     </div>
                 </dl>
                 <label class="inspection-action-confirm__reason" data-inspection-action-confirm-reason-wrap hidden>
-                    <span>Hold Reason</span>
-                    <textarea rows="3" maxlength="2000" data-inspection-action-confirm-reason aria-describedby="inspectionActionConfirmReasonError"></textarea>
+                    <span>Hold Reason <span class="inspection-action-confirm__required" aria-hidden="true">*</span></span>
+                    <textarea rows="3" maxlength="2000" placeholder="e.g., Waiting for site access" data-inspection-action-confirm-reason aria-required="true" aria-describedby="inspectionActionConfirmReasonError"></textarea>
                     <small id="inspectionActionConfirmReasonError" data-inspection-action-confirm-reason-error hidden aria-live="polite"></small>
                 </label>
                 <div class="inspection-confirm-modal__actions">

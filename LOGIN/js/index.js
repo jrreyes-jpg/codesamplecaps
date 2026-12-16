@@ -1629,6 +1629,10 @@ const initInquiryForm = () => {
 
             const value = field.value.trim();
             const label = field.dataset.label || 'This field';
+            if (field === inspectionDateInput && field.validity.badInput) {
+                if (showRequiredError) setFieldError(field, 'Enter a complete, valid date.');
+                return false;
+            }
             if (value === '') {
                 if (field.required && showRequiredError) {
                     setFieldError(field, `${label} is required.`);
@@ -1961,6 +1965,8 @@ const initInquiryForm = () => {
                 return;
             }
 
+            syncPreferredDateWindow();
+
             const isOpen = inspectionDateInput.dataset.pickerOpen === '1';
 
             if (isOpen) {
@@ -1979,9 +1985,7 @@ const initInquiryForm = () => {
                 inspectionDateInput.focus();
             }
         });
-        inspectionDateInput?.addEventListener('input', validatePreferredDateRange);
         inspectionDateInput?.addEventListener('change', () => {
-            validatePreferredDateRange();
             hideDateTooltip();
         });
         inspectionDateInput?.addEventListener('blur', hideDateTooltip);
@@ -2227,7 +2231,9 @@ const restoreInquiryDraft = () => {
             });
             field.addEventListener('input', (event) => {
                 if (event.isTrusted) inquiryFormDirty = true;
-                if (field === emailInput) {
+                if (field === inspectionDateInput) {
+                    resetFieldState(field);
+                } else if (field === emailInput) {
                     if (contactCheckState !== 'checking') resetFieldState(field);
                 } else if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
                     validateLocationFieldSoftly(field);
@@ -2244,7 +2250,10 @@ const restoreInquiryDraft = () => {
             });
             field.addEventListener('change', (event) => {
                 if (event.isTrusted) inquiryFormDirty = true;
-                if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
+                if (field === inspectionDateInput) {
+                    // Hintayin ang blur o submit bago magpakita ng date error.
+                    resetFieldState(field);
+                } else if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
                     // Light lang habang pumipili. Sa Submit lang ipakita ang red error.
                     validateLocationFieldSoftly(field);
                 } else {
@@ -2383,6 +2392,12 @@ const restoreInquiryDraft = () => {
             for (const field of fields) {
                 const label = field.dataset.label || 'This field';
                 const value = field.value.trim();
+
+                if (field === inspectionDateInput && field.validity.badInput) {
+                    setFieldError(field, 'Enter a complete, valid date.');
+                    firstInvalidField = firstInvalidField || field;
+                    continue;
+                }
 
                 if (field.required && value === '') {
                     setFieldError(field, `${label} is required.`);

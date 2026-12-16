@@ -41,11 +41,13 @@ document.addEventListener('DOMContentLoaded', function () {
         trigger = selectedImage;
         showPhoto();
         lightbox.hidden = false;
+        document.documentElement.classList.add('inspection-photo-lightbox-open');
         close?.focus();
     };
 
     const closeLightbox = function () {
         lightbox.hidden = true;
+        document.documentElement.classList.remove('inspection-photo-lightbox-open');
         if (image) image.removeAttribute('src');
         trigger?.focus();
         trigger = null;

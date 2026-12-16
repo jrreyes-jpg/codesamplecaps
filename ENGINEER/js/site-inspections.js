@@ -1931,7 +1931,7 @@ document.addEventListener('DOMContentLoaded', function () {
             renderPhotoPreview();
             updateSaveDraftState(form);
             if (message === '' && selected.length > 0) {
-                form.savePendingInspectionPhotos?.();
+                form.inspectionPhotoSavePromise = form.savePendingInspectionPhotos?.();
             }
         });
 
@@ -2586,6 +2586,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     .then(function (updatedCard) {
                         if (action === 'start') {
                             activateInspectionTab(updatedCard?.querySelector('.inspection-modal'), 'report');
+                        } else if (action === 'hold') {
+                            activateInspectionTab(updatedCard?.querySelector('.inspection-modal'), 'details');
                         }
                         return updatedCard;
                     })
@@ -2616,6 +2618,43 @@ document.addEventListener('DOMContentLoaded', function () {
                         return false;
                     });
             });
+    };
+
+    const saveReportBeforeHold = function (workflowForm) {
+        const report = workflowForm.closest('.inspection-modal')?.querySelector('[data-costing-form]');
+        if (!report || report.classList.contains('inspection-costing-form--readonly')) {
+            return Promise.reject(new Error('Unable to check the report. Please refresh and try again.'));
+        }
+        return Promise.resolve(report.inspectionPhotoSavePromise || true).then(function (photosSaved) {
+            if (!photosSaved || (report.querySelector('[data-inspection-photo-input]')?.files.length || 0) > 0) {
+                throw new Error('Photo not saved. Please retry the photo upload before putting the inspection on hold.');
+            }
+            if (formSnapshot(report) === (report.dataset.savedSnapshot || '')) return true;
+            report.querySelectorAll('[data-costing-decimal]').forEach(normalizeDecimalField);
+            if (!validateCosting(report, false)) {
+                flushFormDraft(report);
+                throw new Error('Please complete or correct the report fields before putting the inspection on hold.');
+            }
+            const data = new FormData(report);
+            data.set('costing_action', 'save_draft');
+            return fetch(report.getAttribute('action') || window.location.href, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: data,
+            }).then(function (response) {
+                return parseInspectionJsonResponse(response, 'Unable to save the draft. Please try again.');
+            }).then(function () {
+                const draftTimer = draftSaveTimers.get(report);
+                if (draftTimer) window.clearTimeout(draftTimer);
+                draftSaveTimers.delete(report);
+                report.dataset.savedSnapshot = formSnapshot(report);
+                delete report.dataset.draftBaselineSnapshot;
+                window.SharedFormDraft?.remove(storageKeyForForm(report));
+                updateSaveDraftState(report);
+                return true;
+            });
+        });
     };
 
     const setInspectionSubmittingState = function (form, isSubmitting) {
@@ -2995,7 +3034,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 requiresReason: true,
                 holdAction: true,
                 onConfirm: function (reason) {
-                    return requestWorkflowTransition(form, button, reason);
+                    return saveReportBeforeHold(form).then(function () {
+                        return requestWorkflowTransition(form, button, reason);
+                    }).catch(function (error) {
+                        window.showToast?.(error.message || 'Unable to save the draft. Please try again.', 'error', { duration: 8000 });
+                        return false;
+                    });
                 },
             });
             return;

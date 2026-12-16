@@ -2738,7 +2738,7 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/inquiry-form/css/inquiry-form.css?v=20261117-2',
     '/codesamplecaps/SHARED/email-otp/css/email-otp.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-otp/css/email-otp.css') ?: 1)),
     '/codesamplecaps/SHARED/email-verification/css/email-verification.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-verification/css/email-verification.css') ?: 1)),
-    '/codesamplecaps/SHARED/inspection-evidence/css/lightbox.css?v=20261102-1',
+    '/codesamplecaps/SHARED/inspection-evidence/css/lightbox.css?v=20261216-1',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
 ];
 $adminJsFiles = [
@@ -2746,7 +2746,7 @@ $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/search-clear.js?v=20261120-1',
     '/codesamplecaps/SHARED/toast/js/toast.js',
     '/codesamplecaps/SHARED/action-loading/js/action-loading.js?v=20261103-2',
-    '/codesamplecaps/SHARED/inspection-evidence/js/lightbox.js?v=20261102-1',
+    '/codesamplecaps/SHARED/inspection-evidence/js/lightbox.js?v=20261216-1',
     '/codesamplecaps/SHARED/list-controls/js/list-controls.js?v=20261120-2',
     '/codesamplecaps/SHARED/dropdown/js/single-open.js?v=20261126-1',
     '/codesamplecaps/SHARED/email-verification/js/email-verification.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-verification/js/email-verification.js') ?: 1)),

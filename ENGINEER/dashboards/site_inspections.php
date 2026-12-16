@@ -1632,7 +1632,7 @@ $engineerCssFiles = [
     '/codesamplecaps/SHARED/material-row/css/material-row.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/material-row/css/material-row.css') ?: 1)),
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css?v=20261103-2',
     '/codesamplecaps/SHARED/modal/css/modal-scroll-lock.css?v=20261120-1',
-    '/codesamplecaps/SHARED/inspection-evidence/css/lightbox.css?v=20261102-1',
+    '/codesamplecaps/SHARED/inspection-evidence/css/lightbox.css?v=20261216-1',
     '/codesamplecaps/SHARED/toast/css/toast.css',
 ];
 require __DIR__ . '/../layout/header.php';
@@ -1707,6 +1707,12 @@ require __DIR__ . '/../layout/header.php';
                             break;
                         }
                     }
+                    $hasSavedInspectionReport = trim((string)($inspection['engineer_findings'] ?? '')) !== ''
+                        || trim((string)($inspection['risk_notes'] ?? '')) !== ''
+                        || trim((string)($inspection['client_requests'] ?? '')) !== ''
+                        || !empty($inspectionEvidence)
+                        || !empty($costItems)
+                        || !empty($assetRequirements);
                     $totalCost = array_sum(array_map(static fn($item) => (float)($item['line_total'] ?? 0), $costItems));
                     $costTotalsByType = array_fill_keys(array_keys(inquiry_quote_item_type_options()), 0.0);
                     foreach ($costItems as $savedCostItem) {
@@ -2089,10 +2095,19 @@ require __DIR__ . '/../layout/header.php';
                             <input type="hidden" name="inspection_id" value="<?php echo $inspectionId; ?>">
                             <?php if ($isLegacyCompletedPending): ?>
                                 <div class="inspection-submit-note inspection-submit-note--waiting">This costing is not yet sent. Review it, then submit it to Admin.</div>
+                            <?php elseif ($inspectionStatus === 'On Hold'): ?>
+                                <div class="inspection-submit-note inspection-submit-note--waiting">Inspection is on hold. Resume to edit the report.</div>
                             <?php elseif (!$canEditCosting && !$isSubmittedToAdmin): ?>
                                 <div class="inspection-submit-note inspection-submit-note--waiting">Start the inspection before adding findings and estimated costs.</div>
                             <?php endif; ?>
 
+                            <?php if ($inspectionStatus === 'On Hold' && !$hasSavedInspectionReport): ?>
+                                <p class="inspection-readonly-empty">No report saved yet.</p>
+                                <section class="inspection-disclosure">
+                                    <h3 class="inspection-section-title">Cost Estimate</h3>
+                                    <p class="inspection-readonly-empty">No cost estimate saved yet.</p>
+                                </section>
+                            <?php else: ?>
                             <?php if ($isSubmittedToAdmin): ?>
                             <section class="inspection-submitted-findings">
                                 <strong>Engineer Findings</strong>
@@ -2229,6 +2244,11 @@ require __DIR__ . '/../layout/header.php';
                                     </table>
                                 </div>
                             </section>
+                            <?php elseif ($inspectionStatus === 'On Hold' && empty($costItems)): ?>
+                            <section class="inspection-disclosure">
+                                <h3 class="inspection-section-title">Cost Estimate</h3>
+                                <p class="inspection-readonly-empty">No cost estimate saved yet.</p>
+                            </section>
                             <?php else: ?>
                             <section class="inspection-disclosure">
                                 <h3 class="inspection-section-title">Cost Estimate</h3>
@@ -2240,6 +2260,7 @@ require __DIR__ . '/../layout/header.php';
                                         && trim((string)($item['notes'] ?? '')) === ''
                                         && trim((string)($item['unit'] ?? '')) === ''
                                         && (float)($item['unit_cost'] ?? 0) <= 0;
+                                    if ($inspectionStatus === 'On Hold' && $isBlankMaterialRow) continue;
                                     $quantityValue = trim((string)($item['quantity'] ?? ''));
                                     $unitCostValue = trim((string)($item['unit_cost'] ?? ''));
                                     $materialDetailsDisabled = (!$canEditCosting || $isBlankMaterialRow) ? 'disabled' : '';
@@ -2453,9 +2474,8 @@ require __DIR__ . '/../layout/header.php';
                                     </div>
                                 </div>
                             <?php endif; ?>
-                                </form><?php if (!$canEditCosting && $inspectionStatus === 'On Hold'): ?>
-                                    <p class="inspection-submit-note inspection-submit-note--waiting">Inspection is on hold. Resume to edit this report.</p>
-                                <?php endif; ?>
+                            <?php endif; ?>
+                                </form>
                                 </section>
                             </div>
                         </div>
@@ -2561,7 +2581,7 @@ $engineerJsFiles = [
     '/codesamplecaps/SHARED/list-controls/js/list-controls.js?v=20261120-2',
     '/codesamplecaps/SHARED/dropdown/js/single-open.js?v=20261126-1',
     '/codesamplecaps/SHARED/action-loading/js/action-loading.js?v=20261103-2',
-    '/codesamplecaps/SHARED/inspection-evidence/js/lightbox.js?v=20261102-1',
+    '/codesamplecaps/SHARED/inspection-evidence/js/lightbox.js?v=20261216-1',
     '/codesamplecaps/SHARED/material-suggestions/js/material-suggestions.js?v=20261124-4',
     '/codesamplecaps/SHARED/form-draft/js/form-draft.js?v=20261122-1',
     '/codesamplecaps/SHARED/costing/js/costing-values.js?v=20261123-1',

@@ -2784,6 +2784,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-validation/js/validation-timing.js') ?: 1)),
     '/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261213-1',
     '/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1',
+    '/codesamplecaps/SHARED/form-validation/js/inspection-date.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-validation/js/inspection-date.js') ?: 1)),
     '/codesamplecaps/ADMIN/sidebar/inquiries/js/inquiries.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../js/inquiries.js') ?: 1)),
     '/codesamplecaps/SHARED/material-notes/js/material-notes.js?v=20261124-1',
     '/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)),

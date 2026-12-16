@@ -725,6 +725,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
     <script src="/codesamplecaps/SHARED/form-validation/js/inquiry-name-parts.js?v=20261213-1" defer></script>
     <script src="/codesamplecaps/SHARED/form-validation/js/first-invalid-focus.js?v=20261125-1" defer></script>
     <script src="/codesamplecaps/SHARED/form-navigation/js/scroll-reset.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/form-navigation/js/scroll-reset.js') ?: 1)); ?>" defer></script>
+    <script src="/codesamplecaps/SHARED/form-validation/js/inspection-date.js?v=<?php echo rawurlencode((string)(filemtime(__DIR__ . '/../../SHARED/form-validation/js/inspection-date.js') ?: 1)); ?>" defer></script>
     <script src="../js/index.js?v=<?php echo rawurlencode($inquiryFormScriptVersion); ?>" defer></script>
 
 </body>

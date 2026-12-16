@@ -1635,29 +1635,7 @@ function initWalkInInquiryPanel() {
     function syncWalkInDateWindow() {
         if (!dateInput) return;
 
-        const formatter = new Intl.DateTimeFormat('en-CA', {
-            timeZone: 'Asia/Manila',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            hourCycle: 'h23',
-        });
-        const parts = formatter.formatToParts(new Date()).reduce(function (values, part) {
-            if (part.type !== 'literal') values[part.type] = part.value;
-            return values;
-        }, {});
-        const today = parts.year + '-' + parts.month + '-' + parts.day;
-        const addDays = function (dateValue, days) {
-            const values = dateValue.split('-').map(Number);
-            return new Date(Date.UTC(values[0], values[1] - 1, values[2] + days)).toISOString().slice(0, 10);
-        };
-
-        dateInput.min = Number.parseInt(parts.hour || '0', 10) >= 17 ? addDays(today, 1) : today;
-        dateInput.max = addDays(today, 30);
-        if (dateInput.value && (dateInput.value < dateInput.min || dateInput.value > dateInput.max)) {
-            dateInput.value = '';
-        }
+        window.EdgeInspectionDate.sync(dateInput);
     }
 
     function setValidation(field, errorElement, message) {
@@ -2491,9 +2469,11 @@ function initWalkInInquiryPanel() {
 
     function validateDate() {
         syncWalkInDateWindow();
-        const value = String(dateInput?.value || '');
-        const valid = value !== '' && value >= dateInput.min && value <= dateInput.max;
-        return setValidation(dateInput, dateError, valid ? '' : window.EdgeInquiryName.messages.date);
+        const state = window.EdgeInspectionDate.state(dateInput);
+        const message = state === 'invalid' ? 'Enter a complete, valid date.'
+            : state === 'missing' ? 'Tentative Inspection Date is required.'
+                : state === 'range' ? window.EdgeInquiryName.messages.date : '';
+        return setValidation(dateInput, dateError, message);
     }
 
     function validateLocation(input, options, errorElement, label) {
@@ -2592,7 +2572,7 @@ function initWalkInInquiryPanel() {
         engineerBusyOnDate = false;
         engineerAvailabilityFailed = false;
         engineerAvailabilityChecked = false;
-        if (engineerId <= 0 || selectedDate === '') {
+        if (engineerId <= 0 || window.EdgeInspectionDate.state(dateInput) !== 'valid') {
             engineerAvailabilityPending = false;
             syncWalkInSaveAction();
             return;
@@ -3200,14 +3180,22 @@ function initWalkInInquiryPanel() {
     });
     budgetSelect?.addEventListener('change', validateBudget);
     dateInput?.addEventListener('input', function () {
-        validateDate();
-        loadWalkInEngineerAvailability();
+        resetValidation(dateInput, dateError);
+        ++availabilityRequestId;
+        engineerAvailabilityPending = false;
+        engineerAvailabilityChecked = false;
+        engineerAvailabilityFailed = false;
+        engineerBusyOnDate = false;
+        syncWalkInSaveAction();
     });
     dateInput?.addEventListener('change', function () {
-        validateDate();
         loadWalkInEngineerAvailability();
     });
-    dateInput?.addEventListener('blur', validateDate);
+    dateInput?.addEventListener('blur', function () {
+        if (validateDate() && !engineerAvailabilityChecked && !engineerAvailabilityPending) {
+            loadWalkInEngineerAvailability();
+        }
+    });
     engineerSelect?.addEventListener('change', loadWalkInEngineerAvailability);
     bindLocationCombobox(regionSelect, getRegionOptions, regionError);
     bindLocationCombobox(areaSelect, getAreaOptions, areaError);

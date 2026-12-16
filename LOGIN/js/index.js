@@ -1338,28 +1338,9 @@ const initInquiryForm = () => {
                 return;
             }
 
-            const formatter = new Intl.DateTimeFormat('en-CA', {
-                timeZone: 'Asia/Manila',
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-                hour: '2-digit',
-                hourCycle: 'h23',
-            });
-            const parts = formatter.formatToParts(new Date()).reduce((values, part) => {
-                if (part.type !== 'literal') values[part.type] = part.value;
-                return values;
-            }, {});
-            const today = `${parts.year}-${parts.month}-${parts.day}`;
-            const addDays = (dateValue, days) => {
-                const values = dateValue.split('-').map(Number);
-                return new Date(Date.UTC(values[0], values[1] - 1, values[2] + days)).toISOString().slice(0, 10);
-            };
-
-            preferredDateMin = Number.parseInt(parts.hour || '0', 10) >= 17 ? addDays(today, 1) : today;
-            preferredDateMax = addDays(today, 30);
-            inspectionDateInput.min = preferredDateMin;
-            inspectionDateInput.max = preferredDateMax;
+            window.EdgeInspectionDate.sync(inspectionDateInput);
+            preferredDateMin = inspectionDateInput.min;
+            preferredDateMax = inspectionDateInput.max;
         };
         syncPreferredDateWindow();
 
@@ -1370,7 +1351,7 @@ const initInquiryForm = () => {
 
             syncPreferredDateWindow();
             const value = inspectionDateInput.value;
-            if (value !== '' && (value < preferredDateMin || value > preferredDateMax)) {
+            if (window.EdgeInspectionDate.state(inspectionDateInput) === 'range') {
                 setFieldError(inspectionDateInput, window.EdgeInquiryName.messages.date);
                 return false;
             }

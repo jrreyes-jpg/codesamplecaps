@@ -762,6 +762,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'poll_qu
     )));
     $inquiryIds = array_slice($inquiryIds, 0, 100);
     $statuses = [];
+    $inspectionStatuses = [];
     $latestRevisionId = 0;
     $latestRevisionInquiryId = 0;
     $latestRevisionUpdatedAt = '';
@@ -800,6 +801,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'poll_qu
         }
     }
 
+    if ($inquiryIds && inquiry_center_has_table($conn, 'site_inspections')) {
+        $placeholders = implode(', ', array_fill(0, count($inquiryIds), '?'));
+        $stmt = $conn->prepare(
+            "SELECT s.id, s.inquiry_id, s.status, s.admin_review_status, s.updated_at
+             FROM site_inspections s
+             INNER JOIN service_inquiries i ON i.id = s.inquiry_id AND i.archived_at IS NULL
+             WHERE s.inquiry_id IN ($placeholders)
+             ORDER BY s.inquiry_id, s.scheduled_at DESC, s.id DESC"
+        );
+        if ($stmt) {
+            $stmt->bind_param(str_repeat('i', count($inquiryIds)), ...$inquiryIds);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            while ($row = $result->fetch_assoc()) {
+                $id = (int)$row['inquiry_id'];
+                if (isset($inspectionStatuses[$id])) continue;
+                $inspectionStatuses[$id] = [
+                    'inquiry_id' => $id,
+                    'inspection_id' => (int)$row['id'],
+                    'phase' => (string)$row['status'],
+                    'label' => inquiry_center_inspection_label((string)$row['status'], (string)($row['admin_review_status'] ?? 'Pending')),
+                    'updated_at' => (string)($row['updated_at'] ?? ''),
+                ];
+            }
+            $stmt->close();
+        }
+    }
+
     if (inquiry_quote_table_exists($conn, 'inquiry_quotation_drafts')) {
         $latestRevisionResult = $conn->query(
             "SELECT q.id, q.inquiry_id, q.updated_at
@@ -832,6 +861,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'poll_qu
     echo json_encode([
         'success' => true,
         'quotations' => array_values($statuses),
+        'inspections' => array_values($inspectionStatuses),
         'latest_revision_id' => $latestRevisionId,
         'latest_revision_inquiry_id' => $latestRevisionInquiryId,
         'latest_revision_updated_at' => $latestRevisionUpdatedAt,

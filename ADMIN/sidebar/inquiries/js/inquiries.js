@@ -365,22 +365,17 @@ document.addEventListener('DOMContentLoaded', function () {
         '</div>',
         '<p class="inspection-monitor-modal__feedback" data-inspection-monitor-feedback hidden aria-live="polite"></p>',
         '<div class="inspection-monitor-modal__content" data-inspection-monitor-content></div>',
-        '<div class="inspection-monitor-modal__actions">',
-        '<span data-inspection-monitor-refreshed>Not refreshed yet.</span>',
-        '<button type="button" class="btn-secondary" data-inspection-monitor-refresh>Refresh</button>',
-        '</div>',
         '</div>',
     ].join('');
     document.body.appendChild(inspectionMonitorModal);
 
     const inspectionMonitorContent = inspectionMonitorModal.querySelector('[data-inspection-monitor-content]');
     const inspectionMonitorFeedback = inspectionMonitorModal.querySelector('[data-inspection-monitor-feedback]');
-    const inspectionMonitorActions = inspectionMonitorModal.querySelector('.inspection-monitor-modal__actions');
-    const inspectionMonitorRefresh = inspectionMonitorModal.querySelector('[data-inspection-monitor-refresh]');
-    const inspectionMonitorRefreshed = inspectionMonitorModal.querySelector('[data-inspection-monitor-refreshed]');
     let inspectionMonitorId = 0;
     let inspectionMonitorTrigger = null;
     let inspectionMonitorRefreshing = false;
+    let inspectionMonitorRequest = 0;
+    let inspectionMonitorSnapshot = '';
 
     const appendMonitorDetail = function (grid, label, value, stateClass) {
         const item = document.createElement('div');
@@ -400,14 +395,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const summary = document.createElement('div');
         summary.className = 'inspection-monitor-modal__grid';
         appendMonitorDetail(summary, 'Assigned Engineer', inspection.engineer);
-        appendMonitorDetail(summary, 'Official Schedule', inspection.scheduled_at);
+        appendMonitorDetail(summary, 'Inspection Schedule', inspection.scheduled_at);
         if (inspection.status === 'Submitted') {
             appendMonitorDetail(summary, 'Current Status', 'Submitted — Waiting for Admin Review', 'is-pending-review');
         }
-        const isSubmitted = inspection.status === 'Submitted';
-        inspectionMonitorActions.hidden = isSubmitted;
-        inspectionMonitorRefresh.hidden = isSubmitted;
-        inspectionMonitorRefreshed.hidden = isSubmitted;
         inspectionMonitorContent.appendChild(summary);
 
         const inquiryModal = inspectionMonitorTrigger?.closest('.inquiry-modal');
@@ -440,12 +431,15 @@ document.addEventListener('DOMContentLoaded', function () {
         const timelineTitle = document.createElement('strong');
         timelineTitle.textContent = 'Progress Timeline';
         const timelineList = document.createElement('div');
+        const isOnHold = inspection.display_status === 'Inspection On Hold';
         (inspection.timeline || []).forEach(function (step) {
             const row = document.createElement('div');
             const hasTime = step.at && step.at !== 'Not set';
             row.dataset.phase = step.label;
-            row.classList.toggle('is-current', step.label === inspection.status);
-            row.classList.toggle('is-complete', hasTime && step.label !== inspection.status);
+            const isCurrent = step.label === inspection.status && !(isOnHold && step.label === 'Ongoing')
+                && (step.label !== 'Submitted' || hasTime);
+            row.classList.toggle('is-current', isCurrent);
+            row.classList.toggle('is-complete', hasTime && !isCurrent && !(isOnHold && step.label === 'Ongoing'));
             const label = document.createElement('strong');
             const time = document.createElement('span');
             label.textContent = step.label;
@@ -468,32 +462,36 @@ document.addEventListener('DOMContentLoaded', function () {
     const refreshInspectionMonitor = function () {
         if (!inspectionMonitorId || inspectionMonitorRefreshing) return;
         inspectionMonitorRefreshing = true;
-        inspectionMonitorRefresh.disabled = true;
-        inspectionMonitorRefresh.textContent = 'Refreshing...';
-        setInspectionMonitorFeedback('', false);
+        const requestId = ++inspectionMonitorRequest;
         const url = new URL(window.location.href);
         url.searchParams.set('action', 'monitor_inspection');
         url.searchParams.set('inspection_id', String(inspectionMonitorId));
-        fetch(url.toString(), { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+        fetch(url.toString(), { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (response) { return response.json().then(function (data) { return { response: response, data: data }; }); })
             .then(function (result) {
-                if (!result.response.ok || result.data.success !== true) throw new Error(result.data.message || 'Unable to refresh inspection monitoring.');
-                renderInspectionMonitor(result.data.inspection);
-                inspectionMonitorRefreshed.textContent = 'Last refreshed: ' + new Date().toLocaleString();
+                if (requestId !== inspectionMonitorRequest || inspectionMonitorModal.hidden) return;
+                if (!result.response.ok || result.data.success !== true || !result.data.inspection) throw new Error('Unable to update inspection.');
+                const snapshot = JSON.stringify(result.data.inspection);
+                if (snapshot !== inspectionMonitorSnapshot) {
+                    renderInspectionMonitor(result.data.inspection);
+                    inspectionMonitorSnapshot = snapshot;
+                }
+                setInspectionMonitorFeedback('', false);
             })
-            .catch(function (error) {
-                setInspectionMonitorFeedback(error.message || 'Unable to refresh inspection monitoring. Previous data is still shown.', true);
+            .catch(function () {
+                if (requestId === inspectionMonitorRequest && !inspectionMonitorModal.hidden) {
+                    setInspectionMonitorFeedback('Unable to update. Retrying automatically.', true);
+                }
             })
             .finally(function () {
-                inspectionMonitorRefreshing = false;
-                inspectionMonitorRefresh.disabled = false;
-                inspectionMonitorRefresh.textContent = 'Refresh';
+                if (requestId === inspectionMonitorRequest) inspectionMonitorRefreshing = false;
             });
     };
 
     const closeInspectionMonitor = function () {
-        if (inspectionMonitorRefreshing) return;
         inspectionMonitorModal.hidden = true;
+        inspectionMonitorRequest++;
+        inspectionMonitorRefreshing = false;
         inspectionMonitorTrigger?.focus();
     };
 
@@ -521,6 +519,9 @@ document.addEventListener('DOMContentLoaded', function () {
             inspectionMonitorId = Number.parseInt(openButton.dataset.inspectionId || '0', 10);
             if (!inspectionMonitorId) return;
             inspectionMonitorTrigger = openButton;
+            inspectionMonitorSnapshot = '';
+            inspectionMonitorContent.replaceChildren();
+            setInspectionMonitorFeedback('Loading inspection...', false);
             inspectionMonitorModal.hidden = false;
             inspectionMonitorModal.querySelector('[data-inspection-monitor-close]')?.focus();
             refreshInspectionMonitor();
@@ -530,7 +531,6 @@ document.addEventListener('DOMContentLoaded', function () {
             closeInspectionMonitor();
         }
     });
-    inspectionMonitorRefresh?.addEventListener('click', refreshInspectionMonitor);
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && !inspectionEvidenceModal.hidden) {
             event.preventDefault();
@@ -2079,7 +2079,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    const quotationStatusModals = Array.from(document.querySelectorAll('.inquiry-modal[data-inquiry-id]'));
     let quotationPollInProgress = false;
     let inspectionResponsePollInProgress = false;
 
@@ -2322,6 +2321,7 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const pollQuotationStatuses = function () {
+        const quotationStatusModals = Array.from(document.querySelectorAll('.inquiry-modal[data-inquiry-id]'));
         if (quotationPollInProgress || document.hidden || inquiryModalIsScrolling || quotationStatusModals.length === 0) {
             return;
         }
@@ -2352,6 +2352,21 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (!data.success || !Array.isArray(data.quotations)) {
                     return;
                 }
+
+                (data.inspections || []).forEach(function (inspection) {
+                    const inquiryId = String(inspection.inquiry_id);
+                    const modal = document.querySelector('.inquiry-modal[data-inquiry-id="' + inquiryId + '"]');
+                    if (!modal || Number(modal.dataset.inspectionId) !== Number(inspection.inspection_id)) return;
+
+                    const card = document.querySelector('[data-inquiry-card-id="' + inquiryId + '"]');
+                    [card?.querySelector('.inquiry-card__head .inquiry-status'), modal.querySelector('[data-modal-status-chip]')]
+                        .forEach(function (chip) {
+                            if (!chip || !['For Inspection', 'Engineer Inspection Scheduled', 'Inspection Scheduled', 'Inspection Ongoing', 'Inspection On Hold', 'Inspection Completed', 'Returned for Revision', 'Inspection Submitted'].includes(chip.dataset.status)) return;
+                            chip.dataset.status = inspection.label;
+                            chip.textContent = inspection.label;
+                        });
+
+                });
 
                 const currentRevisionId = Number.parseInt(data.latest_revision_id || '0', 10);
                 const currentRevisionUpdatedAt = String(data.latest_revision_updated_at || '');
@@ -2496,6 +2511,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const pollInquiryUpdates = function () {
         pollQuotationStatuses();
         pollInspectionScheduleResponse();
+        if (!document.hidden && !inspectionMonitorModal.hidden) refreshInspectionMonitor();
     };
 
     pollInquiryUpdates();

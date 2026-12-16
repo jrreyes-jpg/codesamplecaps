@@ -4068,7 +4068,7 @@ body.inquiry-modal-open {
 
 .inspection-monitor-modal__panel {
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr);
     width: min(760px, calc(100vw - 40px));
     max-height: min(760px, calc(100vh - 40px));
     overflow: hidden;
@@ -4078,8 +4078,7 @@ body.inquiry-modal-open {
     box-shadow: 0 24px 64px rgba(15, 23, 42, 0.3);
 }
 
-.inspection-monitor-modal__head,
-.inspection-monitor-modal__actions {
+.inspection-monitor-modal__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -4093,25 +4092,15 @@ body.inquiry-modal-open {
     color: #0f172a;
 }
 
-.inspection-monitor-modal__actions {
-    border-top: 1px solid #e2e8f0;
-    border-bottom: 0;
-    flex-wrap: wrap;
-}
-
-.inspection-monitor-modal__actions span {
-    margin-right: auto;
-    color: #64748b;
-    font-size: 0.82rem;
-}
-
 .inspection-monitor-modal__content {
+    grid-row: 3;
     min-height: 0;
     overflow-y: auto;
     padding: 18px;
 }
 
 .inspection-monitor-modal__feedback {
+    grid-row: 2;
     margin: 12px 18px 0;
     padding: 10px 12px;
     border-radius: 10px;
@@ -4247,33 +4236,6 @@ body.inquiry-modal-open {
     color: #166534;
 }
 
-.inspection-monitor-modal__timeline > div > div[data-phase="Assigned"] {
-    border-color: #cbd5e1;
-    background: #f8fafc;
-}
-
-.inspection-monitor-modal__timeline > div > div[data-phase="Assigned"] strong {
-    color: #475569;
-}
-
-.inspection-monitor-modal__timeline > div > div[data-phase="Submitted"] {
-    border-color: #bbf7d0;
-    background: #f0fdf4;
-}
-
-.inspection-monitor-modal__timeline > div > div[data-phase="Submitted"] strong {
-    color: #166534;
-}
-
-.inspection-monitor-modal__timeline > div > div[data-phase="Ongoing"] {
-    border-color: #bfdbfe;
-    background: #eff6ff;
-}
-
-.inspection-monitor-modal__timeline > div > div[data-phase="Ongoing"] strong {
-    color: #1d4ed8;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .inspection-monitor-modal__timeline .is-current {
         animation: none;
@@ -4293,15 +4255,6 @@ body.inquiry-modal-open {
     .inspection-monitor-modal__grid,
     .inspection-monitor-modal__timeline > div {
         grid-template-columns: 1fr;
-    }
-
-
-    .inspection-monitor-modal__actions > :is(button, span) {
-        width: 100%;
-    }
-
-    .inspection-monitor-modal__actions span {
-        margin-right: 0;
     }
 }
 

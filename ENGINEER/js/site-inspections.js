@@ -2584,7 +2584,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 return refreshInspectionCard(String(payload.inspection_id || form.elements.inspection_id?.value || ''), true)
                     .then(function (updatedCard) {
-                        if (action === 'start') {
+                        if (action === 'start' || action === 'resume') {
                             activateInspectionTab(updatedCard?.querySelector('.inspection-modal'), 'report');
                         } else if (action === 'hold') {
                             activateInspectionTab(updatedCard?.querySelector('.inspection-modal'), 'details');

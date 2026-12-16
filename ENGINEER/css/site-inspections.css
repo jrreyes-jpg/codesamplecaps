@@ -913,6 +913,17 @@
     color: #7c2d12;
 }
 
+.inspection-confirm-modal__actions .inspection-action-confirm__danger {
+    background: #b91c1c;
+    color: #ffffff;
+}
+
+.inspection-confirm-modal__actions .inspection-action-confirm__danger:hover,
+.inspection-confirm-modal__actions .inspection-action-confirm__danger:focus-visible {
+    background: #991b1b;
+    color: #ffffff;
+}
+
 .inspection-action-confirm__head .inspection-modal__close {
     flex: 0 0 44px;
     width: 44px;
@@ -2060,6 +2071,11 @@ body.inspection-modal-open {
     cursor: pointer;
 }
 
+.costing-row.shared-material-cost-row > .shared-material-cost-row__remove {
+    align-self: start;
+    margin: 20px 0 0;
+}
+
 .btn-primary {
     background: #16a34a;
     color: #ffffff;
@@ -2242,6 +2258,10 @@ body.inspection-is-submitting {
     .btn-remove-row {
         margin-bottom: 0;
         justify-self: start;
+    }
+
+    .costing-row.shared-material-cost-row > .shared-material-cost-row__remove {
+        margin-top: 0;
     }
 
     .asset-requirement-row {

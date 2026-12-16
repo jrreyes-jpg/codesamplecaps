@@ -614,7 +614,6 @@ document.addEventListener('DOMContentLoaded', function () {
         row.querySelectorAll('.is-valid').forEach((field) => field.classList.remove('is-valid'));
         row.querySelectorAll('[data-validation-touched]').forEach((field) => delete field.dataset.validationTouched);
         window.EdgeMaterialSuggestions?.close(row.querySelector('[data-material-suggestion-field]'));
-        window.EdgeMaterialSuggestions?.syncNonStockDecision(row, { manualValues: ['manual'] });
         setLinkedMaterialState(row);
         updateMaterialAvailability(row);
     };
@@ -735,7 +734,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const materialDisplayField = function (row) {
         const picker = row.querySelector('[data-material-picker]');
-        return picker?.value
+        return picker?.value && picker.value !== 'manual'
             ? row.querySelector('[data-material-combobox-input]')
             : row.querySelector('input[name="item_name[]"]');
     };
@@ -752,34 +751,35 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const validateDuplicateMaterials = function (form, showError) {
+        syncMaterialNameLocks(form);
         if (showError) clearDuplicateMaterialErrors(form);
         const rowsByIdentity = new Map();
 
         form.querySelectorAll('.costing-row').forEach(function (row) {
             if (!rowHasMeaningfulData(row)) return;
-            const materialId = row.querySelector('[data-material-picker]')?.value || '';
             const name = normalizeMaterialName(row.querySelector('input[name="item_name[]"]')?.value);
             if (name === '') return;
-            const identity = /^[1-9]\d*$/.test(materialId) ? `stock:${materialId}` : `non-stock:${name}`;
-            const rows = rowsByIdentity.get(identity) || [];
+            const rows = rowsByIdentity.get(name) || [];
             rows.push(row);
-            rowsByIdentity.set(identity, rows);
+            rowsByIdentity.set(name, rows);
         });
 
         let firstInvalid = null;
         rowsByIdentity.forEach(function (rows) {
             if (rows.length < 2) return;
-            rows.forEach(function (row) {
+            rows.slice(1).forEach(function (row) {
                 const field = materialDisplayField(row);
                 const holder = field?.closest('label') || field?.parentElement;
                 if (!field || !holder) return;
                 firstInvalid = firstInvalid || field;
                 if (!showError) return;
+                clearFieldError(field);
+                field.classList.remove('is-valid');
                 field.classList.add('is-invalid');
                 const error = document.createElement('small');
                 error.className = 'costing-field-error';
                 error.dataset.duplicateMaterialError = 'true';
-                error.textContent = 'Duplicate material row. Update the existing row instead.';
+                error.textContent = 'This material is already added. Update the existing row instead.';
                 holder.appendChild(error);
             });
         });
@@ -807,29 +807,34 @@ document.addEventListener('DOMContentLoaded', function () {
         }) || null;
     };
 
+    const syncMaterialNameLocks = function (form) {
+        if (!form || form.classList.contains('inspection-costing-form--readonly')) return;
+        const seenNames = new Set();
+        form.querySelectorAll('.costing-row').forEach(function (row) {
+            const picker = row.querySelector('[data-material-picker]');
+            if (!picker || picker.disabled) return;
+            const name = normalizeMaterialName(row.querySelector('input[name="item_name[]"]')?.value);
+            const duplicate = name !== '' && seenNames.has(name);
+            const matchesStock = picker.value === 'manual' && name !== '' && Boolean(findExactStockMaterialOption(row, name));
+            if (name !== '') seenNames.add(name);
+            const locked = duplicate || matchesStock;
+            row.dataset.materialNameLocked = locked ? 'true' : 'false';
+            row.querySelectorAll('input[name="quantity[]"], select[name="unit[]"], input[name="unit_cost[]"], input[name="notes[]"]').forEach(function (field) {
+                field.disabled = locked || picker.value === '';
+                if (locked) clearFieldError(field);
+            });
+        });
+    };
+
     const updateManualMaterialDecision = function (row, showError) {
         const nameField = row.querySelector('input[name="item_name[]"]');
-        const choiceField = row.querySelector('[data-non-stock-choice]');
-        const decisionState = window.EdgeMaterialSuggestions?.syncNonStockDecision(row, {
-            manualValues: ['manual'],
-        });
-        const exactOption = decisionState?.exactOption || null;
-
-        if (row.classList.contains('is-waiting-material-decision')) {
-            row.querySelectorAll('input[name="quantity[]"], select[name="unit[]"], input[name="unit_cost[]"]').forEach(clearFieldError);
-        }
-
+        if (row.querySelector('[data-material-picker]')?.value !== 'manual') return true;
+        const exactOption = findExactStockMaterialOption(row, nameField?.value || '');
         if (!exactOption) {
             return true;
         }
-
-        if (choiceField?.value === 'keep') {
-            clearFieldError(nameField);
-            return true;
-        }
-
         if (showError) {
-            setFieldError(nameField, 'Choose Use from stock or Keep as Non-stock.');
+            setFieldError(nameField, 'This material is in stock records. Select it from Material Reference or use a different name.');
         } else {
             clearFieldError(nameField);
         }
@@ -848,30 +853,6 @@ document.addEventListener('DOMContentLoaded', function () {
             clearFieldError(field);
             setFieldError(field, 'Unit changed. Enter this again.');
         });
-    };
-
-    const selectExistingMaterialOption = function (row, option) {
-        const picker = row.querySelector('[data-material-picker]');
-        const nameField = row.querySelector('input[name="item_name[]"]');
-        const unitField = row.querySelector('select[name="unit[]"]');
-        const comboboxInput = row.querySelector('[data-material-combobox-input]');
-        if (!picker || !option) return;
-
-        resetAmountsForStockUnit(row, option.getAttribute('data-unit') || '');
-        picker.value = option.value;
-        const choiceField = row.querySelector('[data-non-stock-choice]');
-        if (choiceField) choiceField.value = '';
-        if (nameField) nameField.value = option.getAttribute('data-name') || option.textContent.trim();
-        if (unitField && option.getAttribute('data-unit')) unitField.value = option.getAttribute('data-unit');
-        if (comboboxInput) comboboxInput.value = option.textContent.trim();
-        window.EdgeMaterialSuggestions?.close(row.querySelector('[data-material-suggestion-field]'));
-        setLinkedMaterialState(row);
-        updateMaterialAvailability(row);
-        const form = row.closest('[data-costing-form]');
-        if (form) {
-            validateDuplicateMaterials(form, true);
-            syncTotal(form);
-        }
     };
 
     // Green check lang kapag bago at valid ang manual material.
@@ -1168,6 +1149,7 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const validateCosting = function (form, requireFinal) {
+        syncMaterialNameLocks(form);
         let total = 0;
         let firstInvalid = null;
         const findings = form.querySelector('textarea[name="engineer_findings"]');
@@ -1254,13 +1236,11 @@ document.addEventListener('DOMContentLoaded', function () {
             } else {
                 const validMaterialName = updateManualMaterialNameState(row, true);
                 if (!validMaterialName) {
-                    const exactOption = findExactStockMaterialOption(row, nameValue);
-                    const choiceButton = row.querySelector('[data-use-existing-material]');
-                    firstInvalid = firstInvalid || (exactOption ? choiceButton : name);
+                    firstInvalid = firstInvalid || name;
                 }
             }
 
-            if (row.classList.contains('is-waiting-material-decision')) return;
+            if (row.dataset.materialNameLocked === 'true') return;
 
             if (!isValidQuantityText(quantityText, unitValue)) {
                 setFieldError(quantity, quantityErrorMessage(quantityText, unitValue));
@@ -1341,14 +1321,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const firstMarkedInvalid = form.querySelector('.is-invalid, .is-invalid-total');
         if (firstMarkedInvalid) {
-            const invalidRow = firstMarkedInvalid.closest('.costing-row');
-            const invalidName = invalidRow?.querySelector('input[name="item_name[]"]');
-            const needsMaterialChoice = firstMarkedInvalid === invalidName
-                && findExactStockMaterialOption(invalidRow, invalidName.value)
-                && (invalidRow.querySelector('[data-non-stock-choice]')?.value || '') === '';
-            firstInvalid = needsMaterialChoice
-                ? invalidRow.querySelector('[data-use-existing-material]')
-                : firstMarkedInvalid;
+            firstInvalid = firstMarkedInvalid;
         }
 
         if (firstInvalid) {
@@ -1446,7 +1419,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const choiceField = row.querySelector('[data-non-stock-choice]');
             const suggestedName = String(event.detail?.name || '').trim();
 
-            // Pangalan lang muna. Engineer pa rin ang pipili kung stock o non-stock.
+            // Pangalan lang ang kinukuha mula sa suggestion.
             if (materialPicker) materialPicker.value = 'manual';
             if (materialNameField) materialNameField.value = suggestedName;
             if (choiceField) choiceField.value = '';
@@ -1459,50 +1432,6 @@ document.addEventListener('DOMContentLoaded', function () {
             updateSaveDraftState(form);
         });
         window.EdgeMaterialSuggestions?.bind(row);
-
-        row.addEventListener('edge:non-stock-choice-reset', function () {
-            updateManualMaterialNameState(row, false);
-            saveFormDraft(form);
-            updateSaveDraftState(form);
-        });
-
-        row.addEventListener('edge:material-row-merged', function () {
-            updateCostEntryNumbers(form);
-            validateDuplicateMaterials(form, true);
-            syncTotal(form);
-            saveFormDraft(form);
-            updateSaveDraftState(form);
-        });
-
-        row.querySelector('[data-use-existing-material]')?.addEventListener('click', function () {
-            const decision = row.querySelector('[data-manual-material-decision]');
-            const option = Array.from(materialPicker?.options || []).find(function (item) {
-                return item.value === decision?.dataset.materialId;
-            });
-            selectExistingMaterialOption(row, option);
-            showMissingFieldsAfterChoice();
-            saveFormDraft(form);
-            updateSaveDraftState(form);
-        });
-
-        row.querySelector('[data-keep-non-stock]')?.addEventListener('click', function () {
-            const choiceField = row.querySelector('[data-non-stock-choice]');
-            if (choiceField) choiceField.value = 'keep';
-            updateManualMaterialNameState(row, false);
-            showMissingFieldsAfterChoice();
-            saveFormDraft(form);
-            updateSaveDraftState(form);
-        });
-
-        row.querySelector('[data-manual-material-decision]')?.addEventListener('focusout', function (event) {
-            const decision = event.currentTarget;
-            window.setTimeout(function () {
-                if (!decision.contains(document.activeElement)) {
-                    updateManualMaterialNameState(row, true);
-                    updateSaveDraftState(form);
-                }
-            }, 0);
-        });
 
         typeField?.addEventListener('change', function () {
             const nextType = typeField.value;
@@ -1623,7 +1552,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 delete nameField.dataset.validationTouched;
                 nameField.classList.remove('is-valid');
             }
-            if (name) {
+            if (event.target.value !== '') {
                 clearFieldError(visiblePicker);
                 if (visiblePicker) delete visiblePicker.dataset.validationTouched;
             }
@@ -1669,9 +1598,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         row.querySelectorAll('input, select').forEach(function (field) {
             field.addEventListener('input', function () {
+                if (field.name === 'item_name[]') syncMaterialNameLocks(form);
                 if (field.name === 'item_name[]' || field.name === 'notes[]') {
                     updateManualMaterialNameState(row, field.dataset.validationTouched === 'true');
-                } else if (!field.matches('[data-costing-decimal]')) {
+                } else if (!field.matches('[data-costing-decimal], [data-material-picker]')) {
                     clearFieldError(field);
                 }
                 if (field.name === 'item_name[]' && (field.dataset.validationTouched === 'true' || form.querySelector('[data-duplicate-material-error]'))) validateDuplicateMaterials(form, true);
@@ -1688,7 +1618,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 if (field.name === 'item_name[]' || field.name === 'notes[]') {
                     updateManualMaterialNameState(row, field.dataset.validationTouched === 'true');
-                } else {
+                } else if (!field.matches('[data-material-picker]')) {
                     clearFieldError(field);
                 }
                 if (field.name === 'item_name[]') validateDuplicateMaterials(form, true);
@@ -1731,6 +1661,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     title: 'Remove Material?',
                     message: 'This material row has entered details. Remove it?',
                     confirm: 'Remove',
+                    destructive: true,
                     onConfirm: removeRow,
                 });
                 return;
@@ -2071,6 +2002,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // Kunin muna ang saved server values bago mag-restore ng unsaved browser draft.
         form.dataset.savedSnapshot = formSnapshot(form);
         const draftWasRestored = restoreFormDraft(form);
+        syncMaterialNameLocks(form);
         updateCostEntryNumbers(form);
         if (draftWasRestored) {
             // Ibalik din ang error state ng dating invalid na draft fields.
@@ -2365,6 +2297,7 @@ document.addEventListener('DOMContentLoaded', function () {
         inspectionActionConfirmCancel.classList.toggle('inspection-action-confirm__discard', Boolean(options.secondaryDestructive));
         inspectionActionConfirmSubmit.classList.toggle('inspection-action-confirm__save-draft', hasSecondaryAction);
         inspectionActionConfirmSubmit.classList.toggle('inspection-action-confirm__hold', Boolean(options.holdAction));
+        inspectionActionConfirmSubmit.classList.toggle('inspection-action-confirm__danger', Boolean(options.destructive));
         inspectionActionConfirmClose.hidden = Boolean(options.hideClose);
         if (inspectionActionConfirmSummary) {
             inspectionActionConfirmSummary.hidden = !options.summary;

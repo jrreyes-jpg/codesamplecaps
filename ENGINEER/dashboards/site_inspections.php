@@ -860,7 +860,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $inventoryIds = $_POST['inventory_id'] ?? [];
         $materialIds = $_POST['material_id'] ?? [];
         $itemNames = $_POST['item_name'] ?? [];
-        $nonStockChoices = $_POST['non_stock_choice'] ?? [];
         $quantities = $_POST['quantity'] ?? [];
         $units = $_POST['unit'] ?? [];
         $unitCosts = $_POST['unit_cost'] ?? [];
@@ -889,8 +888,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hasEvidenceChange = false;
         $rows = [];
         $grandTotal = 0.0;
-        $seenStockMaterialIds = [];
-        $seenNonStockMaterialNames = [];
+        $seenMaterialNames = [];
+        $hasMatchingStockName = false;
         $assetRequirements = [];
         $selectedAssetIds = [];
         $activeMaterialsByName = [];
@@ -918,7 +917,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $inventoryId = (int)($inventoryIds[$index] ?? 0);
             $materialId = (int)($materialIds[$index] ?? 0);
             $itemNotes = trim((string)($notes[$index] ?? ''));
-            $nonStockChoice = trim((string)($nonStockChoices[$index] ?? ''));
 
             if ($itemType === '') {
                 $error = 'Please select a valid cost type.';
@@ -984,29 +982,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $matchingMaterial = $activeMaterialsByName[engineer_inspection_material_name_identity($itemName)] ?? null;
-                if ($matchingMaterial) {
-                    if ($nonStockChoice !== 'keep') {
-                        $error = 'Choose Use from stock or Keep as Non-stock.';
-                        break;
-                    }
-                }
+                if ($matchingMaterial) $hasMatchingStockName = true;
 
             }
 
             $materialIdentity = engineer_inspection_material_name_identity($itemName);
-            if ($materialId > 0) {
-                if (isset($seenStockMaterialIds[$materialId])) {
-                    $error = 'Duplicate material row. Update the existing row instead.';
-                    break;
-                }
-                $seenStockMaterialIds[$materialId] = true;
-            } elseif ($materialIdentity !== '') {
-                if (isset($seenNonStockMaterialNames[$materialIdentity])) {
-                    $error = 'Duplicate material row. Update the existing row instead.';
-                    break;
-                }
-                $seenNonStockMaterialNames[$materialIdentity] = true;
+            if ($materialIdentity !== '' && isset($seenMaterialNames[$materialIdentity])) {
+                $error = 'This material is already added. Update the existing row instead.';
+                break;
             }
+            $seenMaterialNames[$materialIdentity] = true;
 
             $lineTotal = $quantity * $unitCost;
             $grandTotal += $lineTotal;
@@ -1022,6 +1007,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'line_total' => $lineTotal,
                 'notes' => $itemNotes,
             ];
+        }
+
+        if ($error === '' && $hasMatchingStockName) {
+            $error = 'This material is in stock records. Select it from Material Reference or use a different name.';
         }
 
         $directCostTypes = inquiry_quote_item_type_options();
@@ -2309,13 +2298,6 @@ require __DIR__ . '/../layout/header.php';
                                                     <span class="shared-material-suggestions" data-material-suggestion-list hidden></span>
                                                 </div>
                                             </label>
-                                            <input type="hidden" name="non_stock_choice[]" value="" data-non-stock-choice>
-                                            <span class="shared-material-decision" data-manual-material-decision hidden>
-                                                <span class="shared-material-decision__actions">
-                                                    <button type="button" data-use-existing-material>Use from stock</button>
-                                                    <button type="button" data-keep-non-stock>Keep as Non-stock</button>
-                                                </span>
-                                            </span>
                                         </div>
                                         <label class="shared-material-cost-row__quantity">
                                             <span>Qty <b aria-hidden="true">*</b></span>

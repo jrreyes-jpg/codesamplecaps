@@ -5,6 +5,16 @@ function inquiry_name_max_length(): int
     return 150;
 }
 
+function inquiry_company_name_is_valid(string $name): bool
+{
+    $name = trim($name);
+    if ($name === '') return true;
+    $length = mb_strlen($name, 'UTF-8');
+    return $length >= 2 && $length <= 150
+        && (bool)preg_match('/\p{L}/u', $name)
+        && (bool)preg_match('/^[\p{L}\p{M}\p{N} .,\'\x{2019}&()\-]+$/u', $name);
+}
+
 function inquiry_name_is_valid(string $name): bool
 {
     $name = trim($name);

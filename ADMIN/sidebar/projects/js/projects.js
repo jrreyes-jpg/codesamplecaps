@@ -1928,9 +1928,7 @@ function initWalkInInquiryPanel() {
             resetValidation(companyName, companyError);
             return true;
         }
-        const allowed = /^[\p{L}\p{M}\p{N} .,'\u2019&()\-]+$/u.test(value);
-        const letters = value.match(/\p{L}/gu) || [];
-        return setValidation(companyName, companyError, value.length >= 2 && value.length <= 150 && allowed && letters.length >= 1
+        return setValidation(companyName, companyError, window.EdgeInquiryName.validCompany(value)
             ? ''
             : window.EdgeInquiryName.messages.company);
     }
@@ -1940,7 +1938,7 @@ function initWalkInInquiryPanel() {
         if (value === '' || value === '09') {
             return setValidation(contactNumber, contactError, 'Contact Number is required.');
         }
-        return setValidation(contactNumber, contactError, /^09\d{9}$/.test(value) ? '' : window.EdgeInquiryName.messages.phone);
+        return setValidation(contactNumber, contactError, window.EdgeInquiryName.validPhone(value) ? '' : window.EdgeInquiryName.messages.phone);
     }
 
     function validateAutofilledIdentity(field) {
@@ -2546,7 +2544,7 @@ function initWalkInInquiryPanel() {
 
         return requiredFieldsReady
             && emailIsVerified
-            && /^09\d{9}$/.test(String(contactNumber?.value || ''))
+            && window.EdgeInquiryName.validPhone(contactNumber?.value)
             && isSelectedLocation(regionSelect, getRegionOptions())
             && isSelectedLocation(areaSelect, getAreaOptions())
             && isSelectedLocation(citySelect, getCityOptions())
@@ -2909,7 +2907,7 @@ function initWalkInInquiryPanel() {
                 validateAutofilledIdentity(contactNumber);
             }, delay);
         });
-        if (emailAddress?.value || /^09\d{9}$/.test(contactNumber?.value || '')) {
+        if (emailAddress?.value || window.EdgeInquiryName.validPhone(contactNumber?.value)) {
             checkExistingContact();
         }
     }
@@ -3017,7 +3015,7 @@ function initWalkInInquiryPanel() {
         keepContactCursorAfterPrefix();
         if (shouldShowValidation(contactNumber)) validateContact();
         window.clearTimeout(contactCheckTimer);
-        if (/^09\d{9}$/.test(contactNumber.value)) {
+        if (window.EdgeInquiryName.validPhone(contactNumber.value)) {
             checkExistingContact();
         } else {
             contactCheckTimer = window.setTimeout(checkExistingContact, 450);
@@ -3359,7 +3357,7 @@ function initWalkInInquiryPanel() {
         } catch (error) {
         }
         loadLocations();
-        if (emailAddress?.value || /^09\d{9}$/.test(contactNumber?.value || '')) {
+        if (emailAddress?.value || window.EdgeInquiryName.validPhone(contactNumber?.value)) {
             checkExistingContact();
         }
     } else {

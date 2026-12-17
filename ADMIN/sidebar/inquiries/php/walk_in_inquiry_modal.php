@@ -43,7 +43,6 @@ require_once __DIR__ . '/../../../../config/inquiry_service_categories.php';
                         <span class="walk-in-validation-check" aria-hidden="true"></span>
                     </span>
                     <small class="walk-in-field-error" data-walk-in-contact-error></small>
-                    <small class="walk-in-field-help">Enter 11 digits starting with 09.</small>
                 </div>
 
                 <div class="input-group input-group-wide">

@@ -95,15 +95,7 @@ if (!inquiry_name_is_valid($clientName)) {
     $errors[] = 'client_name';
 }
 
-if (
-    $companyName !== ''
-    && (
-        mb_strlen($companyName, 'UTF-8') < 2
-        || mb_strlen($companyName, 'UTF-8') > 150
-        || !has_meaningful_letters($companyName, 1)
-        || !preg_match("/^[\\p{L}\\p{M}\\p{N} .,'’&()\\-]+$/u", $companyName)
-    )
-) {
+if (!inquiry_company_name_is_valid($companyName)) {
     $errors[] = 'company_name';
 }
 

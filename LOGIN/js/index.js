@@ -476,7 +476,6 @@ const initInquiryForm = () => {
         return;
     }
 
-    const phonePattern = /^09\d{9}$/;
     const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
     const isValidInquiryEmail = (value) => window.edgeEmailVerificationUI?.isValidEmail
         ? window.edgeEmailVerificationUI.isValidEmail(value)
@@ -563,11 +562,7 @@ const initInquiryForm = () => {
             resetFieldState(field);
             return true;
         }
-        if (Array.from(value).length < 2 || Array.from(value).length > 150) {
-            setFieldError(field, window.EdgeInquiryName.messages.company);
-            return false;
-        }
-        if (!/^[\p{L}\p{M}\p{N} .,'\u2019&()\-]+$/u.test(value) || !hasMeaningfulText(value, 1)) {
+        if (!window.EdgeInquiryName.validCompany(value)) {
             setFieldError(field, window.EdgeInquiryName.messages.company);
             return false;
         }
@@ -1566,7 +1561,7 @@ const initInquiryForm = () => {
             const email = (emailInput?.value || '').trim().toLowerCase();
 
             return requiredFieldsReady
-                && phonePattern.test(contactInput.value.trim())
+                && window.EdgeInquiryName.validPhone(contactInput.value.trim())
                 && email !== ''
                 && email === verifiedEmail
                 && clientNameLetters.length >= 2
@@ -1632,7 +1627,7 @@ const initInquiryForm = () => {
                 return true;
             }
             if (field === contactInput) {
-                if (!phonePattern.test(value)) {
+                if (!window.EdgeInquiryName.validPhone(value)) {
                     setFieldError(field, window.EdgeInquiryName.messages.phone);
                     return false;
                 }
@@ -2440,7 +2435,7 @@ const restoreInquiryDraft = () => {
                 firstInvalidField = firstInvalidField || clientNameInput;
             }
 
-            if (!phonePattern.test(contactInput.value.trim())) {
+            if (!window.EdgeInquiryName.validPhone(contactInput.value.trim())) {
                 setFieldError(contactInput, window.EdgeInquiryName.messages.phone);
                 firstInvalidField = firstInvalidField || contactInput;
             }

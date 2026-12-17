@@ -8,6 +8,13 @@
         return /^[\p{L}\p{M} .'\u2019-]+$/u.test(value) && /\p{L}/u.test(value);
     };
     const validOtherService = (value) => (String(value || '').match(/\p{L}/gu) || []).length >= 4;
+    const validPhone = (value) => /^09\d{9}$/.test(String(value || ''));
+    const validCompany = (input) => {
+        const value = String(input || '').trim();
+        const length = Array.from(value).length;
+        return value === '' || (length >= 2 && length <= 150
+            && /^[\p{L}\p{M}\p{N} .,'\u2019&()\-]+$/u.test(value) && /\p{L}/u.test(value));
+    };
     const messages = Object.freeze({
         name: 'Use letters and valid punctuation.',
         company: 'Enter a valid company name.',
@@ -18,5 +25,5 @@
         email: 'Please enter a complete email address.',
         otherService: 'Enter at least 4 letters.',
     });
-    window.EdgeInquiryName = { fullName, validField, validOtherService, messages };
+    window.EdgeInquiryName = { fullName, validField, validOtherService, validPhone, validCompany, messages };
 }());

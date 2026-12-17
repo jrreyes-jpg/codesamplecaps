@@ -185,16 +185,7 @@ function create_walk_in_inquiry(mysqli $conn, array $input, array &$notification
     if (!inquiry_name_is_valid($clientName)) {
         throw new InvalidArgumentException('Enter a valid full name.');
     }
-    preg_match_all('/\p{L}/u', $companyName, $companyLetters);
-    if (
-        $companyName !== ''
-        && (
-            mb_strlen($companyName, 'UTF-8') < 2
-            || mb_strlen($companyName, 'UTF-8') > 150
-            || count($companyLetters[0]) < 1
-            || !preg_match("/^[\\p{L}\\p{M}\\p{N} .,'\\x{2019}&()\\-]+$/u", $companyName)
-        )
-    ) {
+    if (!inquiry_company_name_is_valid($companyName)) {
         throw new InvalidArgumentException('Enter a valid company name or leave it blank.');
     }
     if (!inquiry_email_is_valid_format($email)) {

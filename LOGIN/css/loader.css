@@ -48,6 +48,14 @@
     visibility: hidden;
 }
 
+.page-loader:not(.is-animation-ready) .page-loader__scene {
+    visibility: hidden;
+}
+
+.page-loader:not(.is-animation-ready) .page-loader__scene * {
+    animation-play-state: paused;
+}
+
 .page-loader::before,
 .page-loader::after {
     position: absolute;

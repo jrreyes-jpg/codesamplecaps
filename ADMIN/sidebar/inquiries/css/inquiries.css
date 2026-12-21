@@ -1128,7 +1128,7 @@
 .inquiry-details-edit-form {
     display: grid;
     gap: 16px;
-    margin-top: 18px;
+    margin-top: 0;
     padding: 18px;
     border: 1px solid #f4c66a;
     border-radius: 14px;
@@ -1137,6 +1137,20 @@
 
 .inquiry-details-edit-form[hidden] {
     display: none;
+}
+
+[data-inquiry-details-view][hidden] {
+    display: none;
+}
+
+.inquiry-details-edit-button {
+    width: auto;
+    min-height: 44px;
+    white-space: nowrap;
+}
+
+.inquiry-modal__head.has-edit-action h2 {
+    overflow-wrap: anywhere;
 }
 
 .inquiry-details-edit-grid small[aria-live] {
@@ -1162,9 +1176,16 @@
 .inquiry-details-edit-grid label {
     display: grid;
     gap: 7px;
+    align-content: start;
     min-width: 0;
     color: #344054;
     font-weight: 600;
+}
+
+.inquiry-edit-label small {
+    color: #64748b;
+    font-size: 0.8em;
+    font-weight: 500;
 }
 
 .inquiry-details-edit-grid input,
@@ -1182,6 +1203,28 @@
 
 .inquiry-details-edit-grid textarea {
     resize: vertical;
+}
+
+.inquiry-details-edit-grid :is(input, select) {
+    min-height: 48px;
+    box-sizing: border-box;
+}
+
+.inquiry-details-edit-grid input[readonly] {
+    background: #e9eef4;
+    color: #334155;
+    cursor: default;
+}
+
+.inquiry-details-edit-grid small[aria-live] {
+    min-height: 1.25em;
+    overflow-wrap: anywhere;
+}
+
+.inquiry-details-edit-grid .inquiry-edit-date-help {
+    color: #64748b;
+    font-weight: 400;
+    overflow-wrap: anywhere;
 }
 
 .inquiry-details-edit-grid :is(input, select, textarea):focus {
@@ -2293,6 +2336,10 @@
 }
 
 @media (min-width: 641px) {
+    .inquiry-modal--page .inquiry-modal__head.has-edit-action > div:first-child {
+        padding-right: 320px;
+    }
+
     .inquiry-modal--page .inquiry-modal__head {
         padding-top: 12px;
         padding-bottom: 12px;
@@ -2901,6 +2948,12 @@
     .inquiry-modal--page .inquiry-modal__tools {
         position: static;
         width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .inquiry-modal--page .inquiry-details-edit-button,
+    .inquiry-modal--page .inquiry-close-action {
+        flex: 1 1 150px;
     }
 
     .inquiry-modal--page .inquiry-close-action,

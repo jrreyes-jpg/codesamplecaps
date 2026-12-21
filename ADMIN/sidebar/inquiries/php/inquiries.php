@@ -1195,6 +1195,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     'preferred_inspection_date' => $preferredDate,
                                 ]
                             );
+                            if ($isAjaxRequest) {
+                                $_SESSION['inquiry_center_flash'] = 'Inquiry details updated.';
+                                header('Content-Type: application/json; charset=UTF-8');
+                                echo json_encode(['success' => true, 'redirect' => '/codesamplecaps/ADMIN/sidebar/inquiries/php/inquiries.php?' . http_build_query(['status' => 'Pending Review', 'details' => $inquiryId, 'tab' => 'client'])]);
+                                exit();
+                            }
                             inquiry_center_redirect_to_open_modal($inquiryId, 'Pending Review', 'Inquiry details updated.', 'client');
                         } else {
                             $error = 'Failed to update inquiry details.';
@@ -3106,6 +3112,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                             ? $detailsReturnUrl
                             : '/codesamplecaps/ADMIN/sidebar/inquiries/php/inquiries.php' . (!empty($inquiry['archived_at']) ? '?view=archive' : '');
                         [$projectDescription, $otherServiceDetails] = inquiry_service_description_parts((string)$inquiry['description']);
+                        $canEditInquiry = $isDetailsPage && empty($inquiry['archived_at']) && $currentStatus === 'Pending Review' && !$latestInspection;
                         ?>
                         <div class="inquiry-modal<?php echo $isDetailsPage ? ' inquiry-modal--page' : ''; ?>" id="<?php echo $inquiryModalId; ?>" data-inquiry-id="<?php echo (int)$inquiry['id']; ?>" data-inspection-id="<?php echo (int)($latestInspection['id'] ?? 0); ?>" data-inspection-status="<?php echo htmlspecialchars((string)($latestInspection['status'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" data-inspection-submitted-at="<?php echo htmlspecialchars((string)($latestInspection['submitted_at'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" data-quotation-status="<?php echo htmlspecialchars($quotationStage, ENT_QUOTES, 'UTF-8'); ?>"<?php echo $isServerOpenedModal ? '' : ' hidden'; ?>>
                             <div class="inquiry-modal__panel" id="inquiryDetailsTop<?php echo (int)$inquiry['id']; ?>" role="<?php echo $isDetailsPage ? 'region' : 'dialog'; ?>" <?php echo $isDetailsPage ? '' : 'aria-modal="true"'; ?> aria-labelledby="inquiryModalTitle<?php echo (int)$inquiry['id']; ?>">
@@ -3114,7 +3121,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         <a href="<?php echo htmlspecialchars($inquiryListUrl, ENT_QUOTES, 'UTF-8'); ?>" class="inquiry-modal__back admin-sticky-back-button" aria-label="Go back">&larr; <?php echo $detailsReturnUrl !== '' ? 'Back to Quotation' : 'Back to Inquiries'; ?></a>
                                     </div>
                                 <?php endif; ?>
-                                <div class="inquiry-modal__head<?php echo $isDetailsPage && !empty($inquiry['archived_at']) ? ' has-page-archive-actions' : ''; ?>">
+                                <div class="inquiry-modal__head<?php echo $isDetailsPage && !empty($inquiry['archived_at']) ? ' has-page-archive-actions' : ''; ?><?php echo $canEditInquiry ? ' has-edit-action' : ''; ?>">
                                     <div>
                                         <span class="reports-kicker"><?php echo (string)($inquiry['inquiry_source'] ?? 'online') === 'walk_in' ? 'Walk-in Inquiry Details' : 'Online Inquiry Details'; ?></span>
                                         <h2 id="inquiryModalTitle<?php echo (int)$inquiry['id']; ?>"><?php echo htmlspecialchars((string)$inquiry['client_name'], ENT_QUOTES, 'UTF-8'); ?></h2>
@@ -3136,6 +3143,9 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         </div>
                                     <?php endif; ?>
                                     <div class="inquiry-modal__tools">
+                                        <?php if ($canEditInquiry): ?>
+                                            <button type="button" class="btn-secondary inquiry-details-edit-button" data-inquiry-details-edit-open aria-expanded="false" aria-controls="inquiryDetailsEdit<?php echo (int)$inquiry['id']; ?>"><span aria-hidden="true">&#9998;</span> Edit Details</button>
+                                        <?php endif; ?>
                                         <?php if (empty($inquiry['archived_at']) && (int)$inquiry['linked_project_count'] > 0): ?>
                                             <span class="inquiry-close-project-notice">Cannot close: a project has already been created.</span>
                                         <?php elseif (empty($inquiry['archived_at'])): ?>
@@ -3185,6 +3195,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                             <div class="inquiry-modal-panels" <?php echo !empty($inquiry['archived_at']) ? 'data-archived-readonly="true"' : ''; ?>>
                                 <section class="inquiry-tab-panel<?php echo $serverOpenTab === 'client' ? ' is-active' : ''; ?>" data-inquiry-panel="client"<?php echo $serverOpenTab === 'client' ? '' : ' hidden'; ?>>
                                     <div class="inquiry-section-title">Contact and Request Details</div>
+                                    <div data-inquiry-details-view>
                                     <div class="inquiry-details-grid inquiry-details-grid--plain">
                                         <?php if (trim((string)$inquiry['email']) !== ''): ?>
                                             <div class="inquiry-detail"><span>Email</span><strong><?php echo htmlspecialchars((string)$inquiry['email'], ENT_QUOTES, 'UTF-8'); ?></strong></div>
@@ -3213,26 +3224,25 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                             <strong><?php echo nl2br(htmlspecialchars($projectDescription, ENT_QUOTES, 'UTF-8')); ?></strong>
                                         </div>
                                     </div>
+                                    </div>
 
-                                    <?php if ($isDetailsPage && empty($inquiry['archived_at']) && $currentStatus === 'Pending Review' && !$latestInspection): ?>
-                                        <button type="button" class="btn-secondary" data-inquiry-details-edit-open aria-expanded="false" aria-controls="inquiryDetailsEdit<?php echo (int)$inquiry['id']; ?>"><span aria-hidden="true">&#9998;</span> Edit Details</button>
+                                    <?php if ($canEditInquiry): ?>
                                         <form method="POST" id="inquiryDetailsEdit<?php echo (int)$inquiry['id']; ?>" class="inquiry-details-edit-form" hidden>
                                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                             <input type="hidden" name="action" value="update_inquiry_details">
                                             <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">
                                             <div class="inquiry-details-edit-form__head">
                                                 <strong>Edit Details</strong>
-                                                <span>Update only the details confirmed by the client.</span>
+                                                <span>Update details confirmed by the client.</span>
                                             </div>
                                             <div class="inquiry-details-edit-grid">
                                                 <label>
-                                                    <span>Client Name</span>
+                                                    <span class="inquiry-edit-label">Client Name <small>Read only</small></span>
                                                     <input type="text" name="client_name" minlength="2" maxlength="150" value="<?php echo htmlspecialchars((string)$inquiry['client_name'], ENT_QUOTES, 'UTF-8'); ?>" readonly required>
                                                 </label>
                                                 <label>
-                                                    <span>Email</span>
+                                                    <span class="inquiry-edit-label">Email <small>Read only</small></span>
                                                     <input type="email" name="email" maxlength="150" value="<?php echo htmlspecialchars((string)$inquiry['email'], ENT_QUOTES, 'UTF-8'); ?>" readonly required>
-                                                    <small>Verified email. A new email needs OTP verification.</small>
                                                 </label>
                                                 <label>
                                                     <span>Contact Number</span>
@@ -3242,6 +3252,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 <label>
                                                     <span>Tentative Inspection Date</span>
                                                     <input type="date" name="preferred_inspection_date" value="<?php echo htmlspecialchars((string)($inquiry['preferred_inspection_date'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" data-inquiry-edit-date required>
+                                                    <small class="inquiry-edit-date-help">Before 5:00 PM, today is allowed. From 5:00 PM, choose tomorrow onward. Select a date within 30 days.</small>
                                                     <small data-inquiry-edit-date-error aria-live="polite"></small>
                                                 </label>
                                                 <label>
@@ -3258,9 +3269,9 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                     <input type="text" name="other_service_details" minlength="4" maxlength="250" value="<?php echo htmlspecialchars($otherServiceDetails, ENT_QUOTES, 'UTF-8'); ?>"<?php echo $selectedService === 'Other / Not sure yet' ? ' required' : ' disabled'; ?>>
                                                 </label>
                                                 <label>
-                                                    <span>Estimated Budget</span>
+                                                    <span>Estimated Budget <small>(Optional)</small></span>
                                                     <select name="estimated_budget">
-                                                        <option value="">Not provided</option>
+                                                        <option value="" disabled<?php echo empty($inquiry['estimated_budget']) ? ' selected' : ''; ?>>Select budget range</option>
                                                         <?php foreach (inquiry_budget_options() as $budgetValue => $budgetLabel): ?>
                                                             <option value="<?php echo htmlspecialchars($budgetValue, ENT_QUOTES, 'UTF-8'); ?>"<?php echo (string)($inquiry['estimated_budget'] ?? '') === $budgetValue ? ' selected' : ''; ?>><?php echo htmlspecialchars($budgetLabel, ENT_QUOTES, 'UTF-8'); ?></option>
                                                         <?php endforeach; ?>

@@ -610,15 +610,7 @@ const initInquiryForm = () => {
     };
 
     const normalizeContactNumber = (field) => {
-        let digits = field.value.replace(/\D/g, '');
-
-        if (digits.startsWith('639')) {
-            digits = '09' + digits.slice(3);
-        } else if (!digits.startsWith('09')) {
-            digits = '09' + digits.replace(/^0+/, '').replace(/^9?/, '');
-        }
-
-        field.value = digits.slice(0, 11);
+        field.value = window.EdgeInquiryName.normalizePhone(field.value);
     };
 
     inquiryForms.forEach((inquiryForm) => {

@@ -9,6 +9,12 @@
     };
     const validOtherService = (value) => (String(value || '').match(/\p{L}/gu) || []).length >= 4;
     const validPhone = (value) => /^09\d{9}$/.test(String(value || ''));
+    const normalizePhone = (value) => {
+        let digits = String(value || '').replace(/\D/g, '');
+        if (digits.startsWith('639')) digits = '09' + digits.slice(3);
+        else if (!digits.startsWith('09')) digits = '09' + digits.replace(/^0+/, '').replace(/^9?/, '');
+        return digits.slice(0, 11);
+    };
     const validCompany = (input) => {
         const value = String(input || '').trim();
         const length = Array.from(value).length;
@@ -25,5 +31,5 @@
         email: 'Please enter a complete email address.',
         otherService: 'Enter at least 4 letters.',
     });
-    window.EdgeInquiryName = { fullName, validField, validOtherService, validPhone, validCompany, messages };
+    window.EdgeInquiryName = { fullName, validField, validOtherService, validPhone, normalizePhone, validCompany, messages };
 }());

@@ -1,8 +1,7 @@
 (function () {
     'use strict';
 
-    function sync(input) {
-        if (!input) return;
+    function range() {
         const parts = new Intl.DateTimeFormat('en-CA', {
             timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit',
             day: '2-digit', hour: '2-digit', hourCycle: 'h23'
@@ -17,15 +16,24 @@
         }
         const min = Number(parts.hour) >= 17 ? addDays(1) : today;
         const max = addDays(30);
+        return { min: min, max: max };
+    }
+
+    function sync(input) {
+        if (!input) return;
+        const dates = range();
+        const min = dates.min;
+        const max = dates.max;
         if (input.min !== min) input.min = min;
         if (input.max !== max) input.max = max;
     }
 
-    function state(input) {
+    function state(input, dates) {
         if (input.validity.badInput) return 'invalid';
         if (!input.value) return 'missing';
-        return input.value < input.min || input.value > input.max ? 'range' : 'valid';
+        const limits = dates || input;
+        return input.value < limits.min || input.value > limits.max ? 'range' : 'valid';
     }
 
-    window.EdgeInspectionDate = { sync: sync, state: state };
+    window.EdgeInspectionDate = { sync: sync, state: state, range: range };
 }());

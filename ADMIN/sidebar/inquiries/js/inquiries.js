@@ -714,6 +714,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const inquiryDetailsEditForm = document.querySelector('.inquiry-details-edit-form');
     const inquiryDetailsSaveButton = inquiryDetailsEditForm?.querySelector('[data-inquiry-details-save]');
     const inquiryEditOpenButton = document.querySelector('[data-inquiry-details-edit-open]');
+    const inquiryDetailsView = inquiryDetailsEditForm?.closest('[data-inquiry-panel="client"]')?.querySelector('[data-inquiry-details-view]');
     const inquiryEditCancelButton = inquiryDetailsEditForm?.querySelector('[data-inquiry-details-cancel]');
     const inquiryEditDate = inquiryDetailsEditForm?.querySelector('[data-inquiry-edit-date]');
     const inquiryEditPhone = inquiryDetailsEditForm?.querySelector('[name="contact_no"]');
@@ -723,6 +724,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const otherServiceField = inquiryDetailsEditForm?.querySelector('[data-inquiry-other-service-field]');
     const otherServiceInput = otherServiceField?.querySelector('input[name="other_service_details"]');
     let inquiryDetailsSaveAccepted = false;
+    let inquiryDetailsSaving = false;
 
     const editableFormValue = function (form) {
         return Array.from(new FormData(form).entries())
@@ -737,53 +739,97 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (inquiryDetailsEditForm && inquiryDetailsSaveButton) {
         const initialDate = inquiryEditDate?.value || '';
+        inquiryDetailsEditForm.noValidate = true;
         inquiryEditOpenButton?.addEventListener('click', function () {
+            if (inquiryDetailsView) inquiryDetailsView.hidden = true;
             inquiryDetailsEditForm.hidden = false;
             inquiryEditOpenButton.setAttribute('aria-expanded', 'true');
-            inquiryDetailsEditForm.querySelector('[name="contact_no"]')?.focus();
+            inquiryEditOpenButton.disabled = true;
         });
-        inquiryEditCancelButton?.addEventListener('click', function () {
+        const cancelDetailsEdit = function () {
             inquiryDetailsEditForm.reset();
             if (inquiryEditDateError) inquiryEditDateError.textContent = '';
             if (inquiryEditPhoneError) inquiryEditPhoneError.textContent = '';
             syncOtherServiceField();
             inquiryDetailsEditForm.hidden = true;
+            if (inquiryDetailsView) inquiryDetailsView.hidden = false;
             inquiryEditOpenButton?.setAttribute('aria-expanded', 'false');
+            if (inquiryEditOpenButton) inquiryEditOpenButton.disabled = false;
             inquiryEditOpenButton?.focus();
+            updateDetailsSaveState();
+        };
+        inquiryEditCancelButton?.addEventListener('click', function () {
+            if (inquiryDetailsEditForm.dataset.dirty === '1') {
+                showDiscardConfirm(inquiryDetailsEditForm.closest('.inquiry-modal'), cancelDetailsEdit, function () { inquiryEditCancelButton.focus(); });
+            } else {
+                cancelDetailsEdit();
+            }
         });
         const initialDetailsValue = editableFormValue(inquiryDetailsEditForm);
         const updateDetailsSaveState = function () {
+            let unchangedDate = false;
             if (inquiryEditDate) {
                 window.EdgeInspectionDate.sync(inquiryEditDate);
-                const dateInvalid = inquiryEditDate.value !== initialDate && window.EdgeInspectionDate.state(inquiryEditDate) !== 'valid';
+                const dateState = window.EdgeInspectionDate.state(inquiryEditDate, window.EdgeInspectionDate.range());
+                unchangedDate = inquiryEditDate.value !== '' && inquiryEditDate.value === initialDate && dateState !== 'invalid';
+                const dateInvalid = !unchangedDate && dateState !== 'valid';
                 inquiryEditDate.setCustomValidity(dateInvalid ? window.EdgeInquiryName.messages.date : '');
-                inquiryEditDate.removeAttribute('min');
-                inquiryEditDate.removeAttribute('max');
             }
             if (inquiryEditPhone) inquiryEditPhone.setCustomValidity(window.EdgeInquiryName.validPhone(inquiryEditPhone.value) ? '' : window.EdgeInquiryName.messages.phone);
             const hasChanges = editableFormValue(inquiryDetailsEditForm) !== initialDetailsValue;
-            const isValid = inquiryDetailsEditForm.checkValidity();
+            const isValid = Array.from(inquiryDetailsEditForm.elements).every(function (field) {
+                return (field === inquiryEditDate && unchangedDate) || !field.willValidate || field.checkValidity();
+            });
             inquiryDetailsEditForm.dataset.dirty = hasChanges ? '1' : '0';
-            inquiryDetailsSaveButton.disabled = !hasChanges || !isValid;
+            inquiryDetailsSaveButton.disabled = inquiryDetailsSaving || !hasChanges || !isValid;
         };
 
+        inquiryEditPhone?.addEventListener('input', function () {
+            inquiryEditPhone.value = window.EdgeInquiryName.normalizePhone(inquiryEditPhone.value);
+        });
         inquiryDetailsEditForm.addEventListener('input', updateDetailsSaveState);
         inquiryDetailsEditForm.addEventListener('change', updateDetailsSaveState);
+        inquiryEditDate?.addEventListener('focus', updateDetailsSaveState);
         inquiryEditDate?.addEventListener('blur', function () {
-            if (inquiryEditDateError) inquiryEditDateError.textContent = inquiryEditDate.validationMessage;
+            if (inquiryEditDateError) inquiryEditDateError.textContent = inquiryEditDate.value === initialDate ? '' : inquiryEditDate.validationMessage;
         });
         inquiryEditPhone?.addEventListener('blur', function () {
             if (inquiryEditPhoneError) inquiryEditPhoneError.textContent = inquiryEditPhone.validationMessage;
         });
         inquiryEditDate?.addEventListener('input', function () { if (inquiryEditDateError) inquiryEditDateError.textContent = ''; });
         inquiryEditPhone?.addEventListener('input', function () { if (inquiryEditPhoneError) inquiryEditPhoneError.textContent = ''; });
-        inquiryDetailsEditForm.addEventListener('submit', function (event) {
-            if (inquiryDetailsEditForm.dataset.dirty !== '1') {
-                event.preventDefault();
+        inquiryDetailsEditForm.addEventListener('submit', async function (event) {
+            event.preventDefault();
+            updateDetailsSaveState();
+            if (inquiryDetailsSaving || inquiryDetailsSaveButton.disabled) return;
+            if (!navigator.onLine) {
+                showPrerequisiteNotice('No internet connection. Your changes are not saved yet. Keep this page open and try again when online.');
                 return;
             }
-            inquiryDetailsSaveAccepted = true;
-            inquiryDetailsEditForm.dataset.dirty = '0';
+            inquiryDetailsSaving = true;
+            updateDetailsSaveState();
+            const detailsData = new FormData(inquiryDetailsEditForm);
+            inquiryDetailsEditForm.inert = true;
+            try {
+                const response = await fetch(inquiryDetailsEditForm.getAttribute('action') || window.location.href, {
+                    method: 'POST',
+                    body: detailsData,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const result = await response.json();
+                if (!result.success) {
+                    showPrerequisiteNotice(result.message || 'Could not save your changes. Please try again.');
+                    return;
+                }
+                inquiryDetailsSaveAccepted = true;
+                window.location.href = result.redirect;
+            } catch (error) {
+                showPrerequisiteNotice('Could not confirm if changes were saved. Keep this page open and check the inquiry before trying again.');
+            } finally {
+                inquiryDetailsEditForm.inert = false;
+                inquiryDetailsSaving = false;
+                updateDetailsSaveState();
+            }
         });
 
         const syncOtherServiceField = function () {
@@ -796,7 +842,10 @@ document.addEventListener('DOMContentLoaded', function () {
             updateDetailsSaveState();
         };
 
-        detailsServiceCategory?.addEventListener('change', syncOtherServiceField);
+        detailsServiceCategory?.addEventListener('change', function (event) {
+            syncOtherServiceField();
+            if (event.isTrusted && detailsServiceCategory.value === 'Other / Not sure yet') otherServiceInput?.focus();
+        });
         syncOtherServiceField();
         updateDetailsSaveState();
     }
@@ -829,7 +878,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     window.addEventListener('offline', function () {
         if (inquiryDetailsEditForm?.dataset.dirty === '1') {
-            showPrerequisiteNotice('Connection lost. Your changes are not saved yet. Keep this page open and save after the connection returns.');
+            showPrerequisiteNotice(inquiryDetailsSaving
+                ? 'Connection lost while saving. The save is not yet confirmed. Keep this page open.'
+                : 'Connection lost. Your changes are not saved yet. Keep this page open and save after the connection returns.');
         }
     });
 

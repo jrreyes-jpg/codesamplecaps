@@ -188,7 +188,7 @@ if (user_notifications_table_exists($conn)) {
                 if ($latestCostingId > $previousCostingId) {
                     $activeTargetCondition = user_notifications_active_target_condition('un');
                     $costingStmt = $conn->prepare(
-                        "SELECT un.id, un.message
+                        "SELECT un.id, un.reference_id, un.message, un.target_url
                          FROM user_notifications un
                          WHERE un.user_id = ?
                            AND un.type = 'engineer_inspection_report_submitted'

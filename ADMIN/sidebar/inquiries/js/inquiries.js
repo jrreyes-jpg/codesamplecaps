@@ -2586,6 +2586,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
         form.addEventListener('submit', function (event) {
             if (form.dataset.confirmed === '1') {
+                if (form.dataset.submitting === '1') {
+                    event.preventDefault();
+                    return;
+                }
+                form.dataset.submitting = '1';
+                form.querySelector('button[type="submit"]')?.setAttribute('disabled', '');
+                window.edgeActionLoading?.show({
+                    title: 'Approving costing...',
+                    message: 'Please wait.',
+                });
                 return;
             }
 
@@ -2607,17 +2617,25 @@ document.addEventListener('DOMContentLoaded', function () {
             showConfirm(
                 form,
                 isApprove
-                    ? 'This will approve the Engineer\'s costing and mark the inquiry as ready for quotation.'
+                    ? 'Mark this costing as ready for quotation?'
                     : 'The Engineer can fix the findings and costing, then submit it again.',
                 null,
                 isApprove
-                    ? { title: 'Approve Inspection Costing?', cancel: 'Cancel', confirm: 'Approve Costing', mode: 'inspection-approve' }
+                    ? { title: 'Approve Costing?', cancel: 'Cancel', confirm: 'Approve Costing', mode: 'inspection-approve' }
                     : { title: 'Return Costing to Engineer?', cancel: 'Keep Reviewing', confirm: 'Return Costing', mode: 'inspection-return' }
             );
         });
 
         remarks?.addEventListener('input', function () {
             remarks.setCustomValidity('');
+        });
+
+        window.addEventListener('pageshow', function (event) {
+            if (!event.persisted || form.dataset.submitting !== '1') return;
+            delete form.dataset.submitting;
+            delete form.dataset.confirmed;
+            form.querySelector('button[type="submit"]')?.removeAttribute('disabled');
+            window.edgeActionLoading?.hide();
         });
     });
 

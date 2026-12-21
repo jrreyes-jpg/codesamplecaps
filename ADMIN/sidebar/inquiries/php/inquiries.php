@@ -3410,10 +3410,11 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                     <?php endif; ?>
                                                 </div>
 
-                                                <div class="inspection-cost-comparison" aria-label="Client budget and engineer costing comparison">
+                                                <div class="inspection-cost-comparison" aria-label="Client budget">
                                                     <div><span>Client Budget</span><strong><?php echo htmlspecialchars(inquiry_budget_label($clientEstimatedBudget), ENT_QUOTES, 'UTF-8'); ?></strong></div>
-                                                    <div><span>Engineer Estimated Cost</span><strong><?php echo htmlspecialchars(inquiry_center_format_money($latestCostTotal), ENT_QUOTES, 'UTF-8'); ?></strong></div>
-                                                    <div class="inspection-cost-comparison__check <?php echo htmlspecialchars($clientBudgetCheckClass, ENT_QUOTES, 'UTF-8'); ?>"><span>Budget Status</span><strong><?php echo htmlspecialchars($clientBudgetCheckLabel, ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                                    <?php if ($clientBudgetPosition !== null): ?>
+                                                        <div class="inspection-cost-comparison__check <?php echo htmlspecialchars($clientBudgetCheckClass, ENT_QUOTES, 'UTF-8'); ?>"><span>Budget Status</span><strong><?php echo htmlspecialchars($clientBudgetCheckLabel, ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                                    <?php endif; ?>
                                                 </div>
 
                                                 <?php
@@ -3442,7 +3443,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 <?php if ($materialCostItems): ?>
                                                 <div class="inquiry-costing-table submitted-inspection-costing">
                                                     <div class="inquiry-costing-table__row submitted-inspection-costing__row submitted-inspection-costing__row--no-notes submitted-inspection-costing__row--head">
-                                                        <span>Type</span>
+                                                        <span>Source</span>
                                                         <span>Material</span>
                                                         <span>Qty</span>
                                                         <span>Unit</span>
@@ -3456,7 +3457,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                             && ($costItem['material_available'] ?? null) !== null
                                                             && (float)$costItem['material_available'] <= 0; ?>
                                                         <div class="inquiry-costing-table__row submitted-inspection-costing__row submitted-inspection-costing__row--no-notes">
-                                                            <span><small class="submitted-cost-type<?php echo $isNonStockCostItem ? ' submitted-cost-type--nonstock' : ''; ?>"><?php echo $isNonStockCostItem ? 'Non-stock' : 'Stock'; ?></small></span>
+                                                            <span><small class="submitted-cost-type<?php echo $isNonStockCostItem ? ' submitted-cost-type--nonstock' : ''; ?>"><?php echo $isNonStockCostItem ? 'Non-stock' : 'Inventory'; ?></small></span>
                                                             <span class="submitted-material-name">
                                                                 <?php echo htmlspecialchars((string)$costItem['item_name'], ENT_QUOTES, 'UTF-8'); ?>
                                                                 <?php if ($isCostItemOutOfStock): ?><small>Out of Stock</small><?php endif; ?>

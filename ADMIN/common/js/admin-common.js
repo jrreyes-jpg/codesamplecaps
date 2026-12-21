@@ -254,7 +254,11 @@ document.addEventListener('DOMContentLoaded', function () {
             if (typeof window.showToast !== 'function') return;
 
             const newItems = Array.isArray(data.new_items) ? data.new_items : [];
-            const newCostingItems = Array.isArray(data.new_costing_items) ? data.new_costing_items : [];
+            const activeInspection = document.querySelector('.inquiry-modal:not([hidden])[data-inspection-id]:has([data-inquiry-panel="inspection"].is-active:not([hidden]))');
+            const activeInspectionId = Number.parseInt(activeInspection?.dataset.inspectionId || '0', 10);
+            const newCostingItems = (Array.isArray(data.new_costing_items) ? data.new_costing_items : []).filter(function (item) {
+                return activeInspectionId <= 0 || Number.parseInt(item.reference_id || '0', 10) !== activeInspectionId;
+            });
             const acceptedQuotes = Array.isArray(data.new_accepted_quotations) ? data.new_accepted_quotations : [];
             if (acceptedQuotes.length && (newItems.length || newCostingItems.length)) {
                 window.showToast('New updates received. View notifications.', 'info', { action: 'admin-open-notifications' });
@@ -275,15 +279,23 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             if (newCostingItems.length && newItems.length) {
-                window.showToast('New inquiry and inspection costing received. Check notifications.', 'info');
+                window.showToast('New inquiry and inspection costing received. Check notifications.', 'info', { action: 'admin-open-notifications' });
                 return;
             }
             if (newCostingItems.length === 1) {
-                window.showToast(String(newCostingItems[0].message || 'New inspection costing submitted.'), 'info');
+                const item = newCostingItems[0];
+                const notificationId = Number.parseInt(item.id || '0', 10);
+                const targetUrl = String(item.target_url || '');
+                window.showToast(String(item.message || 'New inspection costing submitted.'), 'info', {
+                    onClick: notificationId > 0 && targetUrl !== '' ? function () {
+                        markUserNotificationRead(notificationId, targetUrl);
+                    } : null,
+                    action: notificationId > 0 && targetUrl !== '' ? '' : 'admin-open-notifications',
+                });
                 return;
             }
             if (newCostingItems.length > 1) {
-                window.showToast(newCostingItems.length + ' new inspection costings submitted.', 'info');
+                window.showToast(newCostingItems.length + ' new inspection costings submitted.', 'info', { action: 'admin-open-notifications' });
                 return;
             }
             if (data.show_unread_summary) {

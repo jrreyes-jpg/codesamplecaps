@@ -3557,13 +3557,13 @@ include __DIR__ . '/../../../admin_sidebar.php';
 
                                                 <?php if (empty($inquiry['archived_at']) && $latestInspectionStatus === 'Submitted' && $inspectionReviewStatus === 'Approved' && !$quotationDraft): ?>
                                                     <div class="submitted-inspection-action-row">
-                                                        <form id="createInspectionQuotation<?php echo (int)$inquiry['id']; ?>" method="POST" class="submitted-inspection-create-quotation-form" data-stock-shortage="<?php echo $hasInspectionStockShortage ? 'true' : 'false'; ?>" data-engineer-costing-total="<?php echo htmlspecialchars(inquiry_center_format_money($latestCostTotal), ENT_QUOTES, 'UTF-8'); ?>">
+                                                        <form id="createInspectionQuotation<?php echo (int)$inquiry['id']; ?>" method="POST" class="submitted-inspection-create-quotation-form" data-stock-shortage="<?php echo $hasInspectionStockShortage ? 'true' : 'false'; ?>" data-engineer-costing-total="<?php echo htmlspecialchars(inquiry_center_format_money($latestCostTotal), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $message === 'Inspection costing approved.' && (int)($_POST['inquiry_id'] ?? 0) === (int)$inquiry['id'] ? ' data-approval-success' : ''; ?>>
                                                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                                             <input type="hidden" name="action" value="create_quotation_draft">
                                                             <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">
                                                             <input type="hidden" name="inspection_id" value="<?php echo (int)$latestInspection['id']; ?>">
                                                             <input type="hidden" name="profit_margin_percent" value="15">
-                                                            <button type="submit" class="btn-primary">Create Quotation</button>
+                                                            <button type="submit" class="btn-primary" data-create-quotation-action>Create Quotation</button>
                                                         </form>
                                                     </div>
                                                 <?php endif; ?>

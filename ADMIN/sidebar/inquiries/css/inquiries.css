@@ -3766,6 +3766,11 @@ body.inquiry-modal-open {
     display: flex;
 }
 
+.submitted-inspection-create-quotation-form .is-next-action-highlight {
+    outline: 3px solid #86efac;
+    outline-offset: 3px;
+}
+
 .inspection-return-button,
 .inspection-return-submit {
     min-height: 44px;

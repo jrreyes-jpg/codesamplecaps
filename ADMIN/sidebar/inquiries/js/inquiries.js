@@ -29,8 +29,30 @@ document.addEventListener('DOMContentLoaded', function () {
     let inquiryModalIsScrolling = false;
     let inquiryModalScrollTimer = null;
     const backToTopButton = document.querySelector('[data-inquiry-back-to-top]');
+    let approvalHighlightPending = false;
 
-    if (pageParams.get('focus') === 'submitted-costing') {
+    try {
+        const approvedInquiryId = sessionStorage.getItem('edgeApprovedCostingInquiry');
+        sessionStorage.removeItem('edgeApprovedCostingInquiry');
+        if (approvedInquiryId && /^\d+$/.test(approvedInquiryId)) {
+            const form = document.getElementById('createInspectionQuotation' + approvedInquiryId);
+            const button = form?.hasAttribute('data-approval-success') ? form.querySelector('[data-create-quotation-action]') : null;
+            if (button && !button.disabled) {
+                approvalHighlightPending = true;
+                window.requestAnimationFrame(function () {
+                    if (!button.isConnected || button.getClientRects().length === 0) return;
+                    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    button.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+                    button.classList.add('is-next-action-highlight');
+                    window.setTimeout(function () { button.classList.remove('is-next-action-highlight'); }, 1800);
+                });
+            }
+        }
+    } catch (error) {
+        // Walang auto-scroll kapag hindi available ang session storage.
+    }
+
+    if (!approvalHighlightPending && pageParams.get('focus') === 'submitted-costing') {
         const submittedCosting = document.querySelector('.inquiry-modal--page [data-submitted-inspection-costing]');
         if (submittedCosting) {
             window.requestAnimationFrame(function () {
@@ -2591,6 +2613,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     return;
                 }
                 form.dataset.submitting = '1';
+                try {
+                    const inquiryId = form.querySelector('input[name="inquiry_id"]')?.value || '';
+                    if (/^\d+$/.test(inquiryId)) sessionStorage.setItem('edgeApprovedCostingInquiry', inquiryId);
+                } catch (error) {
+                    // Tuloy ang approval kahit hindi available ang session storage.
+                }
                 form.querySelector('button[type="submit"]')?.setAttribute('disabled', '');
                 window.edgeActionLoading?.show({
                     title: 'Approving costing...',
@@ -2758,22 +2786,18 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             event.preventDefault();
-            const details = [
-                { label: 'Engineer Costing', value: form.dataset.engineerCostingTotal || 'PHP 0.00' },
-                { label: 'Result', value: 'Editable Admin quotation draft' },
-                { label: 'Note', value: 'The client will not receive it yet.' },
-            ];
+            const details = [];
             if (form.dataset.stockShortage === 'true') {
-                details.push({ label: 'Stock shortage', value: 'Some materials have insufficient stock. You can still create a quotation draft.', warning: true });
+                details.push({ label: 'Stock shortage', value: 'Some materials have insufficient stock.', warning: true });
             }
             showConfirm(
                 form,
-                'Review the Engineer Costing before creating the draft.',
+                'An editable draft will be created. It will not be sent to the client yet.',
                 details,
                 {
                     title: 'Create quotation draft?',
                     cancel: 'Cancel',
-                    confirm: 'Create Quotation',
+                    confirm: 'Create Draft',
                     mode: 'quotation-draft-create',
                 }
             );

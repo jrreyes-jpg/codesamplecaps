@@ -47,32 +47,10 @@ if (empty($_SESSION['inquiry_form_token'])) {
     <a href="#home" class="skip-link">Skip to content</a>
     <div class="page-loader" id="pageLoader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true">
         <div class="page-loader__content">
-            <div class="page-loader__scene" aria-hidden="true">
-                <div class="page-loader__floor"></div>
-                <div class="page-loader__orbit page-loader__orbit--horizontal"></div>
-                <div class="page-loader__orbit page-loader__orbit--vertical"></div>
-                <div class="page-loader__orbit page-loader__orbit--tilted"></div>
-                <div class="page-loader__cube">
-                    <span class="page-loader__cube-face page-loader__cube-face--front"></span>
-                    <span class="page-loader__cube-face page-loader__cube-face--back"></span>
-                    <span class="page-loader__cube-face page-loader__cube-face--right"></span>
-                    <span class="page-loader__cube-face page-loader__cube-face--left"></span>
-                    <span class="page-loader__cube-face page-loader__cube-face--top"></span>
-                    <span class="page-loader__cube-face page-loader__cube-face--bottom"></span>
-                </div>
-                <div class="page-loader__logo-disk">
-                    <img src="../../IMAGES/edge.jpg" alt="" class="page-loader__logo">
-                </div>
-                <span class="page-loader__spark page-loader__spark--one"></span>
-                <span class="page-loader__spark page-loader__spark--two"></span>
-                <span class="page-loader__spark page-loader__spark--three"></span>
-            </div>
-            <div class="page-loader__meta">
-                <span class="page-loader__text">Edge Automation Technology Services, Co.</span>
-                <span class="page-loader__rail" aria-hidden="true">
-                    <span class="page-loader__rail-fill"></span>
-                </span>
-            </div>
+            <img src="../../IMAGES/edge.jpg" alt="" class="page-loader__logo">
+            <span class="page-loader__text">Edge Automation Technology Services, Co.</span>
+            <span class="page-loader__spinner" aria-hidden="true"></span>
+            <span class="page-loader__message">Loading...</span>
         </div>
     </div>
 

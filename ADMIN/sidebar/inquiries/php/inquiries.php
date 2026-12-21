@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../../../config/user_notifications.php';
 require_once __DIR__ . '/../../../../config/walk_in_inquiry_schedule.php';
 require_once __DIR__ . '/../../../../config/inquiry_budget.php';
 require_once __DIR__ . '/../../../../config/inquiry_service_categories.php';
+require_once __DIR__ . '/../../../../config/phone_normalization.php';
 require_once __DIR__ . '/../../../../config/inspection_evidence.php';
 require_once __DIR__ . '/../../../../config/inquiry_reference.php';
 require_once __DIR__ . '/../../../../services/EmailService.php';
@@ -15,8 +16,7 @@ require_once __DIR__ . '/../../../../services/EmailService.php';
 $message = '';
 $error = '';
 $ajaxErrorStatus = 422;
-$allowedStatuses = ['Pending Review', 'Needs Information', 'For Inspection', 'Verified Lead', 'Not Qualified'];
-$inquiryFilterStatuses = ['Pending Review', 'Needs Information', 'For Inspection', 'Inspection Scheduled', 'Inspection Ongoing', 'Inspection On Hold', 'Inspection Completed', 'Returned for Revision', 'Inspection Submitted', 'For Quotation', 'Rejected', 'Converted to Project'];
+$inquiryFilterStatuses = ['Pending Review', 'For Inspection', 'Inspection Scheduled', 'Inspection Ongoing', 'Inspection On Hold', 'Inspection Completed', 'Returned for Revision', 'Inspection Submitted', 'For Quotation', 'Rejected', 'Converted to Project'];
 
 function inquiry_center_csrf_token(): string
 {
@@ -583,7 +583,7 @@ function inquiry_center_quotation_filter_counts(mysqli $conn, array $scopeWhere,
 
 function inquiry_center_lifecycle_filter_counts(mysqli $conn, array $searchWhere, string $searchTypes, array $searchParams): array
 {
-    $counts = array_fill_keys(array_merge(['all', 'pending_review', 'needs_information', 'qualified', 'not_qualified', 'archived'], array_values(inquiry_center_inspection_filter_keys())), 0);
+    $counts = array_fill_keys(array_merge(['all', 'pending_review', 'qualified', 'not_qualified', 'archived'], array_values(inquiry_center_inspection_filter_keys())), 0);
     $withoutProject = inquiry_quote_table_exists($conn, 'inquiry_quotation_drafts')
         && inquiry_quote_column_exists($conn, 'inquiry_quotation_drafts', 'project_id')
         ? " AND NOT EXISTS (
@@ -603,7 +603,6 @@ function inquiry_center_lifecycle_filter_counts(mysqli $conn, array $searchWhere
     $sql = "SELECT
                 COUNT(CASE WHEN archived_at IS NULL THEN 1 END) AS all_count,
                 COUNT(CASE WHEN archived_at IS NULL AND status IN ('Pending Review', 'Verified Lead', 'Not Qualified') THEN 1 END) AS pending_review_count,
-                COUNT(CASE WHEN archived_at IS NULL AND status = 'Needs Information' THEN 1 END) AS needs_information_count,
                 COUNT(CASE WHEN archived_at IS NULL AND status = 'Verified Lead' THEN 1 END) AS qualified_count,
                 COUNT(CASE WHEN archived_at IS NULL AND status = 'Not Qualified' THEN 1 END) AS not_qualified_count,
                 COUNT(CASE WHEN archived_at IS NOT NULL THEN 1 END) AS archived_count
@@ -629,7 +628,6 @@ function inquiry_center_lifecycle_filter_counts(mysqli $conn, array $searchWhere
     $result = [
         'all' => (int)($row['all_count'] ?? 0),
         'pending_review' => (int)($row['pending_review_count'] ?? 0),
-        'needs_information' => (int)($row['needs_information_count'] ?? 0),
         'qualified' => (int)($row['qualified_count'] ?? 0),
         'not_qualified' => (int)($row['not_qualified_count'] ?? 0),
         'archived' => (int)($row['archived_count'] ?? 0),
@@ -1109,7 +1107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Enter a valid client name.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email, 'UTF-8') > 150) {
             $error = 'Enter a valid email address.';
-        } elseif (!preg_match('/^09\d{9}$/', $contactNo)) {
+        } elseif (!is_valid_ph_mobile($contactNo)) {
             $error = 'Enter an 11-digit contact number starting with 09.';
         } elseif (mb_strlen($siteAddress, 'UTF-8') < 5 || mb_strlen($siteAddress, 'UTF-8') > 500) {
             $error = 'Enter a clear site address.';
@@ -1117,15 +1115,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Select a valid service category.';
         } elseif ($serviceCategory === 'Other / Not sure yet' && !inquiry_other_service_details_valid($otherServiceDetails)) {
             $error = 'Enter other service details with at least 4 letters and at most 250 characters.';
+        } elseif ($preferredDate === '') {
+            $error = 'Select an inspection date.';
         } elseif (!inquiry_budget_is_valid($estimatedBudget)) {
             $error = 'Select a valid budget range.';
         } elseif (mb_strlen($description, 'UTF-8') < 10 || mb_strlen($description, 'UTF-8') > 2000) {
             $error = 'Enter a clear project description.';
-        } else {
-            $dateValidation = walk_in_inquiry_validate_preferred_date($preferredDate);
-            if (!$dateValidation['valid']) {
-                $error = $dateValidation['message'];
-            }
         }
 
         if ($error === '' && $serviceCategory === 'Other / Not sure yet') {
@@ -1140,7 +1135,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 "SELECT client_name, email, contact_no, site_address, service_category, estimated_budget,
                         description, preferred_inspection_date
                  FROM service_inquiries
-                 WHERE id = ? AND status = 'Needs Information' AND archived_at IS NULL
+                 WHERE id = ? AND status = 'Pending Review' AND archived_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM site_inspections WHERE inquiry_id = service_inquiries.id)
                  LIMIT 1"
             );
             if (!$currentStmt) {
@@ -1150,15 +1146,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $currentStmt->execute();
                 $oldDetails = $currentStmt->get_result()->fetch_assoc();
                 if (!$oldDetails) {
-                    $error = 'Only a Needs Information inquiry can be edited.';
+                    $error = 'Only an inquiry pending confirmation without an inspection can be edited.';
                 } elseif (!hash_equals(strtolower(trim((string)$oldDetails['email'])), $email)) {
                     $error = 'Email changes require verification first.';
+                } elseif (!hash_equals((string)$oldDetails['client_name'], $clientName)) {
+                    $error = 'Client name cannot be changed here.';
+                } elseif ($preferredDate !== (string)($oldDetails['preferred_inspection_date'] ?? '') && !walk_in_inquiry_validate_preferred_date($preferredDate)['valid']) {
+                    $error = 'Select an allowed inspection date.';
                 } else {
                     $updateStmt = $conn->prepare(
                         "UPDATE service_inquiries
                          SET client_name = ?, email = ?, contact_no = ?, site_address = ?, service_category = ?,
                              estimated_budget = NULLIF(?, ''), description = ?, preferred_inspection_date = ?, reviewed_at = NOW()
-                         WHERE id = ? AND status = 'Needs Information' AND archived_at IS NULL"
+                         WHERE id = ? AND status = 'Pending Review' AND archived_at IS NULL
+                           AND NOT EXISTS (SELECT 1 FROM site_inspections WHERE inquiry_id = service_inquiries.id)"
                     );
                     if (!$updateStmt) {
                         $error = 'Failed to prepare inquiry details update.';
@@ -1175,7 +1176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $preferredDate,
                             $inquiryId
                         );
-                        if ($updateStmt->execute()) {
+                        if ($updateStmt->execute() && $updateStmt->affected_rows > 0) {
                             audit_log_event(
                                 $conn,
                                 (int)($_SESSION['user_id'] ?? 0),
@@ -1194,68 +1195,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     'preferred_inspection_date' => $preferredDate,
                                 ]
                             );
-                            inquiry_center_redirect_to_open_modal($inquiryId, 'Needs Information', 'Inquiry details updated.', 'client');
+                            inquiry_center_redirect_to_open_modal($inquiryId, 'Pending Review', 'Inquiry details updated.', 'client');
                         } else {
                             $error = 'Failed to update inquiry details.';
                         }
                     }
-                }
-            }
-        }
-    } elseif (in_array((string)($_POST['action'] ?? ''), ['mark_needs_information', 'mark_pending_confirmation'], true)) {
-        $inquiryId = (int)($_POST['inquiry_id'] ?? 0);
-        $adminNotes = trim((string)($_POST['admin_notes'] ?? ''));
-        $newStatus = (string)$_POST['action'] === 'mark_needs_information'
-            ? 'Needs Information'
-            : 'Pending Review';
-
-        if ($inquiryId <= 0) {
-            $error = 'Invalid inquiry request.';
-        } elseif ($newStatus === 'Needs Information' && mb_strlen(preg_replace('/\s+/u', '', $adminNotes) ?? '', 'UTF-8') < 5) {
-            $error = 'Add a clear note about the missing information.';
-        } elseif (mb_strlen($adminNotes, 'UTF-8') > 2000) {
-            $error = 'Admin notes must not exceed 2000 characters.';
-        } else {
-            $currentNotesStmt = $conn->prepare('SELECT admin_notes FROM service_inquiries WHERE id = ? LIMIT 1');
-            if ($currentNotesStmt) {
-                $currentNotesStmt->bind_param('i', $inquiryId);
-                $currentNotesStmt->execute();
-                $currentNotes = $currentNotesStmt->get_result()->fetch_assoc();
-                $adminNotes = inquiry_center_admin_notes_for_storage(
-                    (string)($currentNotes['admin_notes'] ?? ''),
-                    $adminNotes
-                );
-            }
-
-            $statusStmt = $conn->prepare(
-                'UPDATE service_inquiries
-                 SET status = ?, admin_notes = ?, reviewed_at = NOW()
-                 WHERE id = ? AND archived_at IS NULL'
-            );
-            if (!$statusStmt) {
-                $error = 'Failed to prepare inquiry status update.';
-            } else {
-                $statusStmt->bind_param('ssi', $newStatus, $adminNotes, $inquiryId);
-                if ($statusStmt->execute() && $statusStmt->affected_rows > 0) {
-                    audit_log_event(
-                        $conn,
-                        (int)($_SESSION['user_id'] ?? 0),
-                        $newStatus === 'Needs Information' ? 'mark_inquiry_needs_information' : 'mark_inquiry_pending_confirmation',
-                        'service_inquiry',
-                        $inquiryId,
-                        null,
-                        ['status' => $newStatus, 'admin_notes' => $adminNotes]
-                    );
-                    inquiry_center_redirect_to_open_modal(
-                        $inquiryId,
-                        $newStatus,
-                        $newStatus === 'Needs Information'
-                            ? 'Inquiry marked as Needs Information.'
-                            : 'Inquiry returned to Pending Confirmation.',
-                        'client'
-                    );
-                } else {
-                    $error = 'Inquiry was not updated.';
                 }
             }
         }
@@ -2321,7 +2265,7 @@ $hasInquirySource = inquiry_quote_column_exists($conn, 'service_inquiries', 'inq
 $hasEstimatedBudget = inquiry_budget_column_exists($conn);
 $inquiryRows = [];
 $quotationFilterCounts = array_fill_keys($quotationFilterOptions, 0);
-$lifecycleFilterCounts = array_fill_keys(['all', 'pending_review', 'needs_information', 'qualified', 'for_inspection', 'inspection_submitted', 'for_quotation', 'not_qualified', 'archived'], 0);
+$lifecycleFilterCounts = array_fill_keys(['all', 'pending_review', 'qualified', 'for_inspection', 'inspection_submitted', 'for_quotation', 'not_qualified', 'archived'], 0);
 if (inquiry_center_has_table($conn, 'service_inquiries')) {
     $where = [];
     $types = '';
@@ -2853,8 +2797,8 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 </summary>
                 <nav class="inquiry-filter-menu__panel" aria-label="Inquiry status filters">
                     <a class="inquiry-view-link <?php echo $view === 'active' && $statusFilter === '' ? 'is-active' : ''; ?>" href="<?php echo htmlspecialchars(inquiry_center_filter_url(['search' => $search, 'source' => $sourceFilter, 'sort' => $sortOrder]), ENT_QUOTES, 'UTF-8'); ?>"><span>All statuses</span><small><?php echo (int)($lifecycleFilterCounts['all'] ?? 0); ?></small></a>
-                    <?php foreach (array_merge(['Pending Review', 'Needs Information'], array_keys(inquiry_center_inspection_filter_keys())) as $status): ?>
-                        <?php $lifecycleCountKey = match ($status) { 'Pending Review' => 'pending_review', 'Needs Information' => 'needs_information', default => inquiry_center_inspection_filter_keys()[$status] }; ?>
+                    <?php foreach (array_merge(['Pending Review'], array_keys(inquiry_center_inspection_filter_keys())) as $status): ?>
+                        <?php $lifecycleCountKey = match ($status) { 'Pending Review' => 'pending_review', default => inquiry_center_inspection_filter_keys()[$status] }; ?>
                         <a class="inquiry-status-link inquiry-view-link <?php echo $view === 'active' && $statusFilter === $status ? 'is-active' : ''; ?>" data-status="<?php echo htmlspecialchars($status, ENT_QUOTES, 'UTF-8'); ?>" href="<?php echo htmlspecialchars(inquiry_center_filter_url(['status' => $status, 'search' => $search, 'source' => $sourceFilter, 'sort' => $sortOrder]), ENT_QUOTES, 'UTF-8'); ?>"><span><?php echo htmlspecialchars(inquiry_center_status_label($status), ENT_QUOTES, 'UTF-8'); ?></span><small><?php echo (int)($lifecycleFilterCounts[$lifecycleCountKey] ?? 0); ?></small></a>
                     <?php endforeach; ?>
                     <a class="inquiry-view-link <?php echo $view === 'archive' ? 'is-active' : ''; ?>" href="<?php echo htmlspecialchars(inquiry_center_filter_url(['view' => 'archive', 'search' => $search, 'source' => $sourceFilter, 'sort' => $sortOrder]), ENT_QUOTES, 'UTF-8'); ?>"><span>Archived</span><small><?php echo (int)($lifecycleFilterCounts['archived'] ?? 0); ?></small></a>
@@ -3270,19 +3214,20 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         </div>
                                     </div>
 
-                                    <?php if (empty($inquiry['archived_at']) && $currentStatus === 'Needs Information'): ?>
-                                        <form method="POST" class="inquiry-details-edit-form">
+                                    <?php if ($isDetailsPage && empty($inquiry['archived_at']) && $currentStatus === 'Pending Review' && !$latestInspection): ?>
+                                        <button type="button" class="btn-secondary" data-inquiry-details-edit-open aria-expanded="false" aria-controls="inquiryDetailsEdit<?php echo (int)$inquiry['id']; ?>"><span aria-hidden="true">&#9998;</span> Edit Details</button>
+                                        <form method="POST" id="inquiryDetailsEdit<?php echo (int)$inquiry['id']; ?>" class="inquiry-details-edit-form" hidden>
                                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                             <input type="hidden" name="action" value="update_inquiry_details">
                                             <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">
                                             <div class="inquiry-details-edit-form__head">
-                                                <strong>Edit Missing Information</strong>
+                                                <strong>Edit Details</strong>
                                                 <span>Update only the details confirmed by the client.</span>
                                             </div>
                                             <div class="inquiry-details-edit-grid">
                                                 <label>
                                                     <span>Client Name</span>
-                                                    <input type="text" name="client_name" minlength="2" maxlength="150" value="<?php echo htmlspecialchars((string)$inquiry['client_name'], ENT_QUOTES, 'UTF-8'); ?>" required>
+                                                    <input type="text" name="client_name" minlength="2" maxlength="150" value="<?php echo htmlspecialchars((string)$inquiry['client_name'], ENT_QUOTES, 'UTF-8'); ?>" readonly required>
                                                 </label>
                                                 <label>
                                                     <span>Email</span>
@@ -3292,10 +3237,12 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 <label>
                                                     <span>Contact Number</span>
                                                     <input type="tel" name="contact_no" inputmode="numeric" pattern="09[0-9]{9}" maxlength="11" value="<?php echo htmlspecialchars((string)$inquiry['contact_no'], ENT_QUOTES, 'UTF-8'); ?>" required>
+                                                    <small data-inquiry-edit-phone-error aria-live="polite"></small>
                                                 </label>
                                                 <label>
                                                     <span>Tentative Inspection Date</span>
-                                                    <input type="date" name="preferred_inspection_date" min="<?php echo htmlspecialchars($walkInScheduleRange['min'], ENT_QUOTES, 'UTF-8'); ?>" max="<?php echo htmlspecialchars($walkInScheduleRange['max'], ENT_QUOTES, 'UTF-8'); ?>" value="<?php echo htmlspecialchars((string)($inquiry['preferred_inspection_date'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" required>
+                                                    <input type="date" name="preferred_inspection_date" value="<?php echo htmlspecialchars((string)($inquiry['preferred_inspection_date'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" data-inquiry-edit-date required>
+                                                    <small data-inquiry-edit-date-error aria-live="polite"></small>
                                                 </label>
                                                 <label>
                                                     <span>Service Category</span>
@@ -3329,27 +3276,8 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 </label>
                                             </div>
                                             <div class="inquiry-review-actions">
+                                                <button type="button" class="btn-secondary" data-inquiry-details-cancel>Cancel</button>
                                                 <button type="submit" class="btn-primary inquiry-details-save-button" data-inquiry-details-save disabled>Save Updated Details</button>
-                                            </div>
-                                        </form>
-                                    <?php endif; ?>
-
-                                    <?php if (empty($inquiry['archived_at']) && in_array($currentStatus, ['Pending Review', 'Needs Information', 'Verified Lead', 'Not Qualified'], true)): ?>
-                                        <form method="POST" class="inquiry-screening-form">
-                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
-                                            <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">
-                                            <label>
-                                                <span>Admin Screening Note <small>(Required for Needs Information)</small></span>
-                                                <textarea name="admin_notes" rows="3" maxlength="2000" placeholder="Add missing details or contact result"><?php echo htmlspecialchars(inquiry_center_visible_admin_notes((string)($inquiry['admin_notes'] ?? '')), ENT_QUOTES, 'UTF-8'); ?></textarea>
-                                            </label>
-                                            <div class="inquiry-review-actions">
-                                                <?php if ($currentStatus === 'Needs Information'): ?>
-                                                    <input type="hidden" name="action" value="mark_pending_confirmation">
-                                                    <button type="submit" class="btn-primary" data-information-complete>Information Complete</button>
-                                                <?php else: ?>
-                                                    <input type="hidden" name="action" value="mark_needs_information">
-                                                    <button type="submit" class="btn-secondary" data-needs-information-submit disabled>Needs Information</button>
-                                                <?php endif; ?>
                                             </div>
                                         </form>
                                     <?php endif; ?>

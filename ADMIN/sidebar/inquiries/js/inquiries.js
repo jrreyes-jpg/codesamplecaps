@@ -713,9 +713,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const inquiryDetailsEditForm = document.querySelector('.inquiry-details-edit-form');
     const inquiryDetailsSaveButton = inquiryDetailsEditForm?.querySelector('[data-inquiry-details-save]');
-    const inquiryScreeningForm = document.querySelector('.inquiry-screening-form');
-    const screeningNoteInput = inquiryScreeningForm?.querySelector('textarea[name="admin_notes"]');
-    const needsInformationButton = inquiryScreeningForm?.querySelector('[data-needs-information-submit]');
+    const inquiryEditOpenButton = document.querySelector('[data-inquiry-details-edit-open]');
+    const inquiryEditCancelButton = inquiryDetailsEditForm?.querySelector('[data-inquiry-details-cancel]');
+    const inquiryEditDate = inquiryDetailsEditForm?.querySelector('[data-inquiry-edit-date]');
+    const inquiryEditPhone = inquiryDetailsEditForm?.querySelector('[name="contact_no"]');
+    const inquiryEditDateError = inquiryDetailsEditForm?.querySelector('[data-inquiry-edit-date-error]');
+    const inquiryEditPhoneError = inquiryDetailsEditForm?.querySelector('[data-inquiry-edit-phone-error]');
     const detailsServiceCategory = inquiryDetailsEditForm?.querySelector('[data-inquiry-service-category]');
     const otherServiceField = inquiryDetailsEditForm?.querySelector('[data-inquiry-other-service-field]');
     const otherServiceInput = otherServiceField?.querySelector('input[name="other_service_details"]');
@@ -733,8 +736,31 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     if (inquiryDetailsEditForm && inquiryDetailsSaveButton) {
+        const initialDate = inquiryEditDate?.value || '';
+        inquiryEditOpenButton?.addEventListener('click', function () {
+            inquiryDetailsEditForm.hidden = false;
+            inquiryEditOpenButton.setAttribute('aria-expanded', 'true');
+            inquiryDetailsEditForm.querySelector('[name="contact_no"]')?.focus();
+        });
+        inquiryEditCancelButton?.addEventListener('click', function () {
+            inquiryDetailsEditForm.reset();
+            if (inquiryEditDateError) inquiryEditDateError.textContent = '';
+            if (inquiryEditPhoneError) inquiryEditPhoneError.textContent = '';
+            syncOtherServiceField();
+            inquiryDetailsEditForm.hidden = true;
+            inquiryEditOpenButton?.setAttribute('aria-expanded', 'false');
+            inquiryEditOpenButton?.focus();
+        });
         const initialDetailsValue = editableFormValue(inquiryDetailsEditForm);
         const updateDetailsSaveState = function () {
+            if (inquiryEditDate) {
+                window.EdgeInspectionDate.sync(inquiryEditDate);
+                const dateInvalid = inquiryEditDate.value !== initialDate && window.EdgeInspectionDate.state(inquiryEditDate) !== 'valid';
+                inquiryEditDate.setCustomValidity(dateInvalid ? window.EdgeInquiryName.messages.date : '');
+                inquiryEditDate.removeAttribute('min');
+                inquiryEditDate.removeAttribute('max');
+            }
+            if (inquiryEditPhone) inquiryEditPhone.setCustomValidity(window.EdgeInquiryName.validPhone(inquiryEditPhone.value) ? '' : window.EdgeInquiryName.messages.phone);
             const hasChanges = editableFormValue(inquiryDetailsEditForm) !== initialDetailsValue;
             const isValid = inquiryDetailsEditForm.checkValidity();
             inquiryDetailsEditForm.dataset.dirty = hasChanges ? '1' : '0';
@@ -743,6 +769,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
         inquiryDetailsEditForm.addEventListener('input', updateDetailsSaveState);
         inquiryDetailsEditForm.addEventListener('change', updateDetailsSaveState);
+        inquiryEditDate?.addEventListener('blur', function () {
+            if (inquiryEditDateError) inquiryEditDateError.textContent = inquiryEditDate.validationMessage;
+        });
+        inquiryEditPhone?.addEventListener('blur', function () {
+            if (inquiryEditPhoneError) inquiryEditPhoneError.textContent = inquiryEditPhone.validationMessage;
+        });
+        inquiryEditDate?.addEventListener('input', function () { if (inquiryEditDateError) inquiryEditDateError.textContent = ''; });
+        inquiryEditPhone?.addEventListener('input', function () { if (inquiryEditPhoneError) inquiryEditPhoneError.textContent = ''; });
         inquiryDetailsEditForm.addEventListener('submit', function (event) {
             if (inquiryDetailsEditForm.dataset.dirty !== '1') {
                 event.preventDefault();
@@ -766,57 +800,6 @@ document.addEventListener('DOMContentLoaded', function () {
         syncOtherServiceField();
         updateDetailsSaveState();
     }
-
-    if (screeningNoteInput && needsInformationButton) {
-        const updateNeedsInformationButton = function () {
-            const hasValidNote = screeningNoteInput.value.replace(/\s/g, '').length >= 5;
-            needsInformationButton.disabled = !hasValidNote;
-            needsInformationButton.classList.toggle('btn-primary', hasValidNote);
-            needsInformationButton.classList.toggle('btn-secondary', !hasValidNote);
-        };
-
-        screeningNoteInput.addEventListener('input', updateNeedsInformationButton);
-        updateNeedsInformationButton();
-    }
-
-    inquiryScreeningForm?.addEventListener('submit', function (event) {
-        const isInformationComplete = event.submitter?.hasAttribute('data-information-complete');
-        const isNeedsInformation = event.submitter?.hasAttribute('data-needs-information-submit');
-        if (!isInformationComplete && !isNeedsInformation) {
-            return;
-        }
-
-        if (isInformationComplete && inquiryDetailsEditForm?.dataset.dirty === '1') {
-            event.preventDefault();
-            showPrerequisiteNotice('Save the updated inquiry details first.');
-            return;
-        }
-
-        if (inquiryScreeningForm.dataset.confirmed === '1') {
-            delete inquiryScreeningForm.dataset.confirmed;
-            return;
-        }
-
-        event.preventDefault();
-        showConfirm(
-            inquiryScreeningForm,
-            isInformationComplete
-                ? 'Have all missing details been confirmed with the client, including details that did not require changes?'
-                : 'This inquiry will be marked as Needs Information. Continue?',
-            null,
-            isInformationComplete
-                ? {
-                    title: 'Complete this inquiry information?',
-                    cancel: 'Review Again',
-                    confirm: 'Yes, Complete',
-                }
-                : {
-                    title: 'Mark as Needs Information?',
-                    cancel: 'Cancel',
-                    confirm: 'Yes, Mark It',
-                }
-        );
-    });
 
     document.addEventListener('click', function (event) {
         const link = event.target.closest('a[href]');

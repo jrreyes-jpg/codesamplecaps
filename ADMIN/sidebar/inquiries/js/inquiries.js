@@ -1318,6 +1318,7 @@ document.addEventListener('DOMContentLoaded', function () {
         let engineerAvailabilityPending = false;
         let availabilityRequestId = 0;
         let dateCutoffMessage = '';
+        let initialDateCheck = true;
 
         const getManilaNow = function () {
             const parts = manilaDateFormatter.formatToParts(new Date()).reduce(function (values, part) {
@@ -1360,7 +1361,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!keepExistingDate && dateInput.value && (dateInput.value < earliestDate || dateInput.value > latestDate)) {
                 const removedDate = dateInput.value;
                 dateInput.value = '';
-                dateCutoffMessage = removedDate === manilaNow.date && manilaNow.hour >= 17
+                const pastDateAlreadyShown = initialDateCheck && !hasExistingSchedule
+                    && Boolean(form.querySelector('.inquiry-tentative-date--past'));
+                dateCutoffMessage = pastDateAlreadyShown ? '' : removedDate === manilaNow.date && manilaNow.hour >= 17
                     ? 'Today is no longer available. Choose tomorrow onward.'
                     : 'The tentative date is no longer available. Choose an allowed date.';
             } else if (dateInput.value) {
@@ -1371,6 +1374,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 dateCutoffFeedback.textContent = dateCutoffMessage;
                 dateCutoffFeedback.hidden = dateCutoffMessage === '';
             }
+            initialDateCheck = false;
         };
 
         const loadEngineerAvailability = function () {

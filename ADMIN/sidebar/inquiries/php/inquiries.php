@@ -3610,7 +3610,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                             <?php endif; ?>
                                             <div class="inquiry-schedule-grid">
                                                 <label>
-                                                    <span>Confirmed Engineer</span>
+                                                    <span>Engineer</span>
                                                     <select name="engineer_id" required>
                                                         <option value="" disabled <?php echo !$latestInspection ? 'selected' : ''; ?>>Select engineer</option>
                                                         <?php foreach ($engineers as $engineer): ?>
@@ -3621,10 +3621,10 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                     </select>
                                                 </label>
                                                 <label class="admin-date-field">
-                                                    <span>Confirmed Inspection Date</span>
+                                                    <span>Inspection Date</span>
                                                     <?php if ($tentativeDateValid): ?>
                                                         <small class="inquiry-tentative-date inquiry-tentative-date--<?php echo $tentativeStatus; ?>">
-                                                            Client Tentative Date: <?php echo htmlspecialchars(inquiry_center_format_date($tentativeDate), ENT_QUOTES, 'UTF-8'); ?><?php echo $tentativeStatus === 'today' ? ' (Today)' : ($tentativeStatus === 'past' ? ' (Past date)' : ''); ?>
+                                                            Client's preferred date: <?php echo htmlspecialchars(inquiry_center_format_date($tentativeDate), ENT_QUOTES, 'UTF-8'); ?><?php echo $tentativeStatus === 'today' ? ' (Today)' : ($tentativeStatus === 'past' ? ' (Past date)' : ''); ?>
                                                         </small>
                                                     <?php endif; ?>
                                                     <span class="admin-date-input-wrap">
@@ -3634,7 +3634,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                     <small class="inquiry-schedule-field-feedback" data-admin-schedule-conflict-feedback hidden aria-live="polite"></small>
                                                     <small class="inquiry-schedule-date-notice" data-admin-date-cutoff-feedback hidden aria-live="polite"></small>
                                                     <small id="adminInspectionDateHelp<?php echo (int)$inquiry['id']; ?>" class="inquiry-schedule-window-note">
-                                                        Choose today before 5:00 PM, or tomorrow onward. Maximum: 30 days.
+                                                        Before 5 PM: today allowed. From 5 PM: tomorrow onward. Within 30 days.
                                                     </small>
                                                 </label>
                                             </div>
@@ -3646,9 +3646,9 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 </label>
                                             <?php endif; ?>
                                             <label class="inquiry-engineer-site-note">
-                                                <span>Engineer Site Note <small>(Optional)</small></span>
-                                                <textarea name="site_notes" rows="3" maxlength="2000" placeholder="Add access instructions or important details for the Engineer"><?php echo htmlspecialchars((string)($latestInspection['site_notes'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></textarea>
-                                                <small>This note is shared with the assigned Engineer.</small>
+                                                <span>Site Note <small>(Optional)</small></span>
+                                                <textarea name="site_notes" rows="3" maxlength="2000" placeholder="Add access instructions or site details"><?php echo htmlspecialchars((string)($latestInspection['site_notes'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></textarea>
+                                                <small>Visible to the assigned Engineer.</small>
                                             </label>
                                             <small class="inquiry-schedule-field-feedback inquiry-schedule-submit-feedback" data-admin-schedule-feedback hidden aria-live="polite"></small>
                                             <div class="inquiry-review-actions">

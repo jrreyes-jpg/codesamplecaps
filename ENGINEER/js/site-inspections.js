@@ -35,13 +35,14 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     // Lagyan agad ng comma habang nagta-type, pero panatilihin ang cursor.
-    const formatMoneyFieldWhileTyping = function (field) {
+    const formatMoneyFieldWhileTyping = function (field, options = {}) {
         if (!field) return false;
 
         const originalValue = field.value;
         const originalCursor = field.selectionStart ?? originalValue.length;
         const logicalCursor = originalValue.slice(0, originalCursor).replace(/,/g, '').length;
-        const cleanValue = originalValue.replace(/,/g, '').replace(/[^\d.]/g, '');
+        let cleanValue = originalValue.replace(/,/g, '').replace(options.wholeOnly ? /\D/g : /[^\d.]/g, '');
+        if (options.maxRawLength) cleanValue = cleanValue.slice(0, options.maxRawLength);
         const parts = cleanValue.split('.');
         const whole = parts.shift() || '';
         const decimal = parts.join('').slice(0, 2);
@@ -89,7 +90,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const costField = row.querySelector('input[name="unit_cost[]"]');
             if (isValidQuantityText(quantityField?.value.trim() || '', unitField?.value || '')
                 && isValidCostText(costField?.value.trim() || '')) {
-                const lineTotal = Number(quantityField.value) * moneyNumber(costField.value);
+                const lineTotal = moneyNumber(quantityField.value) * moneyNumber(costField.value);
                 const itemType = normalizeCostType(row.querySelector('[name="item_type[]"]')?.value);
                 total += lineTotal;
                 if (Object.prototype.hasOwnProperty.call(categoryTotals, itemType)) {
@@ -369,7 +370,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const availableText = selected?.getAttribute('data-available');
         const unit = selected?.getAttribute('data-unit') || '';
-        const required = Number(quantityField?.value.trim() || '');
+        const required = moneyNumber(quantityField?.value || '');
         const available = Number(availableText);
         const hasLinkedMaterial = type === 'material'
             && picker?.value !== ''
@@ -546,6 +547,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const option = picker?.selectedOptions[0];
         const linkedName = option?.getAttribute('data-name') || '';
         const linkedUnit = option?.getAttribute('data-unit') || '';
+        row.classList.toggle('is-awaiting-material', !picker?.value);
         row.classList.toggle('has-linked-material', Boolean(linkedName && linkedUnit));
         if (linkedName && linkedUnit) {
             itemName.value = linkedName;
@@ -555,7 +557,7 @@ document.addEventListener('DOMContentLoaded', function () {
             unit.setAttribute('data-locked', 'true');
             unit.setAttribute('aria-disabled', 'true');
         } else {
-            itemNameField?.removeAttribute('hidden');
+            itemNameField?.toggleAttribute('hidden', picker?.value !== 'manual');
             itemName?.removeAttribute('readonly');
             unit?.removeAttribute('data-locked');
             unit?.removeAttribute('aria-disabled');
@@ -1019,6 +1021,7 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const isValidQuantityText = function (value, unit) {
+        value = moneyRawText(value);
         if (isWholeCountUnit(unit)) {
             return /^[1-9]\d*$/.test(value);
         }
@@ -1026,29 +1029,17 @@ document.addEventListener('DOMContentLoaded', function () {
         return /^(?:0|[1-9]\d*)(\.\d{1,2})?$/.test(value) && Number(value) > 0;
     };
 
-    const cleanQuantityInput = function (field, unit) {
-        if (!field) return;
-
-        let value = field.value.replace(/[^\d.]/g, '');
-        if (isWholeCountUnit(unit)) {
-            value = value.replace(/\D/g, '');
-        } else {
-            const parts = value.split('.');
-            const whole = parts.shift() || '';
-            const decimal = parts.join('').slice(0, 2);
-            value = whole === '' && (parts.length > 0 || decimal !== '')
-                ? `0.${decimal}`
-                : `${whole}${parts.length > 0 ? `.${decimal}` : ''}`;
+    const formatQuantityField = function (field, unit) {
+        if (field && isValidQuantityText(field.value, unit)) {
+            field.value = formatMaterialQuantity(moneyRawText(field.value));
         }
-
-        if (field.value !== value) field.value = value;
     };
 
     const normalizeQuantityForUnit = function (field, unit) {
         if (!field || !isWholeCountUnit(unit)) return;
-        const value = Number(field.value);
+        const value = moneyNumber(field.value);
         if (Number.isInteger(value) && value > 0) {
-            field.value = String(value);
+            field.value = formatMaterialQuantity(value);
         }
     };
 
@@ -1062,6 +1053,7 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const quantityErrorMessage = function (value, unit) {
+        value = moneyRawText(value);
         if (value.trim() === '') return 'Qty is required.';
         if (isWholeCountUnit(unit)) {
             return `Enter a whole number greater than 0 for ${unit || 'this unit'}.`;
@@ -1180,7 +1172,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const unitCost = row.querySelector('input[name="unit_cost[]"]');
             const nameValue = name?.value.trim() || '';
             const quantityText = quantity?.value.trim() || '';
-            const quantityValue = Number(quantityText || 0);
+            const quantityValue = moneyNumber(quantityText);
             const unitValue = unit?.value.trim() || '';
             const unitCostText = moneyRawText(unitCost?.value || '');
             const materialPicker = row.querySelector('[data-material-picker]');
@@ -1375,7 +1367,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!assetRowsAreValid) return false;
 
         const materialTotal = rows.reduce(function (sum, row) {
-            return sum + Number(row.querySelector('input[name="quantity[]"]')?.value || 0)
+            return sum + moneyNumber(row.querySelector('input[name="quantity[]"]')?.value || 0)
                 * moneyNumber(row.querySelector('input[name="unit_cost[]"]')?.value || 0);
         }, 0);
         const directTotal = directAmounts.reduce(function (sum, field) {
@@ -1462,7 +1454,7 @@ document.addEventListener('DOMContentLoaded', function () {
             field.addEventListener('input', function () {
                 if (field.name === 'quantity[]') {
                     const unit = row.querySelector('select[name="unit[]"]')?.value || '';
-                    cleanQuantityInput(field, unit);
+                    formatMoneyFieldWhileTyping(field, { wholeOnly: isWholeCountUnit(unit), maxRawLength: 12 });
                 } else if (field.name === 'unit_cost[]') {
                     const removedInvalidText = formatMoneyFieldWhileTyping(field);
                     const value = field.value.trim();
@@ -1514,6 +1506,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 if (field.name === 'unit_cost[]' && valid) {
                     formatMoneyField(field);
+                } else if (field.name === 'quantity[]' && valid) {
+                    formatQuantityField(field, unit);
                 }
                 syncTotal(form);
                 updateMaterialAvailability(row);
@@ -1984,6 +1978,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Huwag ipakita ang lumang browser draft sa locked report.
         if (form.classList.contains('inspection-costing-form--readonly')) {
+            form.querySelectorAll('.costing-row').forEach(function (row) {
+                formatQuantityField(row.querySelector('input[name="quantity[]"]'), row.querySelector('select[name="unit[]"]')?.value || '');
+            });
             window.SharedFormDraft?.remove(storageKeyForForm(form));
             syncTotal(form);
             return;
@@ -2002,6 +1999,9 @@ document.addEventListener('DOMContentLoaded', function () {
         // Kunin muna ang saved server values bago mag-restore ng unsaved browser draft.
         form.dataset.savedSnapshot = formSnapshot(form);
         const draftWasRestored = restoreFormDraft(form);
+        form.querySelectorAll('.costing-row').forEach(function (row) {
+            formatQuantityField(row.querySelector('input[name="quantity[]"]'), row.querySelector('select[name="unit[]"]')?.value || '');
+        });
         syncMaterialNameLocks(form);
         updateCostEntryNumbers(form);
         if (draftWasRestored) {

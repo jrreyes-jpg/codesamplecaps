@@ -902,7 +902,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         foreach ($itemNames as $index => $rawName) {
             $itemName = trim((string)$rawName);
-            $rawQuantityText = trim((string)($quantities[$index] ?? ''));
+            $rawQuantityText = str_replace(',', '', trim((string)($quantities[$index] ?? '')));
             $rawUnitCostText = str_replace(',', '', trim((string)($unitCosts[$index] ?? '')));
             if (preg_match('/^\.\d+$/', $rawQuantityText)) {
                 $rawQuantityText = '0' . $rawQuantityText;
@@ -911,8 +911,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $rawUnitCostText = '0' . $rawUnitCostText;
             }
             $unit = trim((string)($units[$index] ?? 'unit'));
-            $quantity = (float)($quantities[$index] ?? 0);
-            $unitCost = (float)($unitCosts[$index] ?? 0);
+            $quantity = (float)$rawQuantityText;
+            $unitCost = (float)$rawUnitCostText;
             $itemType = inquiry_quote_normalize_item_type((string)($itemTypes[$index] ?? ''));
             $inventoryId = (int)($inventoryIds[$index] ?? 0);
             $materialId = (int)($materialIds[$index] ?? 0);
@@ -2254,7 +2254,7 @@ require __DIR__ . '/../layout/header.php';
                                     $unitCostValue = trim((string)($item['unit_cost'] ?? ''));
                                     $materialDetailsDisabled = (!$canEditCosting || $isBlankMaterialRow) ? 'disabled' : '';
                                     ?>
-                                    <div class="costing-row shared-material-cost-row" data-material-suggestion-scope>
+                                    <div class="costing-row shared-material-cost-row<?php echo $isBlankMaterialRow ? ' is-awaiting-material' : ''; ?>" data-material-suggestion-scope>
                                         <strong class="costing-row__number" data-costing-row-number>Material <?php echo $itemIndex + 1; ?></strong>
                                         <input type="hidden" name="item_type[]" value="material">
                                         <label class="shared-material-cost-row__reference" data-material-field>
@@ -2290,7 +2290,7 @@ require __DIR__ . '/../layout/header.php';
                                             <small class="material-stock-feedback" data-material-stock-feedback hidden></small>
                                             <?php endif; ?>
                                         </label>
-                                        <div class="material-name-field shared-material-cost-row__name" data-item-name-field<?php echo !$canEditCosting || (int)($item['material_id'] ?? 0) > 0 ? ' hidden' : ''; ?>>
+                                        <div class="material-name-field shared-material-cost-row__name" data-item-name-field<?php echo !$canEditCosting || $isBlankMaterialRow || (int)($item['material_id'] ?? 0) > 0 ? ' hidden' : ''; ?>>
                                             <label>
                                                 <span data-item-name-label>Material Name <b aria-hidden="true">*</b></span>
                                                 <div class="shared-material-suggestion-field" data-material-suggestion-field>
@@ -2301,12 +2301,12 @@ require __DIR__ . '/../layout/header.php';
                                         </div>
                                         <label class="shared-material-cost-row__quantity">
                                             <span>Qty <b aria-hidden="true">*</b></span>
-                                            <input type="text" name="quantity[]" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="Enter qty" value="<?php echo $isBlankMaterialRow || $quantityValue === '' ? '' : htmlspecialchars(site_inspection_format_quantity((float)$quantityValue, (string)($item['unit'] ?? 'unit')), ENT_QUOTES, 'UTF-8'); ?>" data-costing-decimal required <?php echo $materialDetailsDisabled; ?>>
+                                            <input type="text" name="quantity[]" inputmode="decimal" autocomplete="off" maxlength="15" placeholder="Qty" value="<?php echo $isBlankMaterialRow || $quantityValue === '' ? '' : htmlspecialchars(site_inspection_format_quantity((float)$quantityValue, (string)($item['unit'] ?? 'unit')), ENT_QUOTES, 'UTF-8'); ?>" data-costing-decimal required <?php echo $materialDetailsDisabled; ?>>
                                         </label>
                                         <label class="shared-material-cost-row__unit">
                                             <span>Unit <b aria-hidden="true">*</b></span>
                                             <select name="unit[]" required <?php echo $materialDetailsDisabled; ?>>
-                                                <option value="" disabled<?php echo trim((string)($item['unit'] ?? '')) === '' ? ' selected' : ''; ?>>Select unit</option>
+                                                <option value="" disabled<?php echo trim((string)($item['unit'] ?? '')) === '' ? ' selected' : ''; ?>>Unit</option>
                                                 <?php foreach (['unit', 'pc', 'pcs', 'roll', 'box', 'pack', 'set', 'lot', 'bundle', 'sheet', 'pair', 'tube', 'meter', 'kg', 'liter'] as $unitOption): ?>
                                                     <option value="<?php echo htmlspecialchars($unitOption, ENT_QUOTES, 'UTF-8'); ?>"<?php echo $unitOption === 'pc' ? ' hidden' : ''; ?> <?php echo ($item['unit'] ?? '') === $unitOption ? 'selected' : ''; ?>>
                                                         <?php echo htmlspecialchars($unitOption === 'pc' ? 'Pcs (legacy)' : ucfirst($unitOption), ENT_QUOTES, 'UTF-8'); ?>
@@ -2315,7 +2315,7 @@ require __DIR__ . '/../layout/header.php';
                                             </select>
                                         </label>
                                         <label class="shared-material-cost-row__cost">
-                                            <span>Estimated Unit Cost (PHP) <b aria-hidden="true">*</b></span>
+                                            <span>Unit Cost (PHP) <b aria-hidden="true">*</b></span>
                                             <input type="text" name="unit_cost[]" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="0.00" value="<?php echo $isBlankMaterialRow || $unitCostValue === '' ? '' : htmlspecialchars(inquiry_quote_editable_unit_cost($unitCostValue), ENT_QUOTES, 'UTF-8'); ?>" data-costing-decimal required <?php echo $materialDetailsDisabled; ?>>
                                         </label>
                                         <label class="shared-material-cost-row__notes">

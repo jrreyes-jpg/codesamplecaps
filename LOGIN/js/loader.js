@@ -9,12 +9,9 @@
     var logoReady = !logo;
     var finished = false;
 
-    var showTimer = window.setTimeout(function () {
-        if (finished) return;
-        loader.setAttribute("aria-hidden", "false");
-        loader.classList.add("is-visible");
-        document.body.classList.add("loader-lock");
-    }, 250);
+    loader.setAttribute("aria-hidden", "false");
+    loader.classList.add("is-visible");
+    document.body.classList.add("loader-lock");
 
     // Huwag hayaang ma-stuck ang page kapag may pumalyang file.
     var fallbackTimer = window.setTimeout(finishLoading, 8000);
@@ -22,7 +19,6 @@
     function finishLoading() {
         if (finished) return;
         finished = true;
-        window.clearTimeout(showTimer);
         window.clearTimeout(fallbackTimer);
         document.body.classList.remove("loader-lock");
         loader.remove();

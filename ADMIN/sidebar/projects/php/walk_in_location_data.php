@@ -8,7 +8,9 @@ require_once __DIR__ . '/../../../../config/service_location_dataset.php';
 
 require_role('admin');
 header('Content-Type: application/json; charset=UTF-8');
-header('Cache-Control: private, max-age=300');
+header('Cache-Control: no-store');
+
+service_location_dataset_maybe_refresh(true);
 
 echo json_encode([
     'success' => true,

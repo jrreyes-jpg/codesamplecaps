@@ -9,7 +9,8 @@ require_once __DIR__ . '/../../config/inquiry_budget.php';
 require_once __DIR__ . '/../../config/inquiry_service_categories.php';
 require_once __DIR__ . '/../../config/inquiry_email_verification.php';
 
-// Gamitin ang saved location data para mabilis ang page.
+// Suriin ang GitHub bago gamitin ang huling valid na location data.
+service_location_dataset_maybe_refresh(true);
 $serviceHierarchy = service_area_hierarchy();
 $serviceBarangays = service_barangays_hierarchy($conn);
 $preferredInspectionDateRange = inquiry_preferred_date_range();

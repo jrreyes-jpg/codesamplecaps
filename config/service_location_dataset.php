@@ -153,7 +153,7 @@ function service_location_dataset_is_stale(array $metadata, int $interval): bool
     return $checkedAt === false || $checkedAt <= time() - $interval;
 }
 
-function service_location_dataset_maybe_refresh(): void
+function service_location_dataset_maybe_refresh(bool $checkNow = false): void
 {
     if (filter_var(getenv('PSGC_AUTO_REFRESH') ?: '1', FILTER_VALIDATE_BOOLEAN) === false) {
         return;
@@ -161,7 +161,7 @@ function service_location_dataset_maybe_refresh(): void
 
     $settings = service_location_dataset_settings();
     $metadata = service_location_dataset_metadata();
-    if (!service_location_dataset_is_stale($metadata, (int)$settings['refresh_interval'])) {
+    if (!$checkNow && !service_location_dataset_is_stale($metadata, (int)$settings['refresh_interval'])) {
         return;
     }
 
@@ -181,7 +181,7 @@ function service_location_dataset_maybe_refresh(): void
     try {
         // Baka may naunang request na nakatapos habang naghihintay tayo.
         $metadata = service_location_dataset_metadata();
-        if (!service_location_dataset_is_stale($metadata, (int)$settings['refresh_interval'])) {
+        if (!$checkNow && !service_location_dataset_is_stale($metadata, (int)$settings['refresh_interval'])) {
             return;
         }
 

@@ -301,6 +301,78 @@
         }) || null;
     };
 
+    // Iisang shortcut para sa parehong costing at quotation rows.
+    const syncInventoryMatch = function (row) {
+        const source = row?.querySelector('[data-material-suggestion-source]');
+        const input = row?.querySelector('[data-material-suggestion-input]');
+        const holder = input?.closest('.shared-material-cost-row__name');
+        if (!source || !input || !holder) return;
+        let actions = holder.querySelector('[data-inventory-match-actions]');
+        if (!actions) {
+            actions = document.createElement('span');
+            actions.className = 'shared-material-decision shared-material-decision__actions';
+            actions.dataset.inventoryMatchActions = '';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.useInventoryMatch = '';
+            button.textContent = 'Use from Inventory';
+            const feedback = document.createElement('small');
+            feedback.className = 'shared-inventory-match__feedback';
+            feedback.dataset.inventoryMatchFeedback = '';
+            feedback.setAttribute('aria-live', 'polite');
+            actions.append(button, feedback);
+            holder.appendChild(actions);
+        }
+        const option = source.value === 'manual' && !input.disabled && !input.readOnly
+            ? findExactOption(source, input.value) : null;
+        actions.hidden = !option;
+        actions.dataset.materialId = option?.value || '';
+        const feedback = actions.querySelector('[data-inventory-match-feedback]');
+        if (feedback) feedback.textContent = '';
+    };
+
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-use-inventory-match]');
+        if (!button) return;
+        event.preventDefault();
+        const row = button.closest('[data-material-suggestion-scope]');
+        const source = row?.querySelector('[data-material-suggestion-source]');
+        const actions = button.closest('[data-inventory-match-actions]');
+        const feedback = actions?.querySelector('[data-inventory-match-feedback]');
+        const materialId = actions?.dataset.materialId || '';
+        const option = Array.from(source?.options || []).find(function (item) { return item.value === materialId; });
+        const input = row?.querySelector('[data-material-suggestion-input]');
+        if (!row || !source || source.value !== 'manual' || !option || option.disabled
+            || findExactOption(source, input?.value || '') !== option) {
+            syncInventoryMatch(row);
+            return;
+        }
+        if (duplicateStockRow(row, materialId)) {
+            if (feedback) feedback.textContent = 'Already added. Edit the existing material row.';
+            return;
+        }
+        const quantity = row.querySelector('input[name="quantity[]"]');
+        const cost = row.querySelector('input[name="unit_cost[]"]');
+        const notes = row.querySelector('input[name="item_notes[]"], input[name="notes[]"]');
+        const unit = row.querySelector('select[name="unit[]"]');
+        const targetUnit = option.dataset.materialUnit || option.dataset.unit || option.dataset.materialSuggestionUnit || '';
+        if ((quantity?.value.trim() || cost?.value.trim()) && (unit?.value || '').toLowerCase() !== targetUnit.toLowerCase()) {
+            if (feedback) feedback.textContent = 'Unit differs. Edit the name first to review Qty and cost.';
+            return;
+        }
+        const values = [quantity, cost, notes].map(function (field) { return field?.value || ''; });
+        source.value = materialId;
+        source.dispatchEvent(new Event('change', { bubbles: true }));
+        [quantity, cost, notes].forEach(function (field, index) {
+            if (!field || values[index] === '') return;
+            field.value = values[index];
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        syncInventoryMatch(row);
+        showLinkedMaterialFeedback(row, 'Using inventory material');
+        if (quantity && !quantity.disabled) quantity.focus();
+    });
+
     document.addEventListener('click', function (event) {
         const useStock = event.target.closest('[data-use-existing-material]');
         if (useStock) {
@@ -392,10 +464,12 @@
     });
 
     window.EdgeMaterialSuggestions = {
+        inventoryMatchMessage: 'Already in inventory. Select it below.',
         bind: bind,
         close: close,
         normalize: normalize,
         findExactOption: findExactOption,
+        syncInventoryMatch: syncInventoryMatch,
         syncNonStockDecision: syncNonStockDecision,
         syncMaterialSelectionState: syncMaterialSelectionState,
         syncSingleRowRemoveButtons: syncSingleRowRemoveButtons,

@@ -1461,7 +1461,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $_SESSION['auth_flash'] = [
                     'type' => 'success',
-                    'message' => 'Quotation draft created successfully. You can now review and edit it.',
+                    'message' => 'Quotation draft created.',
                 ];
                 header('Location: /codesamplecaps/ADMIN/sidebar/inquiries/php/create_quotation.php?edit_id=' . $draftId);
                 exit();

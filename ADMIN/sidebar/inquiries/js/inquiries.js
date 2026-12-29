@@ -2930,6 +2930,22 @@ document.addEventListener('DOMContentLoaded', function () {
         const saveDraftButton = form?.querySelector('[data-quotation-save-draft]');
         const leaveAfterSaveInput = form?.querySelector('[data-quotation-leave-after-save]');
         const isEditMode = form?.dataset.quotationEditMode === 'true';
+        const costingValues = window.SharedCostingValues;
+        const rawCostingValue = costingValues.raw;
+        let legacyNonStockNames = [];
+        try {
+            legacyNonStockNames = JSON.parse(form?.dataset.legacyNonStockNames || '[]');
+            if (!Array.isArray(legacyNonStockNames)) legacyNonStockNames = [];
+        } catch (error) {
+            legacyNonStockNames = [];
+        }
+        form?.addEventListener('formdata', function (event) {
+            ['quantity[]', 'unit_cost[]'].forEach(function (name) {
+                const values = event.formData.getAll(name);
+                event.formData.delete(name);
+                values.forEach(function (value) { event.formData.append(name, rawCostingValue(value)); });
+            });
+        });
         const quotationInquiryId = Number.parseInt(form?.dataset.quotationInquiryId || '0', 10);
         const quotationId = Number.parseInt(form?.dataset.quotationId || '0', 10);
         const canUseLocalDraft = quotationInquiryId > 0 && (!isEditMode || quotationId > 0);
@@ -2948,7 +2964,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const materialSelect = row.querySelector('select[name="material_id[]"]');
                 const selectedOption = materialSelect?.selectedOptions[0];
                 const materialId = materialSelect?.value || '';
-                const quantity = Number.parseFloat(row.querySelector('input[name="quantity[]"]')?.value || '0');
+                const quantity = Number.parseFloat(rawCostingValue(row.querySelector('input[name="quantity[]"]')?.value) || '0');
                 const available = Number.parseFloat(selectedOption?.dataset.materialAvailable || '0');
 
                 return /^[1-9]\d*$/.test(materialId)
@@ -3036,6 +3052,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (sequence !== quotationNumberCheckSequence || quotationNumberInput.value.trim() !== number) return;
                 duplicateQuotationNumber = result.exists ? number : '';
                 validateQuotationNumber(false);
+                scheduleLocalQuotationDraftSave();
             } catch (error) {
                 if (sequence !== quotationNumberCheckSequence || quotationNumberInput.value.trim() !== number) return;
                 if (quotationNumberError) {
@@ -3057,9 +3074,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     return {
                         material_id: row.querySelector('select[name="material_id[]"]')?.value || '',
                         item_name: row.querySelector('input[name="item_name[]"]')?.value.trim() || '',
-                        quantity: row.querySelector('input[name="quantity[]"]')?.value.trim() || '',
+                        quantity: rawCostingValue(row.querySelector('input[name="quantity[]"]')?.value),
                         unit: row.querySelector('select[name="unit[]"]')?.value || '',
-                        unit_cost: row.querySelector('input[name="unit_cost[]"]')?.value.trim() || '',
+                        unit_cost: rawCostingValue(row.querySelector('input[name="unit_cost[]"]')?.value),
                         notes: row.querySelector('input[name="item_notes[]"]')?.value.trim() || '',
                     };
                 }),
@@ -3130,16 +3147,29 @@ document.addEventListener('DOMContentLoaded', function () {
                 saved_at: Date.now(),
                 quotation_number: quotationNumberInput?.value || '',
                 markup_percent: marginInput?.value || '',
+                visible_errors: {
+                    quotation_number: Boolean(quotationNumberError && !quotationNumberError.hidden && quotationNumberError.textContent.trim()),
+                    quotation_number_duplicate: quotationNumberError?.textContent.trim() === 'Quotation number already exists.',
+                    markup: Boolean(markupError?.textContent.trim()),
+                },
                 rows: Array.from(items?.querySelectorAll('[data-quotation-item]') || []).map(function (row) {
+                    const materialError = row.querySelector('[data-quotation-material-error]')?.textContent.trim() || '';
                     return {
                         type: row.querySelector('select[name="item_type[]"]')?.value || 'material',
                         material_id: row.querySelector('select[name="material_id[]"]')?.value || '',
                         item_name: row.querySelector('input[name="item_name[]"]')?.value || '',
-                        quantity: row.querySelector('input[name="quantity[]"]')?.value || '',
+                        quantity: rawCostingValue(row.querySelector('input[name="quantity[]"]')?.value),
                         unit: row.querySelector('select[name="unit[]"]')?.value || '',
-                        unit_cost: row.querySelector('input[name="unit_cost[]"]')?.value || '',
+                        unit_cost: rawCostingValue(row.querySelector('input[name="unit_cost[]"]')?.value),
                         notes: row.querySelector('input[name="item_notes[]"]')?.value || '',
-                        non_stock_choice: row.querySelector('[data-non-stock-choice]')?.value || '',
+                        visible_errors: {
+                            material: materialError === 'Pick material.' ? 'required'
+                                : (materialError === 'Already added.' || materialError === 'This material is already added. Edit the existing row instead.' ? 'duplicate' : ''),
+                            name: Boolean(row.querySelector('[data-quotation-manual-error]')?.textContent.trim()),
+                            quantity: Boolean(row.querySelector('[data-quotation-quantity-error]')?.textContent.trim()),
+                            unit: Boolean(row.querySelector('[data-quotation-unit-error]')?.textContent.trim()),
+                            cost: Boolean(row.querySelector('[data-quotation-cost-error]')?.textContent.trim()),
+                        },
                     };
                 }),
                 direct_costs: directCostInputs.map(function (input) {
@@ -3173,9 +3203,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const updateQuotationPreview = function () {
             let subtotalCents = 0;
             items?.querySelectorAll('[data-quotation-item]').forEach(function (item) {
-                const quantity = Number.parseFloat(item.querySelector('input[name="quantity[]"]')?.value || '0');
+                const quantity = Number.parseFloat(rawCostingValue(item.querySelector('input[name="quantity[]"]')?.value) || '0');
                 const unitCostInput = item.querySelector('input[name="unit_cost[]"]');
-                const unitCost = Number.parseFloat(unitCostInput?.value || '0');
+                const unitCost = Number.parseFloat(rawCostingValue(unitCostInput?.value) || '0');
                 const isMaterial = item.querySelector('select[name="item_type[]"]')?.value === 'material';
                 const lineTotal = isValidEstimatedUnitCost(unitCostInput?.value || '', !isMaterial)
                     ? Math.max(0, quantity) * unitCost
@@ -3206,7 +3236,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const materialSource = row.querySelector('select[name="material_id[]"]');
                 if (!removeButton) return;
                 removeButton.hidden = false;
-                removeButton.disabled = String(materialSource?.value || '').trim() === '';
+                removeButton.disabled = rows.length === 1 && String(materialSource?.value || '').trim() === '';
             });
         };
 
@@ -3239,6 +3269,7 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         const isValidEstimatedUnitCost = function (rawValue, allowZero = false) {
+            rawValue = rawCostingValue(rawValue);
             const value = Number.parseFloat(rawValue || '0');
             return /^\d+(?:\.\d{1,2})?$/.test((rawValue || '').trim())
                 && Number.isFinite(value)
@@ -3304,7 +3335,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return true;
             }
 
-            const rawValue = quantityInput.value.trim();
+            const rawValue = rawCostingValue(quantityInput.value);
             const quantity = Number.parseFloat(rawValue || '0');
             const unit = unitSelect.value.toLowerCase();
             let quantityMessage = '';
@@ -3314,7 +3345,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 unitMessage = requireValue ? 'Pick unit.' : '';
             } else if (rawValue === '') {
                 quantityMessage = requireValue ? 'Enter quantity.' : '';
-            } else if (!Number.isFinite(quantity) || quantity <= 0) {
+            } else if (!/^\d+(?:\.\d{1,2})?$/.test(rawValue) || !Number.isFinite(quantity) || quantity <= 0) {
                 quantityMessage = 'Use > 0.';
             } else if (wholeCountUnits.includes(unit) && !Number.isInteger(quantity)) {
                 quantityMessage = 'Whole ' + unit + ' only.';
@@ -3459,7 +3490,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         };
 
-        const validateDuplicateMaterialReferences = function (showMessage) {
+        const validateDuplicateMaterialReferences = function (showMessage, visibleRows = null) {
             const materialRows = Array.from(items?.querySelectorAll('[data-quotation-item]') || []);
             const selectedIds = new Map();
             materialRows.forEach(function (row) {
@@ -3479,7 +3510,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const isDuplicate = /^[1-9]\d*$/.test(materialId) && (selectedIds.get(materialId) || 0) > 1;
                 if (isDuplicate) {
                     isValid = false;
-                    setMaterialReferenceMessage(row, showMessage ? 'Already added.' : '');
+                    setMaterialReferenceMessage(row, showMessage && (!visibleRows || visibleRows.has(row)) ? 'Already added.' : '');
                 } else if (['Already added.', 'This material is already added. Edit the existing row instead.'].includes(materialError?.textContent || '')) {
                     setMaterialReferenceMessage(row, '');
                 }
@@ -3515,61 +3546,27 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         };
 
-        const syncQuotationNotesVisibility = function (row) {
-            const notesWrap = row.querySelector('[data-quotation-notes-wrap]');
-            const materialSelect = row.querySelector('select[name="material_id[]"]');
-            const notesInput = row.querySelector('input[name="item_notes[]"]');
-            const isNonStock = materialSelect?.value === 'manual';
-            if (notesWrap) notesWrap.hidden = !isNonStock;
-            if (!isNonStock && notesInput) {
-                notesInput.value = '';
-                notesInput.required = false;
-                notesInput.setCustomValidity('');
-                notesInput.removeAttribute('aria-invalid');
-            }
-        };
-
-        const setQuotationNotesRequired = function (row, isRequired) {
-            const notesLabel = row.querySelector('[data-quotation-notes-label]');
-            const notesInput = row.querySelector('input[name="item_notes[]"]');
-            if (notesLabel) notesLabel.textContent = isRequired ? 'Notes *' : 'Notes (Optional)';
-            if (notesInput) notesInput.required = isRequired;
-        };
-
-        const isValidQuotationNonStockReason = function (value) {
-            const reason = String(value || '').trim().replace(/\s+/g, ' ');
-            return reason.length >= 5 && reason.length <= 200 && /\p{L}/u.test(reason);
-        };
-
         const syncQuotationNonStockDecision = function (row, showMessage) {
+            window.EdgeMaterialSuggestions.syncInventoryMatch(row);
             const nameInput = row.querySelector('input[name="item_name[]"]');
             const materialSelect = row.querySelector('select[name="material_id[]"]');
-            const notesInput = row.querySelector('input[name="item_notes[]"]');
-            const choiceInput = row.querySelector('[data-non-stock-choice]');
-            const decisionState = window.EdgeMaterialSuggestions?.syncNonStockDecision(row, {
-                manualValues: ['manual'],
-            });
-            const isManualMaterial = materialSelect?.value === 'manual';
-            const exactOption = isManualMaterial ? decisionState?.exactOption : null;
-            const isKeepingNonStock = Boolean(exactOption) && choiceInput?.value === 'keep';
-            const notesMessage = isKeepingNonStock && !isValidQuotationNonStockReason(notesInput?.value)
-                ? 'Enter a short reason for keeping this as Non-stock.'
-                : '';
-            const needsChoice = Boolean(exactOption) && !isKeepingNonStock;
-            const message = needsChoice ? 'Choose Use from stock or Keep as Non-stock.' : '';
-
-            setQuotationNotesRequired(row, isKeepingNonStock);
-            if (notesInput) {
-                notesInput.setCustomValidity(notesMessage);
-                notesInput.setAttribute('aria-invalid', notesMessage !== '' ? 'true' : 'false');
-            }
-
+            const normalize = window.EdgeMaterialSuggestions.normalize;
+            const name = normalize(nameInput?.value || '');
+            const exactOption = materialSelect?.value === 'manual'
+                ? window.EdgeMaterialSuggestions.findExactOption(materialSelect, nameInput?.value || '') : null;
+            const isLegacy = name !== '' && legacyNonStockNames.includes(name);
+            const message = exactOption && !isLegacy
+                ? window.EdgeMaterialSuggestions.inventoryMatchMessage : '';
+            const nameError = row.querySelector('[data-quotation-manual-error]');
             if (nameInput) {
                 nameInput.setCustomValidity(message);
-                nameInput.setAttribute('aria-invalid', message !== '' ? 'true' : 'false');
+                nameInput.setAttribute('aria-invalid', showMessage && message !== '' ? 'true' : 'false');
             }
-            setMaterialReferenceMessage(row, showMessage ? message : '');
-            return message === '' && notesMessage === '';
+            if (nameError) nameError.textContent = showMessage ? message : '';
+            row.querySelectorAll('input[name="quantity[]"], select[name="unit[]"], input[name="unit_cost[]"], input[name="item_notes[]"]').forEach(function (field) {
+                field.disabled = !materialSelect?.value || message !== '';
+            });
+            return message === '';
         };
 
         const syncMaterialReference = function (row, resetForMaterialChange = false) {
@@ -3595,6 +3592,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
 
             row.classList.toggle('is-material-item', isMaterial);
+            row.classList.toggle('is-awaiting-material', isMaterial && materialValue === '');
             row.classList.toggle('has-linked-material', isLinkedMaterial);
 
             if (unitCostInput) {
@@ -3610,7 +3608,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             if (resetForMaterialChange && isMaterial) {
-                const quantityRaw = quantityInput?.value.trim() || '';
+                const notesInput = row.querySelector('input[name="item_notes[]"]');
+                if (notesInput) notesInput.value = '';
+                const quantityRaw = rawCostingValue(quantityInput?.value);
                 const materialUnit = selectedOption?.dataset.materialUnit || '';
                 const quantityValue = Number.parseFloat(quantityRaw);
                 const keepQuantity = isLinkedMaterial
@@ -3648,13 +3648,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (resetForMaterialChange && isLinkedMaterial && quantityInput && quantityInput.value.trim() === '') {
                 quantityInput.value = '1';
             }
-            if (resetForMaterialChange && isManualMaterial && quantityInput) {
-                quantityInput.value = '1';
-            }
-
             validateQuotationQuantity(row, false, false);
             validateMaterialReference(row, false);
-            syncQuotationNotesVisibility(row);
             syncQuotationNonStockDecision(row, false);
         };
 
@@ -3679,7 +3674,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 const unitSelect = row?.querySelector('select[name="unit[]"]');
                 const unitCostInput = row?.querySelector('input[name="unit_cost[]"]');
                 const notesInput = row?.querySelector('input[name="item_notes[]"]');
-                const choiceInput = row?.querySelector('[data-non-stock-choice]');
                 const savedType = normalizeQuotationItemType(savedRow?.type || 'material');
                 const savedMaterialId = String(savedRow?.material_id || '');
                 const savedUnit = String(savedRow?.unit || '').toLowerCase();
@@ -3700,9 +3694,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (unitSelect && savedUnit !== '' && Array.from(unitSelect.options).some(function (option) { return option.value === savedUnit; })) {
                     unitSelect.value = savedUnit;
                 }
-                if (unitCostInput) unitCostInput.value = window.SharedCostingValues.editableUnitCost(savedRow?.unit_cost);
+                if (unitCostInput) unitCostInput.value = String(savedRow?.unit_cost ?? '');
                 if (notesInput) notesInput.value = String(savedRow?.notes || '');
-                if (choiceInput) choiceInput.value = String(savedRow?.non_stock_choice || '');
                 syncMaterialReference(row);
             });
 
@@ -3738,10 +3731,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const itemName = row.querySelector('input[name="item_name[]"]')?.value.trim() || '';
             const quantity = row.querySelector('input[name="quantity[]"]')?.value.trim() || '';
             const unitCost = row.querySelector('input[name="unit_cost[]"]')?.value.trim() || '';
+            const notes = row.querySelector('input[name="item_notes[]"]')?.value.trim() || '';
 
             return itemName !== ''
                 || quantity !== ''
-                || unitCost !== '';
+                || unitCost !== ''
+                || notes !== '';
         };
 
         const quotationItemLabel = function (row) {
@@ -3811,13 +3806,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!row || !materialSelect || !event.detail?.value) return;
             if (materialSelect.value === 'manual') {
                 const nameInput = row.querySelector('input[name="item_name[]"]');
-                const unitSelect = row.querySelector('select[name="unit[]"]');
-                const choiceInput = row.querySelector('[data-non-stock-choice]');
                 if (nameInput) nameInput.value = event.detail.name || '';
-                if (unitSelect && event.detail.unit) unitSelect.value = event.detail.unit;
-                if (choiceInput) choiceInput.value = '';
-                syncQuotationNotesVisibility(row);
-                syncQuotationNonStockDecision(row, false);
+                syncQuotationNonStockDecision(row, true);
                 nameInput?.focus();
                 return;
             }
@@ -3835,51 +3825,13 @@ document.addEventListener('DOMContentLoaded', function () {
         items?.addEventListener('input', function (event) {
             const row = event.target.closest('[data-quotation-item]');
             if (row && event.target.matches('input[name="item_name[]"]')) {
-                const choiceInput = row.querySelector('[data-non-stock-choice]');
-                if (choiceInput) choiceInput.value = '';
-                syncQuotationNotesVisibility(row);
-                syncQuotationNonStockDecision(row, false);
-            }
-            if (row && event.target.matches('input[name="item_notes[]"]')) {
                 syncQuotationNonStockDecision(row, false);
             }
         });
 
-        items?.addEventListener('click', function (event) {
+        items?.addEventListener('focusout', function (event) {
             const row = event.target.closest('[data-quotation-item]');
-            if (!row) return;
-
-            const choiceInput = row.querySelector('[data-non-stock-choice]');
-            if (event.target.closest('[data-use-existing-material]')) {
-                const decision = row.querySelector('[data-manual-material-decision]');
-                const materialId = decision?.dataset.materialId || '';
-                const materialSelect = row.querySelector('select[name="material_id[]"]');
-                if (!materialSelect || !/^[1-9]\d*$/.test(materialId)) return;
-
-                event.preventDefault();
-                event.stopPropagation();
-                if (choiceInput) choiceInput.value = '';
-                materialSelect.value = materialId;
-                materialSelect.dispatchEvent(new Event('change', { bubbles: true }));
-                return;
-            }
-
-            if (event.target.closest('[data-keep-non-stock]')) {
-                event.preventDefault();
-                if (choiceInput) choiceInput.value = 'keep';
-                syncQuotationNonStockDecision(row, false);
-                row.querySelector('input[name="item_notes[]"]')?.focus();
-                markQuotationDirty();
-                scheduleLocalQuotationDraftSave();
-            }
-        });
-
-        items?.addEventListener('edge:non-stock-choice-reset', function (event) {
-            const row = event.target.closest('[data-quotation-item]');
-            if (!row) return;
-            syncQuotationNonStockDecision(row, false);
-            markQuotationDirty();
-            scheduleLocalQuotationDraftSave();
+            if (row && event.target.matches('input[name="item_name[]"]')) syncQuotationNonStockDecision(row, true);
         });
 
         items?.addEventListener('change', function (event) {
@@ -3894,7 +3846,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (event.target.matches('select[name="material_id[]"]')) {
                 syncMaterialReference(row, true);
-                validateMaterialReference(row, true);
+                validateMaterialReference(row, event.target.value !== '');
                 validateDuplicateMaterialReferences(true);
             }
             if (event.target.matches('select[name="unit[]"]')) {
@@ -3930,8 +3882,7 @@ document.addEventListener('DOMContentLoaded', function () {
             rows.forEach(function (row) {
                 if (!validateMaterialReference(row, true)) invalidFields.push(row.querySelector('select[name="material_id[]"]'));
                 if (!syncQuotationNonStockDecision(row, true)) {
-                    const choiceIsPending = row.querySelector('[data-non-stock-choice]')?.value !== 'keep';
-                    invalidFields.push(row.querySelector(choiceIsPending ? 'input[name="item_name[]"]' : 'input[name="item_notes[]"]'));
+                    invalidFields.push(row.querySelector('input[name="item_name[]"]'));
                 }
                 if (!validateQuotationQuantity(row, true, true)) invalidFields.push(row.querySelector('input[name="quantity[]"]'));
                 if (!validateEstimatedUnitCost(row, true, true)) invalidFields.push(row.querySelector('input[name="unit_cost[]"]'));
@@ -4119,6 +4070,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
         form?.addEventListener('input', function (event) {
             const row = event.target.closest('[data-quotation-item]');
+            if (row && event.target.matches('input[name="quantity[]"], input[name="unit_cost[]"]')) {
+                const isQuantity = event.target.name === 'quantity[]';
+                costingValues.formatWhileTyping(event.target, {
+                    maxRawLength: isQuantity ? 12 : 0,
+                });
+            }
             if (event.target.matches('input[name="quantity[]"], input[name="unit_cost[]"], input[name="profit_margin_percent"]')
                 && event.target.value !== ''
                 && Number(event.target.value) < 0) {
@@ -4149,6 +4106,7 @@ document.addEventListener('DOMContentLoaded', function () {
             quotationNumberTouched = true;
             validateQuotationNumber(false);
             checkQuotationNumber();
+            scheduleLocalQuotationDraftSave();
         });
         form?.addEventListener('keydown', function (event) {
             if (!event.target.matches('input[name="quantity[]"], input[name="unit_cost[]"], input[name="profit_margin_percent"]')) {
@@ -4169,12 +4127,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (event.target.matches('input[name="quantity[]"]')) {
                 validateQuotationQuantity(row, true, true);
+                costingValues.formatQuantityField(event.target);
             }
             if (event.target.matches('input[name="unit_cost[]"]')) {
                 validateEstimatedUnitCost(row, true, true);
+                costingValues.formatMoneyField(event.target);
             }
         });
+        form?.addEventListener('focusout', scheduleLocalQuotationDraftSave);
         form?.addEventListener('invalid', function (event) {
+            scheduleLocalQuotationDraftSave();
             if (event.target === marginInput) {
                 validateMarkup(true, false);
                 return;
@@ -4194,9 +4156,14 @@ document.addEventListener('DOMContentLoaded', function () {
             if (event.target.matches('select[name="material_id[]"]')) {
                 validateMaterialReference(row, true);
             }
+            if (event.target.matches('input[name="item_name[]"]')) {
+                syncQuotationNonStockDecision(row, true);
+            }
         }, true);
         items?.querySelectorAll('[data-quotation-item]').forEach(function (row) {
             syncMaterialReference(row);
+            costingValues.formatQuantityField(row.querySelector('input[name="quantity[]"]'));
+            costingValues.formatMoneyField(row.querySelector('input[name="unit_cost[]"]'));
         });
         directCostInputs.forEach(function (input) {
             if (input.value !== '' && Number(input.value) === 0) {
@@ -4208,9 +4175,40 @@ document.addEventListener('DOMContentLoaded', function () {
         quotationSavedState = getQuotationFormState();
         const savedLocalDraft = readLocalQuotationDraft();
         if (restoreLocalQuotationDraft(savedLocalDraft)) {
+            items?.querySelectorAll('[data-quotation-item]').forEach(function (row) {
+                costingValues.formatQuantityField(row.querySelector('input[name="quantity[]"]'));
+                costingValues.formatMoneyField(row.querySelector('input[name="unit_cost[]"]'));
+            });
             quotationDirty = true;
             updateQuotationPreview();
             validateDuplicateMaterialReferences(false);
+            const restoredRows = Array.from(items?.querySelectorAll('[data-quotation-item]') || []);
+            const duplicateErrorRows = new Set();
+            restoredRows.forEach(function (row, index) {
+                if (savedLocalDraft.rows[index]?.visible_errors?.material === 'duplicate') duplicateErrorRows.add(row);
+            });
+            if (duplicateErrorRows.size) validateDuplicateMaterialReferences(true, duplicateErrorRows);
+            restoredRows.forEach(function (row, index) {
+                const savedRow = savedLocalDraft.rows[index] || {};
+                const errors = savedRow.visible_errors;
+                if (errors?.material === 'required') validateMaterialReference(row, true);
+                // Lumang draft ay walang error flags; ibalik ang invalid na Non-stock match.
+                if (errors?.name || (!errors && savedRow.material_id === 'manual' && String(savedRow.item_name || '').trim() !== '')) {
+                    syncQuotationNonStockDecision(row, true);
+                }
+                if (errors?.quantity || errors?.unit) {
+                    validateQuotationQuantity(row, true, true);
+                    if (!errors.quantity) setQuantityMessage(row, '');
+                    if (!errors.unit) setUnitMessage(row, '');
+                }
+                if (errors?.cost) validateEstimatedUnitCost(row, true, true);
+            });
+            if (savedLocalDraft.visible_errors?.markup) validateMarkup(true, true);
+            if (savedLocalDraft.visible_errors?.quotation_number) {
+                quotationNumberTouched = true;
+                validateQuotationNumber(true);
+                if (savedLocalDraft.visible_errors.quotation_number_duplicate) checkQuotationNumber();
+            }
             let hasShownRestoreNotice = false;
             try {
                 hasShownRestoreNotice = localRestoreNoticeKey !== ''

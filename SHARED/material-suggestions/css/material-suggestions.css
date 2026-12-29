@@ -115,6 +115,27 @@
     display: none;
 }
 
+.shared-inventory-match__feedback {
+    flex-basis: 100%;
+    color: #b91c1c;
+    font-size: .72rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.shared-material-decision__actions [data-use-inventory-match] {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.shared-material-decision__actions [data-use-inventory-match]:hover,
+.shared-material-decision__actions [data-use-inventory-match]:focus-visible {
+    border-color: #16a34a;
+    background: #dcfce7;
+}
+
 .is-shared-material-linked .material-combobox input,
 .is-shared-material-linked > select,
 .is-shared-material-linked > input {

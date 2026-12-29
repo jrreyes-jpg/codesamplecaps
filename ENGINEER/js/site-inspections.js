@@ -16,54 +16,16 @@ document.addEventListener('DOMContentLoaded', function () {
         currency: 'PHP',
     });
 
-    const moneyRawText = function (value) {
-        return String(value || '').replace(/,/g, '').trim();
-    };
+    const moneyRawText = window.SharedCostingValues.raw;
 
     const moneyNumber = function (value) {
         return Number(moneyRawText(value) || 0);
     };
 
-    const formatMoneyField = function (field) {
-        if (!field) return;
-        const raw = moneyRawText(field.value);
-        if (raw === '' || !/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(raw)) return;
-        field.value = new Intl.NumberFormat('en-PH', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        }).format(Number(raw));
-    };
+    const formatMoneyField = window.SharedCostingValues.formatMoneyField;
 
     // Lagyan agad ng comma habang nagta-type, pero panatilihin ang cursor.
-    const formatMoneyFieldWhileTyping = function (field, options = {}) {
-        if (!field) return false;
-
-        const originalValue = field.value;
-        const originalCursor = field.selectionStart ?? originalValue.length;
-        const logicalCursor = originalValue.slice(0, originalCursor).replace(/,/g, '').length;
-        let cleanValue = originalValue.replace(/,/g, '').replace(options.wholeOnly ? /\D/g : /[^\d.]/g, '');
-        if (options.maxRawLength) cleanValue = cleanValue.slice(0, options.maxRawLength);
-        const parts = cleanValue.split('.');
-        const whole = parts.shift() || '';
-        const decimal = parts.join('').slice(0, 2);
-        const hasDecimalPoint = cleanValue.includes('.');
-        const normalizedWhole = whole === '' && hasDecimalPoint ? '0' : whole;
-        const normalizedRaw = `${normalizedWhole}${hasDecimalPoint ? `.${decimal}` : ''}`;
-        const formattedWhole = normalizedWhole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        const formattedValue = `${formattedWhole}${hasDecimalPoint ? `.${decimal}` : ''}`;
-
-        field.value = formattedValue;
-
-        let nextCursor = 0;
-        let logicalCount = 0;
-        while (nextCursor < formattedValue.length && logicalCount < logicalCursor) {
-            if (formattedValue[nextCursor] !== ',') logicalCount += 1;
-            nextCursor += 1;
-        }
-        field.setSelectionRange(nextCursor, nextCursor);
-
-        return originalValue.replace(/,/g, '') !== normalizedRaw;
-    };
+    const formatMoneyFieldWhileTyping = window.SharedCostingValues.formatWhileTyping;
 
     const normalizeCostType = function (type) {
         const value = String(type || '').trim().toLowerCase();
@@ -836,7 +798,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return true;
         }
         if (showError) {
-            setFieldError(nameField, 'This material is in stock records. Select it from Material Reference or use a different name.');
+            setFieldError(nameField, window.EdgeMaterialSuggestions.inventoryMatchMessage);
         } else {
             clearFieldError(nameField);
         }
@@ -859,6 +821,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Green check lang kapag bago at valid ang manual material.
     const updateManualMaterialNameState = function (row, showError) {
+        window.EdgeMaterialSuggestions?.syncInventoryMatch(row);
         const picker = row.querySelector('[data-material-picker]');
         const nameField = row.querySelector('input[name="item_name[]"]');
         const isManual = picker && picker.value === 'manual' && nameField && !nameField.disabled && !nameField.readOnly;
@@ -1031,7 +994,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const formatQuantityField = function (field, unit) {
         if (field && isValidQuantityText(field.value, unit)) {
-            field.value = formatMaterialQuantity(moneyRawText(field.value));
+            window.SharedCostingValues.formatQuantityField(field);
         }
     };
 

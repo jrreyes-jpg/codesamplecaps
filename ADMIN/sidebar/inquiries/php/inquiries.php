@@ -3008,6 +3008,11 @@ include __DIR__ . '/../../../admin_sidebar.php';
                             && $currentStatus === 'For Inspection'
                             && $latestInspection
                             && !in_array($latestInspectionStatus, ['Submitted'], true);
+                        $tentativeDate = (string)($inquiry['preferred_inspection_date'] ?? '');
+                        $tentativeDateObject = DateTimeImmutable::createFromFormat('!Y-m-d', $tentativeDate, site_inspection_timezone());
+                        $tentativeDateValid = $tentativeDateObject && $tentativeDateObject->format('Y-m-d') === $tentativeDate;
+                        $todayDate = (new DateTimeImmutable('now', site_inspection_timezone()))->format('Y-m-d');
+                        $tentativeStatus = $tentativeDateValid ? ($tentativeDate < $todayDate ? 'past' : ($tentativeDate === $todayDate ? 'today' : 'future')) : '';
                     ?>
                     <article class="inquiry-card shared-list-card shared-workflow-card <?php echo $showNewIndicator ? 'is-unviewed' : 'is-viewed'; ?>" data-inquiry-card-id="<?php echo (int)$inquiry['id']; ?>" data-list-search="<?php echo htmlspecialchars(implode(' ', [inquiry_reference_number((int)$inquiry['id']), (string)$inquiry['client_name'], $cardService, $otherDetails, $cardLocation]), ENT_QUOTES, 'UTF-8'); ?>">
                         <div class="inquiry-card__head shared-workflow-card__head">
@@ -3022,9 +3027,6 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <span class="shared-workflow-card__reference"><?php echo htmlspecialchars(inquiry_reference_number((int)$inquiry['id']), ENT_QUOTES, 'UTF-8'); ?></span>
                             </div>
                             <div class="inquiry-card__status-actions">
-                                <?php if ($latestInspection && in_array($latestInspectionStatus, ['Ongoing', 'On Hold', 'Completed'], true)): ?>
-                                    <button type="button" class="btn-secondary inquiry-card__monitor" data-inspection-monitor-open data-inspection-id="<?php echo (int)$latestInspection['id']; ?>">Monitor Inspection</button>
-                                <?php endif; ?>
                                 <span class="inquiry-status shared-workflow-state" data-status="<?php echo htmlspecialchars($visualStatus, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($displayStatusLabel, ENT_QUOTES, 'UTF-8'); ?></span>
                             </div>
                         </div>
@@ -3084,6 +3086,10 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <?php elseif (empty($inquiry['archived_at']) && $latestInspectionStatus === 'Submitted' && !empty($latestInspection['submitted_at']) && (string)($latestInspection['admin_review_status'] ?? '') === 'Approved'): ?>
                                     <button type="submit" form="createInspectionQuotation<?php echo (int)$inquiry['id']; ?>" class="inquiry-next-action shared-workflow-action">Create Quotation</button>
                                 <?php endif; ?>
+                            <?php endif; ?>
+
+                            <?php if ($latestInspection && in_array($latestInspectionStatus, ['Ongoing', 'On Hold', 'Completed'], true)): ?>
+                                <button type="button" class="btn-secondary inquiry-card__monitor" data-inspection-monitor-open data-inspection-id="<?php echo (int)$latestInspection['id']; ?>">Monitor Inspection</button>
                             <?php endif; ?>
 
                             <?php if ($showEngineerCostingAssignment): ?>
@@ -3150,7 +3156,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                             <span class="inquiry-close-project-notice">Cannot close: a project has already been created.</span>
                                         <?php elseif (empty($inquiry['archived_at'])): ?>
                                             <button type="button" class="inquiry-icon-button inquiry-icon-button--archive<?php echo $isDetailsPage ? ' inquiry-close-action' : ''; ?>" data-tooltip="Close inquiry" data-archive-modal-open="archiveModal<?php echo (int)$inquiry['id']; ?>" aria-label="Close inquiry">
-                                                <span aria-hidden="true">&#8631;</span>
+                                                <?php if (!$isDetailsPage): ?><span aria-hidden="true">&#8631;</span><?php endif; ?>
                                                 <?php if ($isDetailsPage): ?><span>Close Inquiry</span><?php endif; ?>
                                             </button>
                                         <?php elseif (!empty($inquiry['archived_at'])): ?>
@@ -3203,7 +3209,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         <div class="inquiry-detail"><span>Contact Number</span><strong><?php echo htmlspecialchars((string)$inquiry['contact_no'], ENT_QUOTES, 'UTF-8'); ?></strong></div>
                                         <div class="inquiry-detail inquiry-detail--wide"><span>Complete Address</span><strong><?php echo htmlspecialchars($fullAddress, ENT_QUOTES, 'UTF-8'); ?></strong></div>
                                         <?php if (!empty($inquiry['preferred_inspection_date'])): ?>
-                                            <div class="inquiry-detail"><span>Client Tentative Inspection Date</span><strong><?php echo htmlspecialchars(inquiry_center_format_date($inquiry['preferred_inspection_date']), ENT_QUOTES, 'UTF-8'); ?></strong></div>
+                                            <div class="inquiry-detail"><span>Client's Preferred Date</span><strong><?php echo htmlspecialchars(inquiry_center_format_date($inquiry['preferred_inspection_date']), ENT_QUOTES, 'UTF-8'); ?></strong><?php if ($tentativeStatus === 'past' && !$latestInspection && empty($inquiry['archived_at'])): ?> <small class="inquiry-tentative-date inquiry-tentative-date--past">Past date</small><?php endif; ?></div>
                                         <?php endif; ?>
                                         <div class="inquiry-detail"><span>Estimated Budget</span><strong><?php echo htmlspecialchars(inquiry_budget_label($inquiry['estimated_budget'] ?? null), ENT_QUOTES, 'UTF-8'); ?></strong></div>
                                     </div>
@@ -3595,12 +3601,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                     </div>
                                         <?php endif; ?>
                                         <?php
-                                        $tentativeDate = (string)($inquiry['preferred_inspection_date'] ?? '');
                                         $initialInspectionDate = $latestInspection ? substr((string)($latestInspection['scheduled_at'] ?? ''), 0, 10) : $tentativeDate;
-                                        $tentativeDateObject = DateTimeImmutable::createFromFormat('!Y-m-d', $tentativeDate, site_inspection_timezone());
-                                        $tentativeDateValid = $tentativeDateObject && $tentativeDateObject->format('Y-m-d') === $tentativeDate;
-                                        $todayDate = (new DateTimeImmutable('now', site_inspection_timezone()))->format('Y-m-d');
-                                        $tentativeStatus = $tentativeDateValid ? ($tentativeDate < $todayDate ? 'past' : ($tentativeDate === $todayDate ? 'today' : 'future')) : '';
                                         ?>
                                         <form method="POST" class="inquiry-schedule-form" data-inquiry-inspection-form data-schedule-confirmed="<?php echo $isScheduleConfirmed ? '1' : '0'; ?>" data-has-existing-schedule="<?php echo $latestInspection ? '1' : '0'; ?>" data-original-engineer="<?php echo (int)($latestInspection['engineer_id'] ?? 0); ?>" data-original-date="<?php echo htmlspecialchars($latestInspection ? substr((string)($latestInspection['scheduled_at'] ?? ''), 0, 10) : '', ENT_QUOTES, 'UTF-8'); ?>" <?php echo ((!$latestInspection && !$canScheduleInspection) || $scheduleReadOnly || !empty($inquiry['archived_at'])) ? 'hidden' : ''; ?>>
                                             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">

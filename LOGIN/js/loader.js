@@ -13,12 +13,11 @@
     var animationTimer;
     var finished = false;
 
-    loader.setAttribute("aria-hidden", "false");
-    loader.classList.add("is-visible");
     document.body.classList.add("loader-lock");
 
     // Huwag hayaang ma-stuck ang page kapag may pumalyang file.
     var fallbackTimer = window.setTimeout(finishLoading, 8000);
+    loader.dataset.loaderActive = "true";
 
     function finishLoading() {
         if (finished) return;

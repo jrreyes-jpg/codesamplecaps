@@ -23,17 +23,10 @@
     background:
         linear-gradient(118deg, rgba(255, 255, 255, 0.86), rgba(226, 247, 247, 0.7) 42%, rgba(242, 251, 245, 0.88)),
         var(--loader-bg);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    isolation: isolate;
-    transition: opacity 180ms var(--loader-ease);
-}
-
-.page-loader.is-visible {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
+    isolation: isolate;
 }
 
 /* Ipakita agad ang buong layout habang naghihintay ng logo. */
@@ -45,10 +38,6 @@
 }
 
 .page-loader__logo:not(.is-ready) {
-    visibility: hidden;
-}
-
-.page-loader:not(.is-animation-ready) .page-loader__scene {
     visibility: hidden;
 }
 

@@ -3010,6 +3010,12 @@ const initProjectCarousel = () => {
 
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Ipakita ang page kung hindi nag-load ang loader script.
+    const loader = document.getElementById('pageLoader');
+    if (loader && loader.dataset.loaderActive !== 'true') {
+        loader.remove();
+        document.body.classList.remove('loader-lock');
+    }
     initMobileMenu();
     // initNavHighlight();
     initFormHandling();

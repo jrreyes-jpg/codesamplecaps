@@ -1,0 +1,4 @@
+/* Huwag takpan ang page kapag naka-off ang JavaScript. */
+#pageLoader {
+    display: none;
+}

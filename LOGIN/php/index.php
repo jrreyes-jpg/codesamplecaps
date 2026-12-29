@@ -34,6 +34,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
     <title>Edge Automation Technology Services, Co.</title>
     <link rel="preload" href="../../IMAGES/edge.jpg" as="image">
     <link rel="stylesheet" href="../css/loader.css?v=<?php echo rawurlencode((string)filemtime(__DIR__ . '/../css/loader.css')); ?>">
+    <noscript><link rel="stylesheet" href="../css/loader-no-js.css"></noscript>
     <link rel="stylesheet" href="../css/index.css?v=<?php echo rawurlencode($inquiryFormStyleVersion); ?>">
     <link rel="stylesheet" href="/codesamplecaps/SHARED/inquiry-form/css/inquiry-form.css?v=20261117-2">
     <link rel="stylesheet" href="../css/public-confirmation.css">
@@ -45,7 +46,7 @@ if (empty($_SESSION['inquiry_form_token'])) {
 </head>
 <body>
     <a href="#home" class="skip-link">Skip to content</a>
-    <div class="page-loader" id="pageLoader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true">
+    <div class="page-loader" id="pageLoader" role="status" aria-live="polite" aria-label="Loading page">
         <div class="page-loader__content">
             <div class="page-loader__scene" aria-hidden="true">
                 <div class="page-loader__floor"></div>

@@ -1906,7 +1906,19 @@
 
 .inquiry-reschedule-modal .inquiry-schedule-form {
     margin: 14px 18px 18px;
-    border-color: #dbe5f1;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.inquiry-reschedule-modal .inquiry-engineer-site-note {
+    margin-top: 0;
+}
+
+.inquiry-reschedule-modal .inquiry-engineer-site-note textarea {
+    box-sizing: border-box;
+    height: 76px;
+    min-height: 76px;
 }
 
 .inquiry-reschedule-modal .inquiry-schedule-grid label {
@@ -1984,7 +1996,7 @@
 
     .inquiry-reschedule-modal .inquiry-schedule-form {
         margin: 12px 14px 14px;
-        padding: 12px;
+        padding: 0;
     }
 
     .inquiry-reschedule-modal .inquiry-review-actions,
@@ -2012,6 +2024,14 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     align-items: start;
+}
+
+.inquiry-date-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    min-width: 0;
 }
 
 .inquiry-tentative-date {

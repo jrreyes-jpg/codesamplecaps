@@ -3625,16 +3625,18 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                     </select>
                                                 </label>
                                                 <label class="admin-date-field">
-                                                    <span>Inspection Date</span>
+                                                    <span class="inquiry-date-heading">
+                                                        <span>Inspection Date</span>
+                                                        <?php if ($tentativeDateValid): ?>
+                                                            <small class="inquiry-tentative-date inquiry-tentative-date--<?php echo $tentativeStatus; ?>">
+                                                                Preferred: <?php echo htmlspecialchars(inquiry_center_format_date($tentativeDate), ENT_QUOTES, 'UTF-8'); ?><?php echo $tentativeStatus === 'today' ? ' (Today)' : ($tentativeStatus === 'past' ? ' (Past date)' : ''); ?>
+                                                            </small>
+                                                        <?php endif; ?>
+                                                    </span>
                                                     <span class="admin-date-input-wrap">
                                                         <input type="date" class="js-admin-inspection-date" name="inspection_date" value="<?php echo htmlspecialchars($initialInspectionDate, ENT_QUOTES, 'UTF-8'); ?>" min="<?php echo site_inspection_earliest_schedule_date(); ?>" max="<?php echo site_inspection_latest_schedule_date(); ?>" required aria-describedby="adminInspectionDateHelp<?php echo (int)$inquiry['id']; ?>">
                                                         <button class="admin-date-picker-button js-admin-date-picker-button" type="button" aria-label="Open inspection calendar">&#128197;</button>
                                                     </span>
-                                                    <?php if ($tentativeDateValid): ?>
-                                                        <small class="inquiry-tentative-date inquiry-tentative-date--<?php echo $tentativeStatus; ?>">
-                                                            Client's preferred date: <?php echo htmlspecialchars(inquiry_center_format_date($tentativeDate), ENT_QUOTES, 'UTF-8'); ?><?php echo $tentativeStatus === 'today' ? ' (Today)' : ($tentativeStatus === 'past' ? ' (Past date)' : ''); ?>
-                                                        </small>
-                                                    <?php endif; ?>
                                                     <small id="adminInspectionDateHelp<?php echo (int)$inquiry['id']; ?>" class="inquiry-schedule-window-note">
                                                         Today before 5 PM; otherwise tomorrow onward. Within 30 days.
                                                     </small>

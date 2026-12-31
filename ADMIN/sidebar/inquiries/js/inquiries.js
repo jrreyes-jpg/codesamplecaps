@@ -1313,6 +1313,9 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        form.noValidate = true;
+        window.EdgeValidationTiming?.trackEdits(form);
+
         if (draftKey && !hasExistingSchedule) {
             try {
                 const draft = JSON.parse(sessionStorage.getItem(draftKey) || '{}');
@@ -1562,7 +1565,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     const reasonMessage = validRescheduleReason();
                     reasonInput.setCustomValidity(reasonMessage);
                     const showReasonMessage = reasonMessage !== ''
-                        && (forceFeedback || reasonInput.dataset.touched === '1' || reasonInput.value !== '');
+                        && (forceFeedback || reasonInput.dataset.touched === '1');
                     reasonInput.classList.toggle('is-invalid', showReasonMessage);
                     setFeedback(reasonFeedback, showReasonMessage ? reasonMessage : '');
                 }
@@ -1572,7 +1575,7 @@ document.addEventListener('DOMContentLoaded', function () {
             submitButton.disabled = !hasValidScheduleChange || reasonMessage !== '';
 
             if (!changed) {
-                setRescheduleGuidance('Change the assigned Engineer or date to reschedule.', 'neutral');
+                setRescheduleGuidance('Change engineer or date.', 'neutral');
                 setScheduleFeedback('', 'neutral');
             } else if (!hasValidScheduleChange) {
                 setRescheduleGuidance('', 'neutral');
@@ -1582,10 +1585,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 );
             } else if (reasonMessage !== '') {
                 setRescheduleGuidance('', 'neutral');
-                setScheduleFeedback('Enter a reason to enable Update Schedule.', 'neutral');
+                setScheduleFeedback('', 'neutral');
             } else {
                 setRescheduleGuidance('', 'neutral');
-                setScheduleFeedback('Ready to update the schedule.', 'ready');
+                setScheduleFeedback('', 'neutral');
             }
         };
 
@@ -1642,11 +1645,11 @@ document.addEventListener('DOMContentLoaded', function () {
             field.addEventListener('input', saveDraft);
             field.addEventListener('change', saveDraft);
             field.addEventListener('input', function () {
-                field.dataset.touched = '1';
+                if (field !== reasonInput) field.dataset.touched = '1';
                 syncRescheduleControls(false);
             });
             field.addEventListener('change', function () {
-                field.dataset.touched = '1';
+                if (field !== reasonInput) field.dataset.touched = '1';
                 syncRescheduleControls(false);
             });
             field.addEventListener('input', function () {
@@ -1656,9 +1659,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (form.dataset.submitAttempted === '1') syncInvalidUi();
             });
             field.addEventListener('invalid', function () {
-                form.dataset.submitAttempted = '1';
-                field.classList.add('is-invalid');
+                if (form.dataset.submitAttempted === '1') field.classList.add('is-invalid');
             });
+        });
+
+        reasonInput?.addEventListener('blur', function () {
+            if (!(window.EdgeValidationTiming?.shouldValidateOnBlur(reasonInput) ?? Boolean(reasonInput.value.trim()))) return;
+            reasonInput.dataset.touched = '1';
+            syncRescheduleControls(false);
         });
 
         form.addEventListener('submit', function (event) {
@@ -1686,6 +1694,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
             if (!form.checkValidity()) {
+                event.preventDefault();
                 syncInvalidUi();
                 form.reportValidity();
                 return;

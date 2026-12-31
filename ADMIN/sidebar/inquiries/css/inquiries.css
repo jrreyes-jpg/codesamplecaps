@@ -2035,8 +2035,8 @@
     width: 100%;
     align-items: flex-start;
     gap: 0;
-    margin-top: 6px;
-    padding: 2px 0;
+    margin-top: 0;
+    padding: 0;
     border: 0;
     background: transparent;
     color: #64748b;
@@ -2430,10 +2430,16 @@
 .inquiry-modal--page .inquiry-tab-panel > .inquiry-schedule-form .inquiry-schedule-grid > label,
 .inquiry-modal--page .inquiry-tab-panel > .inquiry-schedule-form > .inquiry-engineer-site-note {
     margin-top: 0;
-    padding: 14px;
-    border: 1px solid #dbe5f1;
-    border-radius: 12px;
-    background: #f8fafc;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.inquiry-modal--page .inquiry-tab-panel > .inquiry-schedule-form .inquiry-schedule-grid select[name="engineer_id"],
+.inquiry-modal--page .inquiry-tab-panel > .inquiry-schedule-form .inquiry-schedule-grid .js-admin-inspection-date,
+.inquiry-modal--page .inquiry-tab-panel > .inquiry-schedule-form .inquiry-schedule-grid .admin-date-picker-button {
+    box-sizing: border-box;
+    height: 56px;
 }
 
 .inquiry-service-description span {
@@ -4838,6 +4844,11 @@ body.inquiry-modal-open {
     font-size: 0.78rem;
     font-weight: 700;
     line-height: 1.4;
+}
+
+.inquiry-engineer-site-note .inquiry-schedule-field-feedback {
+    color: #b91c1c;
+    font-weight: 700;
 }
 
 .inquiry-schedule-form .required-indicator {

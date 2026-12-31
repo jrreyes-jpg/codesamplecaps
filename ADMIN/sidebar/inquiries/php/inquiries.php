@@ -3626,27 +3626,29 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 </label>
                                                 <label class="admin-date-field">
                                                     <span>Inspection Date</span>
+                                                    <span class="admin-date-input-wrap">
+                                                        <input type="date" class="js-admin-inspection-date" name="inspection_date" value="<?php echo htmlspecialchars($initialInspectionDate, ENT_QUOTES, 'UTF-8'); ?>" min="<?php echo site_inspection_earliest_schedule_date(); ?>" max="<?php echo site_inspection_latest_schedule_date(); ?>" required aria-describedby="adminInspectionDateHelp<?php echo (int)$inquiry['id']; ?>">
+                                                        <button class="admin-date-picker-button js-admin-date-picker-button" type="button" aria-label="Open inspection calendar">&#128197;</button>
+                                                    </span>
                                                     <?php if ($tentativeDateValid): ?>
                                                         <small class="inquiry-tentative-date inquiry-tentative-date--<?php echo $tentativeStatus; ?>">
                                                             Client's preferred date: <?php echo htmlspecialchars(inquiry_center_format_date($tentativeDate), ENT_QUOTES, 'UTF-8'); ?><?php echo $tentativeStatus === 'today' ? ' (Today)' : ($tentativeStatus === 'past' ? ' (Past date)' : ''); ?>
                                                         </small>
                                                     <?php endif; ?>
-                                                    <span class="admin-date-input-wrap">
-                                                        <input type="date" class="js-admin-inspection-date" name="inspection_date" value="<?php echo htmlspecialchars($initialInspectionDate, ENT_QUOTES, 'UTF-8'); ?>" min="<?php echo site_inspection_earliest_schedule_date(); ?>" max="<?php echo site_inspection_latest_schedule_date(); ?>" required aria-describedby="adminInspectionDateHelp<?php echo (int)$inquiry['id']; ?>">
-                                                        <button class="admin-date-picker-button js-admin-date-picker-button" type="button" aria-label="Open inspection calendar">&#128197;</button>
-                                                    </span>
-                                                    <small class="inquiry-schedule-field-feedback" data-admin-schedule-conflict-feedback hidden aria-live="polite"></small>
-                                                    <small class="inquiry-schedule-date-notice" data-admin-date-cutoff-feedback hidden aria-live="polite"></small>
                                                     <small id="adminInspectionDateHelp<?php echo (int)$inquiry['id']; ?>" class="inquiry-schedule-window-note">
-                                                        Before 5 PM: today allowed. From 5 PM: tomorrow onward. Within 30 days.
+                                                        Today before 5 PM; otherwise tomorrow onward. Within 30 days.
                                                     </small>
+                                                    <span class="shared-inquiry-error-slot">
+                                                        <small class="inquiry-schedule-field-feedback" data-admin-schedule-conflict-feedback hidden aria-live="polite"></small>
+                                                        <small class="inquiry-schedule-date-notice" data-admin-date-cutoff-feedback hidden aria-live="polite"></small>
+                                                    </span>
                                                 </label>
                                             </div>
                                             <?php if ($latestInspection): ?>
                                                 <label class="inquiry-engineer-site-note" data-admin-reschedule-reason hidden>
                                                     <span>Reason for Reschedule <small class="required-indicator">*</small></span>
                                                     <textarea name="reschedule_reason" rows="3" minlength="5" maxlength="1000" placeholder="Enter a short reason" disabled></textarea>
-                                                    <small class="inquiry-schedule-field-feedback" data-admin-reschedule-reason-feedback hidden aria-live="polite"></small>
+                                                    <span class="shared-inquiry-error-slot"><small class="inquiry-schedule-field-feedback" data-admin-reschedule-reason-feedback hidden aria-live="polite"></small></span>
                                                 </label>
                                             <?php endif; ?>
                                             <label class="inquiry-engineer-site-note">

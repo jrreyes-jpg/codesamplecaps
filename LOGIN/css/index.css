@@ -786,11 +786,6 @@ h4 {
     color: #64748b !important;
 }
 
-.inquiry-location-field .field-error {
-    min-height: 2.5em;
-    overflow-wrap: anywhere;
-}
-
 .inquiry-grid--contact-details .field-error {
     display: none;
     min-height: 0;
@@ -803,8 +798,6 @@ h4 {
 .inquiry-grid--contact-details label:has([data-name-part], [name="company_name"]) .field-error,
 .inquiry-grid--contact-details .inquiry-email-field .field-error {
     display: block;
-    min-height: 2.5em;
-    overflow-wrap: anywhere;
 }
 
 .inquiry-contact-feedback {
@@ -1158,11 +1151,6 @@ body.has-inquiry-otp-open {
     display: grid;
     gap: 4px;
     min-width: 0;
-}
-
-.other-service-field .field-error {
-    min-height: 2.5em;
-    overflow-wrap: anywhere;
 }
 
 .inquiry-form-message {

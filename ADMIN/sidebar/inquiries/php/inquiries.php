@@ -2715,7 +2715,7 @@ $adminCssFiles = [
     '/codesamplecaps/ADMIN/sidebar/inquiries/css/inquiries.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../css/inquiries.css') ?: 1)),
     '/codesamplecaps/SHARED/dropdown/css/filter-menu.css?v=20261130-1',
     '/codesamplecaps/SHARED/material-notes/css/material-notes.css?v=20261124-1',
-    '/codesamplecaps/SHARED/inquiry-form/css/inquiry-form.css?v=20261117-2',
+    '/codesamplecaps/SHARED/inquiry-form/css/inquiry-form.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/inquiry-form/css/inquiry-form.css') ?: 1)),
     '/codesamplecaps/SHARED/email-otp/css/email-otp.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-otp/css/email-otp.css') ?: 1)),
     '/codesamplecaps/SHARED/email-verification/css/email-verification.css?v=' . rawurlencode((string)(filemtime(__DIR__ . '/../../../../SHARED/email-verification/css/email-verification.css') ?: 1)),
     '/codesamplecaps/SHARED/inspection-evidence/css/lightbox.css?v=20261216-1',
@@ -2784,6 +2784,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
             <?php endif; ?>
         </div>
 
+        <?php if ($detailsInquiryId <= 0): ?>
         <div class="walk-in-draft-notice" data-walk-in-draft-notice hidden>
             <span>Saved Walk-in draft available.</span>
             <span class="walk-in-draft-notice__actions">
@@ -2791,6 +2792,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <button type="button" class="btn-secondary walk-in-draft-notice__discard" data-walk-in-draft-discard>Discard</button>
             </span>
         </div>
+        <?php endif; ?>
 
         <?php include __DIR__ . '/walk_in_inquiry_modal.php'; ?>
 

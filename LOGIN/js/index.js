@@ -2171,6 +2171,7 @@ const restoreInquiryDraft = () => {
         });
 
         const validationTiming = window.EdgeValidationTiming;
+        validationTiming?.trackEdits(inquiryForm);
         const isTouched = (field) => validationTiming?.shouldShow(field) || field.dataset.touched === '1';
         const markTouched = (field) => {
             validationTiming?.mark(field);
@@ -2234,6 +2235,7 @@ const restoreInquiryDraft = () => {
                 syncClearActionState();
             });
             field.addEventListener('blur', (event) => {
+                if (!(validationTiming?.shouldValidateOnBlur(field, field === contactInput ? '09' : '') ?? true)) return;
                 if ([regionSelect, areaSelect, citySelect, barangayInput].includes(field)) {
                     if (event.relatedTarget && field.closest('[data-combobox]')?.contains(event.relatedTarget)) return;
                     markTouched(field);
@@ -2358,6 +2360,7 @@ const restoreInquiryDraft = () => {
             fields.forEach(clearFieldError);
 
             for (const field of fields) {
+                markTouched(field);
                 const label = field.dataset.label || 'This field';
                 const value = field.value.trim();
 

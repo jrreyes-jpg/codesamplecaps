@@ -3,6 +3,28 @@
 
     const touched = new WeakSet();
     const bound = new WeakSet();
+    const edited = new WeakSet();
+    const trackedForms = new WeakSet();
+
+    function trackEdits(form) {
+        if (!form || trackedForms.has(form)) return;
+        trackedForms.add(form);
+        ['input', 'change'].forEach(function (eventName) {
+            form.addEventListener(eventName, function (event) {
+                if (event.isTrusted && event.target?.matches('input, select, textarea')) edited.add(event.target);
+            });
+        });
+    }
+
+    function shouldValidateOnBlur(field, emptyValue = '') {
+        if (!field || field.disabled) return false;
+        const value = String(field.value || '').trim();
+        return edited.has(field)
+            || (value !== '' && value !== emptyValue)
+            || Boolean(field.validity?.badInput)
+            || field.classList.contains('is-invalid')
+            || field.classList.contains('is-invalid-live');
+    }
 
     function mark(field) {
         if (field) touched.add(field);
@@ -22,7 +44,10 @@
     }
 
     function clear(field) {
-        if (field) touched.delete(field);
+        if (field) {
+            touched.delete(field);
+            edited.delete(field);
+        }
     }
 
     function resetFormFeedback(form) {
@@ -43,5 +68,5 @@
         });
     }
 
-    window.EdgeValidationTiming = Object.freeze({ bind, mark, shouldShow, clear, resetFormFeedback });
+    window.EdgeValidationTiming = Object.freeze({ bind, mark, shouldShow, clear, resetFormFeedback, trackEdits, shouldValidateOnBlur });
 })();

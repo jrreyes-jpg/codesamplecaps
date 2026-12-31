@@ -1552,6 +1552,7 @@ function initWalkInInquiryPanel() {
     const submitActionButton = panel?.querySelector('[data-walk-in-submit-action]');
     const clearFormButton = panel?.querySelector('[data-walk-in-clear]');
     const draftNotice = document.querySelector('[data-walk-in-draft-notice]');
+    const isInquiryDetailsPage = Boolean(panel?.closest('.inquiries-shell.is-details-page'));
     const draftResumeButton = draftNotice?.querySelector('[data-walk-in-draft-resume]');
     const draftDiscardButton = draftNotice?.querySelector('[data-walk-in-draft-discard]');
     const engineerHelp = panel?.querySelector('[data-walk-in-engineer-help]');
@@ -1618,8 +1619,13 @@ function initWalkInInquiryPanel() {
 
     if (!panel || !form) return;
 
+    form.noValidate = true;
     const otpEmailLocks = window.edgeEmailVerificationUI.createOtpLockTracker();
     const validationTiming = window.EdgeValidationTiming;
+    validationTiming?.trackEdits(form);
+    const shouldValidateWalkInBlur = function (field) {
+        return validationTiming?.shouldValidateOnBlur(field, field === contactNumber ? '09' : '') ?? true;
+    };
     const markValidationTouched = function (field) {
         validationTiming?.mark(field);
         if (field) field.dataset.touched = '1';
@@ -1786,6 +1792,7 @@ function initWalkInInquiryPanel() {
             if (event.relatedTarget && input.closest('[data-walk-in-combobox]')?.contains(event.relatedTarget)) return;
             window.setTimeout(function () {
                 if (input.disabled || document.activeElement === input) return;
+                if (!shouldValidateWalkInBlur(input)) return;
                 const label = input === regionSelect ? 'region'
                     : input === areaSelect ? 'province'
                         : input === citySelect ? 'city' : 'barangay';
@@ -1943,7 +1950,7 @@ function initWalkInInquiryPanel() {
 
     function validateAutofilledIdentity(field) {
         if (field === clientName && String(field.value || '').trim() !== '') {
-            validateName();
+            validateNamePart(field);
         }
         if (field === contactNumber && String(field.value || '') !== '09') {
             keepContactPrefix();
@@ -1988,7 +1995,7 @@ function initWalkInInquiryPanel() {
             || (!emailIsVerified && (!hasValidEmail || !contactCanVerifyEmail));
         sendOtpButton.textContent = emailIsVerified
             ? 'Change Email'
-            : (emailOtpWasSent ? 'Enter Verification Code' : 'Send Verification Code');
+            : (emailOtpWasSent ? 'Enter Verification Code' : 'Verify Email');
     }
 
     function setEmailVerified(verified, statusMessage = '') {
@@ -2720,6 +2727,7 @@ function initWalkInInquiryPanel() {
                 enableHistoryGuard();
             } else {
                 window.sessionStorage.removeItem(draftKey);
+                window.localStorage.removeItem(draftKey);
             }
         } catch (error) {
         }
@@ -3113,6 +3121,7 @@ function initWalkInInquiryPanel() {
         }
     });
     emailAddress?.addEventListener('blur', function () {
+        if (!shouldValidateWalkInBlur(emailAddress)) return;
         markValidationTouched(emailAddress);
         validateEmail();
         checkExistingContact();
@@ -3125,6 +3134,7 @@ function initWalkInInquiryPanel() {
         contactCheckTimer = window.setTimeout(checkExistingContact, 450);
     });
     contactNumber?.addEventListener('blur', function () {
+        if (!shouldValidateWalkInBlur(contactNumber)) return;
         markValidationTouched(contactNumber);
         validateContact();
         checkExistingContact();
@@ -3137,6 +3147,7 @@ function initWalkInInquiryPanel() {
             } else if (shouldShowValidation(field)) validateNamePart(field);
         });
         field.addEventListener('blur', function () {
+            if (!shouldValidateWalkInBlur(field)) return;
             markValidationTouched(field);
             validateNamePart(field);
             checkExistingContact();
@@ -3147,6 +3158,7 @@ function initWalkInInquiryPanel() {
         if (!validateCompany() && !hadError) resetValidation(companyName, companyError);
     });
     companyName?.addEventListener('blur', function () {
+        if (!shouldValidateWalkInBlur(companyName)) return;
         markValidationTouched(companyName);
         validateCompany();
     });
@@ -3154,6 +3166,7 @@ function initWalkInInquiryPanel() {
         validateTextFieldSoftly(siteAddress, siteAddressError, validateSiteAddress);
     });
     siteAddress?.addEventListener('blur', function () {
+        if (!shouldValidateWalkInBlur(siteAddress)) return;
         markValidationTouched(siteAddress);
         validateSiteAddress();
     });
@@ -3161,6 +3174,7 @@ function initWalkInInquiryPanel() {
         validateTextFieldSoftly(description, descriptionError, validateDescription);
     });
     description?.addEventListener('blur', function () {
+        if (!shouldValidateWalkInBlur(description)) return;
         markValidationTouched(description);
         validateDescription();
     });
@@ -3168,6 +3182,7 @@ function initWalkInInquiryPanel() {
         if (shouldShowValidation(otherService)) validateOtherService();
     });
     otherService?.addEventListener('blur', function () {
+        if (!shouldValidateWalkInBlur(otherService)) return;
         markValidationTouched(otherService);
         validateOtherService();
     });
@@ -3190,6 +3205,7 @@ function initWalkInInquiryPanel() {
         loadWalkInEngineerAvailability();
     });
     dateInput?.addEventListener('blur', function () {
+        if (!shouldValidateWalkInBlur(dateInput)) return;
         if (validateDate() && !engineerAvailabilityChecked && !engineerAvailabilityPending) {
             loadWalkInEngineerAvailability();
         }
@@ -3251,6 +3267,7 @@ function initWalkInInquiryPanel() {
             focusWalkInField(engineerSelect);
             return;
         }
+        nameParts.forEach(markValidationTouched);
         const nameIsValid = validateName();
         const companyIsValid = validateCompany();
         const emailIsValid = validateEmail();
@@ -3327,12 +3344,16 @@ function initWalkInInquiryPanel() {
     if (budgetSelect?.value) validateBudget();
     if (siteAddress?.value) validateTextFieldSoftly(siteAddress, siteAddressError, validateSiteAddress);
     if (description?.value) validateTextFieldSoftly(description, descriptionError, validateDescription);
-    if (clientName?.value) validateName();
+    if (clientName?.value) validateNamePart(clientName);
     syncWalkInDateWindow();
     if (dateInput?.value) validateDate();
     loadWalkInEngineerAvailability();
 
-    if (panel.classList.contains('is-open')) {
+    if (isInquiryDetailsPage) {
+        panel.classList.remove('is-open');
+        panel.setAttribute('aria-hidden', 'true');
+        clearPanelNavigationState();
+    } else if (panel.classList.contains('is-open')) {
         // Ibalik agad ang draft kapag ni-refresh habang bukas ang Walk-in form.
         let restoreScroll = false;
         try {

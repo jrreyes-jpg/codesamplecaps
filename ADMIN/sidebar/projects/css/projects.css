@@ -3067,12 +3067,6 @@ body.walk-in-save-lock {
     box-shadow: 0 28px 80px rgba(15, 23, 42, 0.28);
 }
 
-.walk-in-inquiry-note {
-    margin: 4px 0 0;
-    color: #64748b;
-    font-size: 0.95rem;
-}
-
 .walk-in-inquiry-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3089,8 +3083,6 @@ body.walk-in-save-lock {
 .walk-in-inquiry-form [data-walk-in-other-error],
 .walk-in-inquiry-form [data-walk-in-other-error]:empty {
     display: block;
-    min-height: 2.5em;
-    overflow-wrap: anywhere;
 }
 
 .walk-in-inquiry-form .input-group {
@@ -3309,6 +3301,7 @@ body.walk-in-save-lock {
     color: #dc2626;
     font-size: 0.8rem;
     font-weight: 700;
+    line-height: 1.4;
 }
 
 .walk-in-field-error:empty {
@@ -3318,8 +3311,6 @@ body.walk-in-save-lock {
 .input-group:has([data-name-part], [data-walk-in-company]) .walk-in-field-error,
 .input-group:has([data-name-part], [data-walk-in-company]) .walk-in-field-error:empty {
     display: block;
-    min-height: 2.5em;
-    overflow-wrap: anywhere;
 }
 
 .walk-in-field-error.is-info {
@@ -3359,8 +3350,6 @@ body.walk-in-save-lock {
 .walk-in-inquiry-form [data-walk-in-email-error],
 .walk-in-inquiry-form [data-walk-in-email-error]:empty {
     display: block;
-    min-height: 2.5em;
-    overflow-wrap: anywhere;
 }
 
 .walk-in-verify-email-button {

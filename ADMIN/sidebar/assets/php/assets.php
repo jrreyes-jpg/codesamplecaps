@@ -1480,9 +1480,9 @@ $adminBodyClass = 'admin-light-page';
 $adminCssFiles = [
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-4',
     '/codesamplecaps/SHARED/form-validation/css/form-validation.css?v=20261202-1',
-    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/admin_ui/css/add-entry-menu.css?v=20261231-1',
-    '/codesamplecaps/ADMIN/sidebar/assets/css/assets.css?v=20270101-search-1',
+    '/codesamplecaps/ADMIN/sidebar/assets/css/assets.css?v=20270101-list-1',
+    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20270101-actions-1',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
@@ -1496,17 +1496,18 @@ include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
 ?>
 
-    <main class="main-content assets-content shared-page-surface">
+    <main class="main-content assets-content asset-list-main shared-page-surface">
+      <div class="shared-page-container asset-report-page">
         <section class="asset-report-panel admin-flat-panel" aria-labelledby="assetReportTitle">
             <div class="asset-report-heading">
                 <h1 id="assetReportTitle" class="shared-list-title">Assets</h1>
                 <?php if (!$isTrashView): ?>
-                    <div class="asset-report-heading__actions">
-                        <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/assets/php/asset_stock_history.php">Stock History</a>
-                        <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/assets/php/asset_delivery.php">Log Delivery Receipt</a>
+                    <div class="asset-report-heading__actions shared-list-actions">
                         <?php if ($assets !== [] && $qrLibraryReady): ?>
                             <a href="/codesamplecaps/ADMIN/sidebar/assets/php/print_qr_codes.php" target="_blank" rel="noreferrer noopener" class="btn-secondary asset-report-qr-button">Print All QR</a>
                         <?php endif; ?>
+                        <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/assets/php/asset_stock_history.php">Stock History</a>
+                        <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/assets/php/asset_delivery.php">Log Delivery Receipt</a>
                         <div class="shared-add-menu" data-asset-add-menu>
                             <button type="button" class="btn-primary asset-report-add-button" data-add-asset-open aria-haspopup="menu" aria-expanded="false">+ Add Asset</button>
                             <div class="shared-add-menu__options" data-asset-add-options role="menu" hidden>
@@ -1518,7 +1519,6 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <?php endif; ?>
             </div>
 
-            <?php if (count($assets) > 0): ?>
                 <div class="asset-report-controls" data-shared-list-controls>
                     <label class="sr-only" for="assetReportSearch">Search assets</label>
                     <div class="shared-list-search-field">
@@ -1527,7 +1527,6 @@ include __DIR__ . '/../../../admin_sidebar.php';
                         <span class="shared-list-search-icon" aria-hidden="true"></span>
                     </div>
                 </div>
-            <?php endif; ?>
 
             <?php if (!$openingReady): ?>
                 <div class="alert alert-error asset-report-alert">Asset opening count setup is not ready. Apply the database migration before adding assets.</div>
@@ -1567,7 +1566,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
             <?php endif; ?>
 
             <div class="asset-report-table-wrap">
-                <table class="asset-report-table">
+                <table class="asset-report-table shared-list-table">
                     <thead>
                         <tr><th>Asset</th><th>Asset Code</th><th>Total</th><th>Available</th><th>In Use</th><th>Maintenance</th><th>Lost</th><th>Actions</th></tr>
                     </thead>
@@ -1625,6 +1624,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
             </div>
             <?php if (count($assets) > 0): ?><nav class="asset-pagination" aria-label="Asset report pages" data-asset-pagination></nav><?php endif; ?>
         </section>
+      </div>
 
         <div class="asset-create-modal" data-asset-details-modal hidden>
             <div class="asset-create-modal__backdrop" data-asset-details-close></div>

@@ -360,7 +360,7 @@ $adminBodyClass = 'admin-light-page';
 $adminCssFiles = [
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-4',
     '/codesamplecaps/SHARED/form-validation/css/form-validation.css?v=20261202-1',
-    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
+    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20270101-actions-1',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css',
     '/codesamplecaps/SHARED/admin_ui/css/add-entry-menu.css?v=20261231-1',
     '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-2',
@@ -390,7 +390,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <div>
                     <h1 class="shared-list-title"><?php echo $materialFilter === 'inactive' ? 'Archived Materials' : 'Inventory'; ?></h1>
                 </div>
-                <div class="inventory-report-heading__actions">
+                <div class="inventory-report-heading__actions shared-list-actions">
                     <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=history">Stock History</a>
                     <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/inventory/php/material_stock_in.php">Log Delivery Receipt</a>
                     <div class="shared-add-menu" data-material-add-menu>
@@ -421,7 +421,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <a class="action-chip<?php echo $materialFilter === 'inactive' ? ' active-chip' : ''; ?>" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=materials&amp;material_filter=inactive">Archived</a>
             </div>
             <div class="table-responsive">
-                <table class="data-table material-master-table mobile-card-table">
+                <table class="data-table material-master-table mobile-card-table shared-list-table">
                     <colgroup>
                         <col class="material-col-item"><col class="material-col-unit"><col class="material-col-stock"><col class="material-col-stock"><col class="material-col-stock"><col class="material-col-remarks"><col class="material-col-actions">
                     </colgroup>

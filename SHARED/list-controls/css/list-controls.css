@@ -7,6 +7,38 @@
     overflow-wrap: anywhere;
 }
 
+.shared-list-actions > .btn-secondary,
+.shared-list-actions > .shared-add-menu > .btn-primary {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 12px 18px;
+    border-radius: 12px;
+    font: inherit;
+    font-weight: 600;
+    text-align: center;
+}
+
+.shared-list-actions > .btn-secondary {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.shared-list-actions > .shared-add-menu > .btn-primary {
+    width: 160px;
+}
+
+.shared-list-table th {
+    background: transparent;
+    color: #6b7280;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
 .shared-list-search-icon {
     position: absolute;
     top: 50%;
@@ -112,6 +144,13 @@
 @media (max-width: 640px) {
     .shared-list-controls {
         grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    .shared-list-actions > .shared-add-menu,
+    .shared-list-actions > .shared-add-menu > .btn-primary {
         width: 100%;
     }
 }

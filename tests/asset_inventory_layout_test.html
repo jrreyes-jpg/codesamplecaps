@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asset inventory layout test</title>
+  <link rel="stylesheet" href="../SHARED/admin_ui/css/surfaces.css">
+  <link rel="stylesheet" href="../ADMIN/common/css/admin-common.css">
+  <link rel="stylesheet" href="../ADMIN/sidebar/inventory/css/inventory.css">
+  <link rel="stylesheet" href="../ADMIN/sidebar/assets/css/assets.css">
+  <link rel="stylesheet" href="../SHARED/list-controls/css/list-controls.css">
+</head>
+<body>
+  <main class="main-content inventory-main-content material-master-main">
+    <div class="shared-page-container material-master-page">
+      <section class="form-panel inventory-report-panel admin-flat-panel">
+        <div class="inventory-report-heading"><div><h1 class="shared-list-title" id="inventoryTitle">Inventory</h1></div><div class="inventory-report-heading__actions shared-list-actions"><a class="btn-secondary inventory-action" href="#">Stock History</a><a class="btn-secondary inventory-action" href="#">Log Delivery Receipt</a><div class="shared-add-menu"><button class="btn-primary inventory-action" id="inventoryButton">+ Add Material</button></div></div></div>
+        <div class="inventory-report-search"><div class="shared-list-search-field"><input type="search" id="inventorySearch"></div></div>
+        <table class="data-table material-master-table shared-list-table"><thead><tr><th id="inventoryTableHead">Item</th></tr></thead></table>
+      </section>
+    </div>
+  </main>
+  <main class="main-content assets-content asset-list-main shared-page-surface">
+    <div class="shared-page-container asset-report-page">
+      <section class="asset-report-panel admin-flat-panel">
+        <div class="asset-report-heading"><h1 class="shared-list-title" id="assetTitle">Assets</h1><div class="asset-report-heading__actions shared-list-actions"><a class="btn-secondary asset-action" href="#">Stock History</a><a class="btn-secondary asset-action" href="#">Log Delivery Receipt</a><div class="shared-add-menu"><button class="btn-primary asset-report-add-button asset-action" id="assetButton">+ Add Asset</button></div></div></div>
+        <div class="asset-report-controls"><div class="shared-list-search-field"><input type="search" id="assetSearch"></div></div>
+        <table class="asset-report-table shared-list-table"><thead><tr><th id="assetTableHead">Asset</th></tr></thead></table>
+      </section>
+    </div>
+  </main>
+  <output id="result">NOT RUN</output>
+  <script src="asset_inventory_layout_test.js"></script>
+</body>
+</html>

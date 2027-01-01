@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asset error spacing test</title>
+  <link rel="stylesheet" href="../SHARED/form-validation/css/form-validation.css">
+  <link rel="stylesheet" href="../ADMIN/sidebar/assets/css/assets.css">
+</head>
+<body class="assets-content">
+  <div data-asset-add-menu><button type="button" data-add-asset-open aria-expanded="false">Add Asset</button><div data-asset-add-options hidden><button type="button" data-entry-choice="new">New</button></div></div>
+  <div class="asset-create-modal" data-add-asset-modal hidden>
+    <section class="asset-create-modal__panel">
+      <h1 id="addAssetModalTitle">Add Asset</h1>
+      <form class="asset-form" id="addAssetForm" novalidate>
+        <input type="hidden" id="asset_entry_type" value="new">
+        <div class="form-row">
+          <div class="form-group" data-asset-field="asset_name"><label for="asset_name">Asset Name</label><input id="asset_name"><p class="asset-field-error shared-field-feedback--reserved"></p></div>
+          <div class="form-group" data-asset-field="asset_category"><label for="asset_category">Category</label><select id="asset_category"><option value="">Select category</option><option value="tool">Tool</option></select><p class="asset-field-error shared-field-feedback--reserved"></p></div>
+          <div class="form-group asset-quantity-field" data-asset-field="quantity" hidden><input id="quantity" disabled><p class="asset-field-error shared-field-feedback--reserved"></p></div>
+          <div class="form-group"><label for="asset_type">Brand</label><input id="asset_type"></div>
+        </div>
+        <button type="submit" data-add-asset-submit>Save</button>
+      </form>
+    </section>
+  </div>
+  <output id="result">NOT RUN</output>
+  <script src="../SHARED/admin_ui/js/add-entry-menu.js"></script>
+  <script src="../ADMIN/sidebar/assets/js/assets.js"></script>
+  <script src="add_asset_spacing_test.js"></script>
+</body>
+</html>

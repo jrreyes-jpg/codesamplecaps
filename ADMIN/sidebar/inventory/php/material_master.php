@@ -362,13 +362,15 @@ $adminCssFiles = [
     '/codesamplecaps/SHARED/form-validation/css/form-validation.css?v=20261202-1',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
     '/codesamplecaps/SHARED/action-loading/css/action-loading.css',
+    '/codesamplecaps/SHARED/admin_ui/css/add-entry-menu.css?v=20261231-1',
     '/codesamplecaps/ADMIN/sidebar/inventory/css/inventory.css?v=20261203-2',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
     '/codesamplecaps/SHARED/action-loading/js/action-loading.js',
     '/codesamplecaps/SHARED/list-controls/js/list-controls.js?v=20261130-1',
-    '/codesamplecaps/ADMIN/sidebar/inventory/js/inventory.js?v=20261202-5',
+    '/codesamplecaps/SHARED/admin_ui/js/add-entry-menu.js?v=20261231-1',
+    '/codesamplecaps/ADMIN/sidebar/inventory/js/inventory.js?v=20261231-menu-1',
 ];
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
@@ -391,14 +393,14 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <div class="inventory-report-heading__actions">
                     <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/inventory/php/inventory.php?view=history">Stock History</a>
                     <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/inventory/php/material_stock_in.php">Log Delivery Receipt</a>
-                    <div class="material-add-menu" data-material-add-menu>
+                    <div class="shared-add-menu" data-material-add-menu>
                         <button type="button" class="btn-primary" data-material-modal-open aria-haspopup="menu" aria-expanded="false">+ Add Material</button>
-                        <div class="material-add-menu__options" data-material-add-options role="menu" hidden>
-                            <button type="button" role="menuitem" data-material-entry-select="new">
+                        <div class="shared-add-menu__options" data-material-add-options role="menu" hidden>
+                            <button type="button" role="menuitem" data-entry-choice="new">
                                 <strong>New Material</strong>
                                 <span>No Current Stock</span>
                             </button>
-                            <button type="button" role="menuitem" data-material-entry-select="existing">
+                            <button type="button" role="menuitem" data-entry-choice="existing">
                                 <strong>Existing Material</strong>
                                 <span>With Current Stock</span>
                             </button>

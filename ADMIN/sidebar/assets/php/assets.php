@@ -5,6 +5,8 @@ require_once __DIR__ . '/../../../../config/audit_log.php';
 require_once __DIR__ . '/../../../../config/asset_unit_helpers.php';
 require_once __DIR__ . '/../../../../config/asset_master_service.php';
 require_once __DIR__ . '/../../../../config/asset_stock.php';
+require_once __DIR__ . '/../../../../config/asset_opening_count.php';
+require_once __DIR__ . '/../../../../config/asset_delivery.php';
 
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions as QRCodeOptions;
@@ -599,10 +601,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!auth_is_valid_csrf($_POST['csrf_token'] ?? null, 'super_admin')) {
         $_SESSION['assets_error'] = 'Security check failed. Please try again.';
+        if ($action === 'create_asset') $_SESSION['asset_add_result'] = 'failed';
         redirect_assets_page();
     }
 
-    if (in_array($action, ['stock_in_asset', 'stock_out_asset'], true)) {
+    if ($action === 'review_asset_opening_count') {
+        try {
+            if (!asset_opening_count_ready($conn)) throw new RuntimeException('Asset opening count setup is not ready.');
+            $decision = (string)($_POST['decision'] ?? '');
+            asset_opening_count_review($conn, (int)($_POST['count_id'] ?? 0), $decision, (int)($_SESSION['user_id'] ?? 0));
+            $_SESSION['assets_message'] = $decision === 'accept' ? 'Opening count accepted.' : 'Recount requested.';
+        } catch (Throwable $exception) {
+            $_SESSION['assets_error'] = $exception->getMessage();
+        }
+        redirect_assets_page();
+    }
+
+    if ($action === 'stock_in_asset') {
+        try {
+            if (!asset_delivery_ready($conn)) throw new RuntimeException('Asset delivery setup is not ready. Apply the migration first.');
+            if (!asset_stock_consume_once_token($_POST['stock_request_token'] ?? null)) throw new RuntimeException('This form was already sent. Refresh and try again.');
+            asset_delivery_create($conn, (int)($_POST['inventory_id'] ?? 0), $_POST['stock_quantity'] ?? '', (string)($_POST['stock_remarks'] ?? ''), (int)($_SESSION['user_id'] ?? 0));
+            $_SESSION['assets_message'] = 'Delivery saved. Waiting for Clerk count.';
+        } catch (Throwable $exception) {
+            $_SESSION['assets_error'] = $exception->getMessage();
+        }
+        redirect_assets_page();
+    }
+
+    if ($action === 'stock_out_asset') {
         try {
             if (!asset_stock_consume_once_token($_POST['stock_request_token'] ?? null)) {
                 throw new RuntimeException('This stock form was already sent. Please try again.');
@@ -610,7 +637,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = asset_stock_change(
                 $conn,
                 (int)($_POST['inventory_id'] ?? 0),
-                $action === 'stock_in_asset' ? 'stock_in' : 'stock_out',
+                'stock_out',
                 $_POST['stock_quantity'] ?? '',
                 (string)($_POST['stock_remarks'] ?? ''),
                 (int)($_SESSION['user_id'] ?? 0)
@@ -662,13 +689,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'create_asset') {
+        $entryType = (string)($_POST['entry_type'] ?? '');
         $assetName = asset_master_normalize_text((string)($_POST['asset_name'] ?? ''));
         $assetCategory = trim((string)($_POST['asset_category'] ?? ''));
         $assetType = trim($_POST['asset_type'] ?? '');
         $assetDescription = trim((string)($_POST['asset_description'] ?? ''));
         $criticality = trim((string)($_POST['criticality'] ?? 'medium'));
         $quantityRaw = trim((string)($_POST['quantity'] ?? ''));
-        $quantity = preg_match('/^\d+$/', $quantityRaw) ? (int)$quantityRaw : 0;
+        $expectedQuantity = $entryType === 'existing' && preg_match('/^\d+$/', $quantityRaw) ? (int)$quantityRaw : 0;
+        $quantity = 0;
         $minStockRaw = trim((string)($_POST['min_stock'] ?? ''));
         $minStock = $minStockRaw === '' ? null : (preg_match('/^\d+$/', $minStockRaw) ? (int)$minStockRaw : null);
         $maxStockRaw = trim((string)($_POST['max_stock'] ?? ''));
@@ -681,10 +710,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($maxStockRaw === '' && $validCategory) {
-            $maxStock = suggest_asset_max_stock($assetCategory, $quantity, $minStock, $assetCategoryDefaults);
+            $maxStock = suggest_asset_max_stock($assetCategory, $expectedQuantity, $minStock, $assetCategoryDefaults);
         }
 
-        if ($assetName === '') {
+        if (!asset_opening_count_ready($conn)) {
+            $_SESSION['assets_error'] = 'Asset opening count setup is not ready. Apply the database migration first.';
+        } elseif (!in_array($entryType, ['new', 'existing'], true)) {
+            $_SESSION['assets_error'] = 'Select a valid asset type.';
+        } elseif ($assetName === '') {
             $_SESSION['assets_error'] = 'Asset name is required.';
         } elseif (!preg_match('/\p{L}/u', $assetName)) {
             $_SESSION['assets_error'] = 'Enter a valid asset name.';
@@ -700,11 +733,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['assets_error'] = 'Select a valid asset category.';
         } elseif (!$validCriticality) {
             $_SESSION['assets_error'] = 'Select a valid criticality.';
-        } elseif (!preg_match('/^\d+$/', $quantityRaw)) {
+        } elseif ($entryType === 'existing' && !preg_match('/^\d+$/', $quantityRaw)) {
             $_SESSION['assets_error'] = 'Quantity must be a whole number.';
-        } elseif ($quantity <= 0) {
-            $_SESSION['assets_error'] = 'Quantity must be at least 1 when creating an asset.';
-        } elseif ($quantity > 100) {
+        } elseif ($entryType === 'existing' && $expectedQuantity <= 0) {
+            $_SESSION['assets_error'] = 'Expected quantity must be at least 1.';
+        } elseif ($entryType === 'existing' && $expectedQuantity > 100) {
             $_SESSION['assets_error'] = 'Quantity cannot be more than 100 per asset.';
         } elseif ($minStockRaw !== '' && !preg_match('/^\d+$/', $minStockRaw)) {
             $_SESSION['assets_error'] = 'Min stock must be a whole number of 0 or more.';
@@ -712,7 +745,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['assets_error'] = 'Max stock must be a whole number of 1 or more.';
         } elseif ($maxStock !== null && $minStock !== null && $maxStock < $minStock) {
             $_SESSION['assets_error'] = 'Max stock must be greater than or equal to min stock.';
-        } elseif ($maxStock !== null && $maxStock < $quantity) {
+        } elseif ($entryType === 'existing' && $maxStock !== null && $maxStock < $expectedQuantity) {
             $_SESSION['assets_error'] = 'Max stock cannot be lower than the starting quantity.';
         } else {
             $emptySerial = '';
@@ -765,7 +798,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $inventoryId = (int)$inventoryStmt->insert_id;
-                asset_units_sync_for_inventory($conn, $inventoryId, $quantity);
+                if ($entryType === 'existing') {
+                    $openingStmt = $conn->prepare('INSERT INTO asset_opening_counts (inventory_id, expected_quantity) VALUES (?, ?)');
+                    if (!$openingStmt || !$openingStmt->bind_param('ii', $inventoryId, $expectedQuantity) || !$openingStmt->execute()) {
+                        throw new RuntimeException('Failed to create the opening count request.');
+                    }
+                }
 
                 audit_log_event(
                     $conn,
@@ -807,9 +845,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $conn->commit();
 
-                $_SESSION['assets_message'] = $qrLibraryReady
-                    ? 'Asset saved. QR codes are ready.'
-                    : 'Asset saved. QR printing is temporarily unavailable.';
+                $_SESSION['assets_message'] = $entryType === 'existing'
+                    ? 'Asset saved. Waiting for Clerk opening count.'
+                    : 'Asset saved with no stock.';
                 $_SESSION['assets_message_type'] = $qrLibraryReady ? 'success' : 'warning';
                 $_SESSION['assets_qr_preview'] = $qrValue;
                 $_SESSION['assets_created_asset_id'] = $assetId;
@@ -819,6 +857,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        $_SESSION['asset_add_result'] = isset($_SESSION['assets_error']) ? 'failed' : 'success';
         redirect_assets_page();
     }
 
@@ -1202,7 +1241,22 @@ if (isset($_SESSION['assets_created_asset_id'])) {
     unset($_SESSION['assets_created_asset_id']);
 }
 
+$assetAddResult = (string)($_SESSION['asset_add_result'] ?? '');
+unset($_SESSION['asset_add_result']);
+
 $showAssetManagementUi = false;
+$openingCounts = [];
+$openingStatuses = [];
+$openingReady = asset_opening_count_ready($conn);
+if ($openingReady) {
+    $openingResult = $conn->query("SELECT c.id, c.status, c.expected_quantity, c.available_quantity, c.maintenance_quantity, a.id AS asset_id, a.asset_name FROM asset_opening_counts c JOIN inventory i ON i.id = c.inventory_id JOIN assets a ON a.id = i.asset_id WHERE c.status <> 'approved' AND a.deleted_at IS NULL ORDER BY c.id ASC");
+    if ($openingResult instanceof mysqli_result) {
+        foreach ($openingResult->fetch_all(MYSQLI_ASSOC) as $openingRow) {
+            $openingStatuses[(int)$openingRow['asset_id']] = (string)$openingRow['status'];
+            if ($openingRow['status'] === 'pending_review') $openingCounts[] = $openingRow;
+        }
+    }
+}
 $view = trim((string)($_GET['view'] ?? ''));
 $isTrashView = $view === 'trash';
 $assets = [];
@@ -1425,11 +1479,18 @@ $adminPageTitle = 'Asset Report - Admin';
 $adminBodyClass = 'admin-light-page';
 $adminCssFiles = [
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-4',
-    '/codesamplecaps/ADMIN/sidebar/assets/css/assets.css?v=20261112-4',
+    '/codesamplecaps/SHARED/form-validation/css/form-validation.css?v=20261202-1',
+    '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20261130-1',
+    '/codesamplecaps/SHARED/admin_ui/css/add-entry-menu.css?v=20261231-1',
+    '/codesamplecaps/ADMIN/sidebar/assets/css/assets.css?v=20270101-search-1',
 ];
 $adminJsFiles = [
     '/codesamplecaps/ADMIN/common/js/admin-common.js',
-    '/codesamplecaps/ADMIN/sidebar/assets/js/assets.js',
+    '/codesamplecaps/SHARED/list-controls/js/list-controls.js?v=20261130-1',
+    '/codesamplecaps/SHARED/admin_ui/js/add-entry-menu.js?v=20261231-1',
+    '/codesamplecaps/SHARED/form-draft/js/form-draft.js?v=20261231-session-1',
+    '/codesamplecaps/SHARED/form-validation/js/validation-timing.js',
+    '/codesamplecaps/ADMIN/sidebar/assets/js/assets.js?v=20270101-search-1',
 ];
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
@@ -1438,22 +1499,58 @@ include __DIR__ . '/../../../admin_sidebar.php';
     <main class="main-content assets-content shared-page-surface">
         <section class="asset-report-panel admin-flat-panel" aria-labelledby="assetReportTitle">
             <div class="asset-report-heading">
-                <h1 id="assetReportTitle">Assets</h1>
-                <?php if (count($assets) > 0): ?>
-                    <div class="asset-report-controls">
-                        <label class="sr-only" for="assetReportSearch">Search assets</label>
-                        <input id="assetReportSearch" type="search" placeholder="Search assets..." data-asset-search>
-                    </div>
-                <?php endif; ?>
+                <h1 id="assetReportTitle" class="shared-list-title">Assets</h1>
                 <?php if (!$isTrashView): ?>
                     <div class="asset-report-heading__actions">
+                        <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/assets/php/asset_stock_history.php">Stock History</a>
+                        <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/assets/php/asset_delivery.php">Log Delivery Receipt</a>
                         <?php if ($assets !== [] && $qrLibraryReady): ?>
                             <a href="/codesamplecaps/ADMIN/sidebar/assets/php/print_qr_codes.php" target="_blank" rel="noreferrer noopener" class="btn-secondary asset-report-qr-button">Print All QR</a>
                         <?php endif; ?>
-                        <button type="button" class="btn-primary asset-report-add-button" data-add-asset-open>+ Add Asset</button>
+                        <div class="shared-add-menu" data-asset-add-menu>
+                            <button type="button" class="btn-primary asset-report-add-button" data-add-asset-open aria-haspopup="menu" aria-expanded="false">+ Add Asset</button>
+                            <div class="shared-add-menu__options" data-asset-add-options role="menu" hidden>
+                                <button type="button" role="menuitem" data-entry-choice="new"><strong>New Asset</strong><span>No Current Stock</span></button>
+                                <button type="button" role="menuitem" data-entry-choice="existing"><strong>Existing Asset</strong><span>With Current Stock</span></button>
+                            </div>
+                        </div>
                     </div>
                 <?php endif; ?>
             </div>
+
+            <?php if (count($assets) > 0): ?>
+                <div class="asset-report-controls" data-shared-list-controls>
+                    <label class="sr-only" for="assetReportSearch">Search assets</label>
+                    <div class="shared-list-search-field">
+                        <input id="assetReportSearch" type="search" placeholder="Search asset name or code" data-asset-search data-shared-list-search>
+                        <button type="button" class="shared-list-search-clear" data-shared-list-clear aria-label="Clear search" hidden>&times;</button>
+                        <span class="shared-list-search-icon" aria-hidden="true"></span>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!$openingReady): ?>
+                <div class="alert alert-error asset-report-alert">Asset opening count setup is not ready. Apply the database migration before adding assets.</div>
+            <?php endif; ?>
+
+            <?php if ($openingCounts !== []): ?>
+                <section class="asset-opening-review" aria-labelledby="assetOpeningReviewTitle">
+                    <h2 id="assetOpeningReviewTitle">Opening Counts for Review</h2>
+                    <?php foreach ($openingCounts as $openingCount): ?>
+                        <details class="asset-opening-review__item">
+                            <summary><?php echo htmlspecialchars((string)$openingCount['asset_name'], ENT_QUOTES, 'UTF-8'); ?> — Review count</summary>
+                            <p>Expected: <?php echo (int)$openingCount['expected_quantity']; ?> · Available: <?php echo (int)$openingCount['available_quantity']; ?> · Maintenance: <?php echo (int)$openingCount['maintenance_quantity']; ?></p>
+                            <form method="post" class="asset-opening-review__actions">
+                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="hidden" name="action" value="review_asset_opening_count">
+                                <input type="hidden" name="count_id" value="<?php echo (int)$openingCount['id']; ?>">
+                                <button type="submit" name="decision" value="recount" class="btn-secondary">Request Recount</button>
+                                <button type="submit" name="decision" value="accept" class="btn-primary">Accept Count</button>
+                            </form>
+                        </details>
+                    <?php endforeach; ?>
+                </section>
+            <?php endif; ?>
 
             <?php if (count($assets) > 0): ?>
                 <div class="asset-filter-row">
@@ -1488,6 +1585,9 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                 <tr class="asset-table-row" data-asset-status="<?php echo htmlspecialchars(implode(' ', (array)($asset['filter_statuses'] ?? []))); ?>" data-asset-search-text="<?php echo htmlspecialchars(strtolower($assetSearchText), ENT_QUOTES, 'UTF-8'); ?>">
                                     <td data-label="Asset">
                                         <strong class="asset-report-name"><?php echo htmlspecialchars((string)$asset['asset_name']); ?></strong>
+                                        <?php if (isset($openingStatuses[$assetId])): ?>
+                                            <small class="asset-opening-status"><?php echo $openingStatuses[$assetId] === 'pending_review' ? 'Opening count for review' : ($openingStatuses[$assetId] === 'recount' ? 'Opening recount requested' : 'Opening count pending'); ?></small>
+                                        <?php endif; ?>
                                     </td>
                                     <td data-label="Asset Code"><?php echo htmlspecialchars($serialNumber !== '' ? $serialNumber : '—'); ?></td>
                                     <td data-label="Total"><?php echo (int)($asset['total_units'] ?? 0); ?></td>
@@ -1616,46 +1716,44 @@ include __DIR__ . '/../../../admin_sidebar.php';
         <?php endif; ?>
 
         <?php if (!$isTrashView): ?>
-        <div class="asset-create-modal" data-add-asset-modal hidden>
+        <div class="asset-create-modal" data-add-asset-modal data-draft-scope="<?php echo (int)($_SESSION['user_id'] ?? 0) . ':' . (int)($_SESSION['logged_in_at'] ?? 0); ?>" data-create-result="<?php echo htmlspecialchars($assetAddResult, ENT_QUOTES, 'UTF-8'); ?>" hidden>
         <div class="asset-create-modal__backdrop" data-add-asset-close></div>
         <section class="form-section asset-create-modal__panel" role="dialog" aria-modal="true" aria-labelledby="addAssetModalTitle">
             <div class="asset-create-modal__header"><h2 id="addAssetModalTitle" class="dashboard-section-title">Add Asset</h2><button type="button" class="asset-create-modal__close" aria-label="Close Add Asset" data-add-asset-close>&times;</button></div>
             <form method="POST" class="asset-form" id="addAssetForm" novalidate>
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken); ?>">
                 <input type="hidden" name="action" value="create_asset">
+                <input type="hidden" id="asset_entry_type" name="entry_type" value="new">
                 <div class="form-row">
                     <div class="form-group" data-asset-field="asset_name">
                         <label for="asset_name">Asset Name <span class="required-marker" aria-hidden="true">*</span></label>
                         <input type="text" id="asset_name" name="asset_name" maxlength="255" required aria-describedby="assetNameError">
-                        <p class="asset-field-error" id="assetNameError" aria-live="polite"></p>
+                        <p class="asset-field-error shared-field-feedback--reserved" id="assetNameError" aria-live="polite"></p>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" data-asset-field="asset_category">
                         <label for="asset_category">Asset Category <span class="required-marker" aria-hidden="true">*</span></label>
-                        <select id="asset_category" name="asset_category" data-default-min-stock-target="min_stock" required>
+                        <select id="asset_category" name="asset_category" data-default-min-stock-target="min_stock" required aria-describedby="assetCategoryError">
+                            <option value="" selected disabled>Select category</option>
                             <?php foreach ($activeAssetCategoryDefaultRows as $categoryRow): ?>
                                 <option
                                     value="<?php echo htmlspecialchars((string)($categoryRow['category_key'] ?? '')); ?>"
                                     data-default-min-stock="<?php echo (int)($categoryRow['recommended_min_stock'] ?? 0); ?>"
                                     data-default-max-stock="<?php echo htmlspecialchars((string)($categoryRow['recommended_max_stock'] ?? '')); ?>"
-                                    <?php echo (string)($categoryRow['category_key'] ?? '') === 'tool' ? 'selected' : ''; ?>
                                 >
                                     <?php echo htmlspecialchars((string)($categoryRow['category_label'] ?? ($categoryRow['category_key'] ?? 'Category'))); ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
+                        <p class="asset-field-error shared-field-feedback--reserved" id="assetCategoryError" aria-live="polite"></p>
                     </div>
-                    <div class="form-group asset-quantity-field" data-asset-field="quantity">
-                        <label for="quantity">Starting Quantity <span class="required-marker" aria-hidden="true">*</span></label>
-                        <input type="number" id="quantity" name="quantity" min="1" max="100" step="1" value="1" required aria-describedby="quantityError">
-                        <p class="asset-field-error" id="quantityError" aria-live="polite"></p>
+                    <div class="form-group asset-quantity-field" data-asset-field="quantity" hidden>
+                        <label for="quantity">Expected Opening Quantity <span class="required-marker" aria-hidden="true">*</span></label>
+                        <input type="number" id="quantity" name="quantity" min="1" max="100" step="1" disabled aria-describedby="quantityError">
+                        <p class="asset-field-error shared-field-feedback--reserved" id="quantityError" aria-live="polite"></p>
                     </div>
                     <div class="form-group asset-details-field">
                         <label for="asset_type">Brand / Model <span class="optional-label">(Optional)</span></label>
                         <input type="text" id="asset_type" name="asset_type" maxlength="150" placeholder="Example: ASUS Vivobook 15">
-                    </div>
-                    <div class="form-group asset-description-field">
-                        <label for="asset_description">Description <span class="optional-label">(Optional)</span></label>
-                        <input type="text" id="asset_description" name="asset_description" maxlength="255" placeholder="Short asset details">
                     </div>
                 </div>
                 <button type="submit" class="btn-primary" data-add-asset-submit>Save Asset</button>

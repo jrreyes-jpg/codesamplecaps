@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Add asset menu test</title></head>
+<body>
+  <div data-asset-add-menu>
+    <button type="button" data-add-asset-open aria-expanded="false">Add Asset</button>
+    <div data-asset-add-options hidden>
+      <button type="button" data-entry-choice="new">New</button>
+      <button type="button" data-entry-choice="existing">Existing</button>
+    </div>
+  </div>
+  <div data-add-asset-modal hidden>
+    <section class="asset-create-modal__panel">
+      <h1 id="addAssetModalTitle">Add Asset</h1>
+      <button type="button" data-add-asset-close>Close</button>
+      <form id="addAssetForm">
+        <input type="hidden" id="asset_entry_type" value="new">
+        <div data-asset-field="asset_name"><input id="asset_name"><p class="asset-field-error"></p></div>
+        <div data-asset-field="asset_category"><select id="asset_category"><option value="">Select category</option><option value="tool">Tool</option></select><p class="asset-field-error"></p></div>
+        <div data-asset-field="quantity" hidden><input id="quantity" disabled><p class="asset-field-error"></p></div>
+        <input id="asset_type">
+        <button type="submit" data-add-asset-submit>Save</button>
+      </form>
+    </section>
+  </div>
+  <output id="result">NOT RUN</output>
+  <script src="../SHARED/admin_ui/js/add-entry-menu.js"></script>
+  <script src="../ADMIN/sidebar/assets/js/assets.js"></script>
+  <script src="add_asset_menu_test.js"></script>
+</body>
+</html>

@@ -4871,7 +4871,8 @@ body.inquiry-modal-open {
     font-weight: 700;
 }
 
-.inquiry-schedule-form .required-indicator {
+.inquiry-schedule-form .required-indicator,
+.inquiry-archive-form .required-indicator {
     color: #dc2626;
     font-weight: 900;
 }

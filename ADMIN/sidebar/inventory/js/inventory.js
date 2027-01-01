@@ -304,7 +304,6 @@
     let categoryDeleteTrigger = null;
     const addMenu = document.querySelector('[data-material-add-menu]');
     const addOptions = document.querySelector('[data-material-add-options]');
-    const entryChoiceButtons = Array.from(document.querySelectorAll('[data-material-entry-select]'));
     const entryType = form ? form.querySelector('[data-material-entry-type]') : null;
     const openingStockGroup = modal.querySelector('[data-material-opening-stock-field]');
     const editButtons = Array.from(document.querySelectorAll('[data-material-edit-open]'));
@@ -1015,26 +1014,10 @@
         finishCloseModal(false);
     }
 
-    openButton.addEventListener('click', function () {
-        if (!addOptions) return;
-        const willOpen = addOptions.hidden;
-        addOptions.hidden = !willOpen;
-        openButton.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-        if (willOpen) addOptions.querySelector('button')?.focus();
-    });
-    entryChoiceButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-            if (addOptions) addOptions.hidden = true;
-            openButton.setAttribute('aria-expanded', 'false');
-            resetMaterialForm();
-            setEntryType(button.dataset.materialEntrySelect || 'new');
-            openModal(false, openButton);
-        });
-    });
-    document.addEventListener('click', function (event) {
-        if (!addMenu || !addOptions || addOptions.hidden || addMenu.contains(event.target)) return;
-        addOptions.hidden = true;
-        openButton.setAttribute('aria-expanded', 'false');
+    window.SharedAddEntryMenu?.init(addMenu, openButton, addOptions, function (choice) {
+        resetMaterialForm();
+        setEntryType(choice || 'new');
+        openModal(false, openButton);
     });
     editButtons.forEach(function (button) {
         button.addEventListener('click', function () {

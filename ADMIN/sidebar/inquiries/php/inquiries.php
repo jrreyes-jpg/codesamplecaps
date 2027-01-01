@@ -3916,12 +3916,12 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                         <input type="hidden" name="action" value="archive_inquiry">
                                         <input type="hidden" name="inquiry_id" value="<?php echo (int)$inquiry['id']; ?>">
                                         <input type="hidden" name="return_url" value="<?php echo htmlspecialchars((string)($_SERVER['REQUEST_URI'] ?? '/codesamplecaps/ADMIN/sidebar/inquiries/php/inquiries.php'), ENT_QUOTES, 'UTF-8'); ?>">
-                                        <p class="inquiry-archive-guidance">The reason will be emailed to the client.</p>
+                                        <p class="inquiry-archive-guidance">Client will be notified by email.</p>
                                         <?php if ($latestInspection && (int)($latestInspection['engineer_id'] ?? 0) > 0): ?>
-                                            <p class="inquiry-archive-guidance">An engineer is assigned. Please coordinate with the engineer before closing. No automatic notice will be sent to the engineer.</p>
+                                            <p class="inquiry-archive-guidance">Please notify the engineer manually before closing.</p>
                                         <?php endif; ?>
                                         <label>
-                                            <span>Close Reason</span>
+                                            <span>Reason <small class="required-indicator" aria-hidden="true">*</small></span>
                                             <select name="archive_reason" required>
                                                 <option value="" selected disabled>Select reason</option>
                                                 <option value="Duplicate inquiry">Duplicate inquiry</option>

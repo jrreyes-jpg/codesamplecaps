@@ -8,17 +8,56 @@
     padding: 8px;
 }
 
+.asset-quantity-field[hidden] {
+    display: none;
+}
+
+.asset-opening-review {
+    margin-top: 20px;
+}
+
+.asset-opening-review h2 {
+    font-size: 1rem;
+}
+
+.asset-opening-status {
+    display: block;
+    margin-top: 4px;
+    color: #92400e;
+    overflow-wrap: anywhere;
+}
+
+.asset-opening-review__item {
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+}
+
+.asset-opening-review__item + .asset-opening-review__item {
+    margin-top: 8px;
+}
+
+.asset-opening-review__item summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.asset-opening-review__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 .asset-report-heading {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 14px;
 }
 
 .asset-report-heading h1 {
     flex: 0 0 auto;
-    margin: 0;
-    color: #0f172a;
-    font-size: clamp(1.45rem, 3vw, 2rem);
 }
 
 .asset-report-add-button {
@@ -34,6 +73,7 @@
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: 10px;
+    margin-left: auto;
 }
 
 .asset-report-qr-button,
@@ -81,8 +121,9 @@
 .optional-label { color: #64748b; font-size: 0.85rem; font-weight: 500; }
 
 .asset-report-controls {
-    flex: 1 1 320px;
-    margin: 0;
+    width: min(100%, 460px);
+    min-width: 0;
+    margin: 12px 0;
 }
 
 .asset-report-alert {
@@ -92,10 +133,16 @@
 .asset-report-controls input {
     width: 100%;
     min-height: 44px;
-    padding: 10px 14px;
+    box-sizing: border-box;
+    padding: 10px 46px 10px 14px;
     border: 1px solid #cbd5e1;
     border-radius: 10px;
     font: inherit;
+}
+
+.asset-report-controls input:focus {
+    border-color: #15803d;
+    outline: 3px solid rgba(21, 128, 61, .15);
 }
 
 .asset-report-table-wrap {
@@ -123,7 +170,7 @@
 .asset-report-table th {
     background: #f8fafc;
     color: #334155;
-    font-size: 0.78rem;
+    font-size: 0.875rem;
     letter-spacing: 0.03em;
     text-transform: uppercase;
 }
@@ -183,7 +230,7 @@
 .asset-report-row-actions .asset-report-qr-link {
     min-height: 34px;
     padding: 6px 10px;
-    font-size: 0.78rem;
+    font-size: 0.875rem;
 }
 
 .asset-primary-actions,
@@ -335,19 +382,17 @@ body.asset-modal-open { overflow: hidden; }
 }
 
 .asset-field-error {
-    display: none;
+    display: block;
     margin: 6px 2px 0;
     color: #c62828;
     font-size: 0.82rem;
     font-weight: 700;
     line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 
-.asset-field-error:not(:empty) {
-    display: block;
-}
-
-.assets-content .form-group input.is-invalid {
+.assets-content .form-group input.is-invalid,
+.assets-content .form-group select.is-invalid {
     border-color: #dc2626;
     background: #fff7f7;
     box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
@@ -1301,7 +1346,16 @@ body.asset-modal-open { overflow: hidden; }
         flex-direction: column;
     }
 
+    .asset-report-controls {
+        flex: 0 1 auto;
+    }
+
+    .asset-report-heading__actions {
+        margin-left: 0;
+    }
+
     .asset-report-heading__actions,
+    .asset-report-heading__actions .shared-add-menu,
     .asset-report-add-button,
     .asset-report-qr-button,
     .asset-report-controls input {

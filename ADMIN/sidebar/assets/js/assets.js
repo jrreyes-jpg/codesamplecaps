@@ -25,6 +25,7 @@
         var assetRows = Array.from(document.querySelectorAll('.asset-table-row'));
         var filterEmptyRow = document.querySelector('.asset-filter-empty');
         var searchInput = document.querySelector('[data-asset-search]');
+        var searchControls = searchInput?.closest('[data-shared-list-controls]');
         var pagination = document.querySelector('[data-asset-pagination]');
         var activeFilter = 'all';
         var activePage = 1;
@@ -79,10 +80,15 @@
             });
         });
 
-        searchInput?.addEventListener('input', function () {
+        var handleSearchChange = function () {
             activePage = 1;
             applyAssetFilter();
-        });
+        };
+        if (searchControls) {
+            searchControls.addEventListener('shared:list-controls-change', handleSearchChange);
+        } else {
+            searchInput?.addEventListener('input', handleSearchChange);
+        }
         pagination?.addEventListener('click', function (event) {
             var button = event.target.closest('[data-page]');
             if (!button) return;
@@ -95,18 +101,27 @@
     var setupAddAssetModal = function () {
         var modal = document.querySelector('[data-add-asset-modal]');
         var opener = document.querySelector('[data-add-asset-open]');
-        if (!modal || !opener) return;
+        var menu = document.querySelector('[data-asset-add-menu]');
+        var options = document.querySelector('[data-asset-add-options]');
+        var entryType = modal?.querySelector('#asset_entry_type');
+        if (!modal || !opener || !entryType) return;
         var previousFocus = null;
         var closeModal = function () {
             modal.hidden = true;
             document.body.classList.remove('asset-modal-open');
+            modal.dispatchEvent(new Event('asset:add-closed'));
             previousFocus?.focus();
         };
-        opener.addEventListener('click', function () {
-            previousFocus = document.activeElement;
+        window.SharedAddEntryMenu?.init(menu, opener, options, function (choice) {
+            entryType.value = choice === 'existing' ? 'existing' : 'new';
+            entryType.dispatchEvent(new Event('change', { bubbles: true }));
+            var title = modal.querySelector('#addAssetModalTitle');
+            if (title) title.textContent = choice === 'existing' ? 'Add Existing Asset' : 'Add New Asset';
+            previousFocus = opener;
             modal.hidden = false;
             document.body.classList.add('asset-modal-open');
-            modal.querySelector('input, select, button')?.focus();
+            modal.querySelector('#asset_name')?.focus();
+            modal.dispatchEvent(new Event('asset:add-opened'));
         });
         modal.querySelectorAll('[data-add-asset-close]').forEach(function (button) { button.addEventListener('click', closeModal); });
         document.addEventListener('keydown', function (event) {
@@ -120,9 +135,47 @@
         if (!form) return;
 
         var nameField = form.querySelector('#asset_name');
+        var categoryField = form.querySelector('#asset_category');
+        var brandField = form.querySelector('#asset_type');
         var quantityField = form.querySelector('#quantity');
+        var entryTypeField = form.querySelector('#asset_entry_type');
+        var quantityGroup = quantityField?.closest('[data-asset-field]');
         var submitButton = form.querySelector('[data-add-asset-submit]');
+        var modal = form.closest('[data-add-asset-modal]');
+        var draftScope = modal?.getAttribute('data-draft-scope') || '';
+        var draftKey = draftScope ? 'edge:admin:add-asset-draft:' + draftScope : '';
+        var draftOptions = { storage: 'session' };
         var submitting = false;
+        var validationTiming = window.EdgeValidationTiming;
+        validationTiming?.trackEdits(form);
+
+        var clearDraft = function () {
+            window.SharedFormDraft?.remove(draftKey, draftOptions);
+        };
+
+        var saveDraft = function () {
+            if (!draftKey || !modal || modal.hidden) return;
+            var values = {
+                name: nameField?.value || '',
+                category: categoryField?.value || '',
+                quantity: entryTypeField?.value === 'existing' ? (quantityField?.value || '') : '',
+                brand: brandField?.value || ''
+            };
+            if (!Object.values(values).some(function (value) { return String(value).trim() !== ''; })) {
+                clearDraft();
+                return;
+            }
+            window.SharedFormDraft?.save(draftKey, {
+                saved_at: Date.now(),
+                entry_type: entryTypeField?.value === 'existing' ? 'existing' : 'new',
+                values: values,
+                invalid: {
+                    name: nameField?.classList.contains('is-invalid') || false,
+                    category: categoryField?.classList.contains('is-invalid') || false,
+                    quantity: quantityField?.classList.contains('is-invalid') || false
+                }
+            }, draftOptions);
+        };
 
         var showError = function (field, message) {
             var group = field?.closest('[data-asset-field]');
@@ -149,6 +202,7 @@
         };
 
         var validateQuantity = function () {
+            if (entryTypeField?.value !== 'existing') return showError(quantityField, '');
             var value = String(quantityField?.value || '').trim();
             if (!/^\d+$/.test(value)) {
                 return showError(quantityField, 'Enter a whole number from 1 to 100.');
@@ -157,15 +211,53 @@
             return showError(quantityField, quantity >= 1 && quantity <= 100 ? '' : 'Quantity must be from 1 to 100.');
         };
 
-        nameField?.addEventListener('blur', validateName);
-        quantityField?.addEventListener('blur', validateQuantity);
-        [nameField, quantityField].forEach(function (field) {
-            field?.addEventListener('input', function () {
-                if (field.classList.contains('is-invalid')) {
-                    field === nameField ? validateName() : validateQuantity();
+        var validateCategory = function () {
+            return showError(categoryField, categoryField?.value ? '' : 'Select category.');
+        };
+
+        var updateEntryType = function () {
+            var isExisting = entryTypeField?.value === 'existing';
+            if (quantityGroup) quantityGroup.hidden = !isExisting;
+            if (quantityField) {
+                quantityField.disabled = !isExisting;
+                quantityField.required = isExisting;
+                if (!isExisting) {
+                    quantityField.value = '';
+                    showError(quantityField, '');
                 }
+            }
+        };
+        entryTypeField?.addEventListener('change', updateEntryType);
+        updateEntryType();
+
+        [[nameField, validateName], [categoryField, validateCategory], [quantityField, validateQuantity]].forEach(function (item) {
+            item[0]?.addEventListener('blur', function () {
+                if (modal?.hidden) return;
+                if (validationTiming?.shouldValidateOnBlur(item[0])) item[1]();
+                saveDraft();
             });
         });
+        [nameField, categoryField, quantityField, brandField].forEach(function (field) {
+            field?.addEventListener('input', function () {
+                if (field.classList.contains('is-invalid')) {
+                    if (field === nameField) validateName();
+                    else if (field === categoryField) validateCategory();
+                    else if (field === quantityField) validateQuantity();
+                }
+                saveDraft();
+            });
+        });
+        categoryField?.addEventListener('change', function () {
+            if (categoryField.classList.contains('is-invalid')) validateCategory();
+            saveDraft();
+        });
+        modal?.addEventListener('asset:add-opened', saveDraft);
+        modal?.addEventListener('asset:add-closed', function () {
+            validationTiming?.resetFormFeedback(form);
+            [nameField, categoryField, quantityField].forEach(function (field) { showError(field, ''); });
+            clearDraft();
+        });
+        window.addEventListener('edge:logout-complete', clearDraft);
 
         form.addEventListener('submit', function (event) {
             if (submitting) {
@@ -174,8 +266,10 @@
             }
 
             var nameValid = validateName();
+            var categoryValid = validateCategory();
             var quantityValid = validateQuantity();
-            if (!nameValid || !quantityValid) {
+            saveDraft();
+            if (!nameValid || !categoryValid || !quantityValid) {
                 event.preventDefault();
                 form.querySelector('.is-invalid')?.focus();
                 return;
@@ -189,6 +283,32 @@
                 submitButton.textContent = 'Saving Asset...';
             }
         });
+
+        var navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
+        var createResult = modal?.getAttribute('data-create-result') || '';
+        if (createResult === 'success') {
+            clearDraft();
+        } else if (createResult === 'failed' || navigation?.type === 'reload') {
+            var draft = window.SharedFormDraft?.read(draftKey, draftOptions);
+            if (draft && draft.values && typeof draft.values === 'object' && modal) {
+                if (nameField) nameField.value = typeof draft.values.name === 'string' ? draft.values.name : '';
+                if (categoryField) categoryField.value = typeof draft.values.category === 'string' ? draft.values.category : '';
+                if (brandField) brandField.value = typeof draft.values.brand === 'string' ? draft.values.brand : '';
+                if (entryTypeField) entryTypeField.value = draft.entry_type === 'existing' ? 'existing' : 'new';
+                updateEntryType();
+                if (quantityField && entryTypeField?.value === 'existing') quantityField.value = typeof draft.values.quantity === 'string' ? draft.values.quantity : '';
+                var invalid = draft.invalid || {};
+                if (invalid.name) validateName();
+                if (invalid.category) validateCategory();
+                if (invalid.quantity) validateQuantity();
+                var title = modal.querySelector('#addAssetModalTitle');
+                if (title) title.textContent = entryTypeField?.value === 'existing' ? 'Add Existing Asset' : 'Add New Asset';
+                modal.hidden = false;
+                document.body.classList.add('asset-modal-open');
+            }
+        } else {
+            clearDraft();
+        }
     };
 
     var setupAssetDetailsModal = function () {

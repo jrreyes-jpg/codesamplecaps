@@ -768,7 +768,10 @@ if (!function_exists('asset_units_sync_for_inventory')) {
             ? max(0, $desiredAvailableQuantity)
             : (int)($context['available_quantity'] ?? 0);
         $activeDeployedQuantity = (int)($context['active_deployed_quantity'] ?? 0);
-        $desiredTotalUnits = $availableQuantity + $activeDeployedQuantity;
+        $statusCounts = asset_units_fetch_status_counts($conn, $inventoryId);
+        // Hindi dapat mawala ang units na nasa maintenance o marked lost.
+        $desiredTotalUnits = $availableQuantity + $activeDeployedQuantity
+            + (int)$statusCounts['maintenance'] + (int)$statusCounts['lost'];
         $currentTotalUnits = asset_units_count_active_rows($conn, $inventoryId);
 
         if ($currentTotalUnits < $desiredTotalUnits) {

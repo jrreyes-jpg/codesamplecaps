@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Asset search test</title></head>
+<body>
+  <div data-shared-list-controls>
+    <label for="assetSearchTest">Search assets</label>
+    <input id="assetSearchTest" type="search" data-asset-search data-shared-list-search>
+    <button type="button" data-shared-list-clear hidden>Clear</button>
+  </div>
+  <button type="button" class="asset-filter-tab" data-filter="all">All</button>
+  <button type="button" class="asset-filter-tab" data-filter="available">Available</button>
+  <table><tbody id="assetSearchRows"><tr class="asset-filter-empty" hidden><td>No results</td></tr></tbody></table>
+  <nav data-asset-pagination></nav>
+  <output id="result">NOT RUN</output>
+  <script src="asset_search_test.js"></script>
+  <script src="../SHARED/list-controls/js/list-controls.js"></script>
+  <script src="../ADMIN/sidebar/assets/js/assets.js"></script>
+</body>
+</html>

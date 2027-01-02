@@ -2151,6 +2151,35 @@ document.addEventListener('DOMContentLoaded', function () {
     let quotationPollInProgress = false;
     let inspectionResponsePollInProgress = false;
 
+    const updateInquiryCostingAction = function (card, label) {
+        if (!card) return;
+
+        const row = card.querySelector('.shared-workflow-action-row');
+        const chip = card.querySelector('.inquiry-card__head .inquiry-status');
+        if (!row || !chip) return;
+        const existingAction = row.querySelector('.inquiry-next-action--review');
+        if (!['For Inspection', 'Engineer Inspection Scheduled', 'Inspection Scheduled', 'Inspection Ongoing', 'Inspection On Hold', 'Inspection Completed', 'Returned for Revision', 'Inspection Submitted'].includes(chip.dataset.status) && !(existingAction && chip.dataset.status === 'For Quotation')) return;
+        const isSubmitted = label === 'Inspection Submitted';
+        if (isSubmitted && !existingAction) {
+            const detailsAction = row.querySelector('a.inquiry-next-action');
+            if (!detailsAction) return;
+            const url = new URL(detailsAction.href, window.location.href);
+            url.searchParams.set('tab', 'inspection');
+            url.searchParams.set('focus', 'submitted-costing');
+            const action = document.createElement('a');
+            action.className = 'inquiry-next-action inquiry-next-action--review shared-workflow-action';
+            action.href = url.toString();
+            action.textContent = 'Review Costing';
+            detailsAction.insertAdjacentElement('afterend', action);
+        } else if (!isSubmitted && existingAction) {
+            existingAction.remove();
+        }
+
+        row.querySelectorAll('.inquiry-card__monitor, .shared-workflow-assignment').forEach(function (element) {
+            element.hidden = isSubmitted;
+        });
+    };
+
     document.addEventListener('edge:inquiry-opened', function (event) {
         const inquiryId = Number.parseInt(event.detail?.inquiryId || '0', 10);
         const modal = document.querySelector('.inquiry-modal[data-inquiry-id="' + String(inquiryId) + '"]');
@@ -2417,7 +2446,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return response.json();
             })
             .then(function (data) {
-                if (inquiryModalIsScrolling) return;
+                if (document.hidden || inquiryModalIsScrolling) return;
                 if (!data.success || !Array.isArray(data.quotations)) {
                     return;
                 }
@@ -2428,6 +2457,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (!modal || Number(modal.dataset.inspectionId) !== Number(inspection.inspection_id)) return;
 
                     const card = document.querySelector('[data-inquiry-card-id="' + inquiryId + '"]');
+                    if (modal.hidden && !inquiryRefreshIsBlocked()) {
+                        updateInquiryCostingAction(card, inspection.label);
+                    }
                     [card?.querySelector('.inquiry-card__head .inquiry-status'), modal.querySelector('[data-modal-status-chip]')]
                         .forEach(function (chip) {
                             if (!chip || !['For Inspection', 'Engineer Inspection Scheduled', 'Inspection Scheduled', 'Inspection Ongoing', 'Inspection On Hold', 'Inspection Completed', 'Returned for Revision', 'Inspection Submitted'].includes(chip.dataset.status)) return;
@@ -2795,14 +2827,13 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             event.preventDefault();
-            const details = [];
-            if (form.dataset.stockShortage === 'true') {
-                details.push({ label: 'Stock shortage', value: 'Some materials have insufficient stock.', warning: true });
-            }
+            const message = form.dataset.stockShortage === 'true'
+                ? 'Some materials have insufficient stock. You can still create a draft.'
+                : 'The draft will not be sent to the client yet.';
             showConfirm(
                 form,
-                'An editable draft will be created. It will not be sent to the client yet.',
-                details,
+                message,
+                [],
                 {
                     title: 'Create quotation draft?',
                     cancel: 'Cancel',

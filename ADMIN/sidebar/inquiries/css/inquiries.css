@@ -2961,6 +2961,11 @@
     cursor: pointer;
 }
 
+.inquiry-card__monitor[hidden],
+.shared-workflow-assignment[hidden] {
+    display: none;
+}
+
 .inquiry-modal--page .inquiry-close-action {
     width: auto;
     height: auto;

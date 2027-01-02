@@ -3507,13 +3507,14 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                         <p><?php echo nl2br(htmlspecialchars((string)$latestInspection['admin_remarks'], ENT_QUOTES, 'UTF-8')); ?></p>
                                                     </div>
                                                 <?php elseif ($inspectionReviewStatus === 'Approved'): ?>
-                                                    <div class="submitted-inspection-review-state is-approved<?php echo $quotationDraft ? ' has-quotation' : ''; ?>">
+                                                    <div class="submitted-inspection-review-state is-approved shared-workflow-action-row">
                                                         <div class="submitted-inspection-review-state__details">
-                                                            <strong><?php echo $quotationDraft ? 'Quotation Draft Created' : 'Inspection Report Approved'; ?></strong>
-                                                            <span><?php echo htmlspecialchars(site_inspection_format_datetime($quotationDraft['updated_at'] ?? $latestInspection['admin_reviewed_at'] ?? null), ENT_QUOTES, 'UTF-8'); ?></span>
+                                                            <strong>Approved</strong>
+                                                            <span aria-hidden="true">&middot;</span>
+                                                            <span><?php echo !empty($latestInspection['admin_reviewed_at']) ? htmlspecialchars(site_inspection_format_datetime($latestInspection['admin_reviewed_at']), ENT_QUOTES, 'UTF-8') : 'Approval date not recorded'; ?></span>
                                                         </div>
                                                         <?php if ($quotationDraft): ?>
-                                                            <a class="submitted-inspection-review-state__quotation-link" href="/codesamplecaps/ADMIN/sidebar/quotations/php/quotation_details.php?id=<?php echo (int)$quotationDraft['id']; ?>">View Quotation</a>
+                                                            <a class="shared-workflow-action" href="/codesamplecaps/ADMIN/sidebar/quotations/php/quotation_details.php?id=<?php echo (int)$quotationDraft['id']; ?>">View Quotation <span aria-hidden="true">&rarr;</span></a>
                                                         <?php endif; ?>
                                                     </div>
                                                 <?php endif; ?>

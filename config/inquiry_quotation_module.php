@@ -943,7 +943,9 @@ function inquiry_quote_create_from_inspection(mysqli $conn, int $inquiryId, int 
 
         $reviewStmt = $conn->prepare(
             "UPDATE site_inspections
-             SET admin_review_status = 'Approved', admin_reviewed_by = ?, admin_reviewed_at = NOW()
+             SET admin_reviewed_by = CASE WHEN admin_review_status = 'Pending' THEN ? ELSE admin_reviewed_by END,
+                 admin_reviewed_at = CASE WHEN admin_review_status = 'Pending' THEN NOW() ELSE admin_reviewed_at END,
+                 admin_review_status = 'Approved'
              WHERE id = ? AND inquiry_id = ? AND status = 'Submitted'
                AND admin_review_status IN ('Pending', 'Approved')"
         );

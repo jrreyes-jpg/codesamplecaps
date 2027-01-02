@@ -297,6 +297,7 @@ body.asset-modal-open { overflow: hidden; }
 .asset-details-grid dt { color: #64748b; font-size: 0.78rem; font-weight: 700; }
 .asset-details-grid dd { margin: 4px 0 0; color: #0f172a; font-weight: 700; overflow-wrap: anywhere; }
 .asset-details-qr-link { width: fit-content; }
+.asset-details-qr-link[hidden] { display: none; }
 
 @media (max-width: 600px) {
     .asset-primary-actions > *, .asset-search-row input { width: 100%; }

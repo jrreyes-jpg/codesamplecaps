@@ -332,11 +332,19 @@
                 setText('[data-asset-details-name]', button.dataset.assetName, 'Asset Details');
                 setText('[data-asset-details-code]', button.dataset.assetCode, 'Not set');
                 setText('[data-asset-details-category]', button.dataset.assetCategory, 'Uncategorized');
+                setText('[data-asset-details-date-added]', button.dataset.assetDateAdded, 'Not available');
                 setText('[data-asset-details-type]', button.dataset.assetType, 'Not provided');
                 setText('[data-asset-details-description]', button.dataset.assetDescription, 'Not provided');
                 setText('[data-asset-details-unit-codes]', button.dataset.assetUnitCodes, 'None');
+                var typeField = modal.querySelector('[data-asset-details-type-field]');
+                var descriptionField = modal.querySelector('[data-asset-details-description-field]');
+                if (typeField) typeField.hidden = !String(button.dataset.assetType || '').trim();
+                if (descriptionField) descriptionField.hidden = !String(button.dataset.assetDescription || '').trim();
                 var qrLink = modal.querySelector('[data-asset-details-qr]');
-                if (qrLink) qrLink.href = button.dataset.assetQrUrl || '#';
+                if (qrLink) {
+                    qrLink.href = button.dataset.assetQrUrl || '#';
+                    qrLink.hidden = button.dataset.assetHasUnits !== '1';
+                }
                 modal.hidden = false;
                 document.body.classList.add('asset-modal-open');
                 modal.querySelector('[data-asset-details-close]')?.focus();

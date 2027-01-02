@@ -1481,7 +1481,7 @@ $adminCssFiles = [
     '/codesamplecaps/ADMIN/common/css/admin-common.css?v=20261112-4',
     '/codesamplecaps/SHARED/form-validation/css/form-validation.css?v=20261202-1',
     '/codesamplecaps/SHARED/admin_ui/css/add-entry-menu.css?v=20261231-1',
-    '/codesamplecaps/ADMIN/sidebar/assets/css/assets.css?v=20270101-list-1',
+    '/codesamplecaps/ADMIN/sidebar/assets/css/assets.css?v=20270102-unit-qr',
     '/codesamplecaps/SHARED/list-controls/css/list-controls.css?v=20270101-actions-1',
 ];
 $adminJsFiles = [
@@ -1490,7 +1490,7 @@ $adminJsFiles = [
     '/codesamplecaps/SHARED/admin_ui/js/add-entry-menu.js?v=20261231-1',
     '/codesamplecaps/SHARED/form-draft/js/form-draft.js?v=20261231-session-1',
     '/codesamplecaps/SHARED/form-validation/js/validation-timing.js',
-    '/codesamplecaps/ADMIN/sidebar/assets/js/assets.js?v=20270101-search-1',
+    '/codesamplecaps/ADMIN/sidebar/assets/js/assets.js?v=20270102-unit-qr',
 ];
 include __DIR__ . '/../../../layout/header.php';
 include __DIR__ . '/../../../admin_sidebar.php';
@@ -1503,7 +1503,7 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <h1 id="assetReportTitle" class="shared-list-title">Assets</h1>
                 <?php if (!$isTrashView): ?>
                     <div class="asset-report-heading__actions shared-list-actions">
-                        <?php if ($assets !== [] && $qrLibraryReady): ?>
+                        <?php if ((int)$assetUnitMetrics['total_units'] > 0 && $qrLibraryReady): ?>
                             <a href="/codesamplecaps/ADMIN/sidebar/assets/php/print_qr_codes.php" target="_blank" rel="noreferrer noopener" class="btn-secondary asset-report-qr-button">Print All QR</a>
                         <?php endif; ?>
                         <a class="btn-secondary" href="/codesamplecaps/ADMIN/sidebar/assets/php/asset_stock_history.php">Stock History</a>
@@ -1604,11 +1604,15 @@ include __DIR__ . '/../../../admin_sidebar.php';
                                                 data-asset-category="<?php echo htmlspecialchars(asset_category_label($asset['asset_category'] ?? null), ENT_QUOTES, 'UTF-8'); ?>"
                                                 data-asset-type="<?php echo htmlspecialchars(trim((string)($asset['asset_type'] ?? '')), ENT_QUOTES, 'UTF-8'); ?>"
                                                 data-asset-description="<?php echo htmlspecialchars(trim((string)($asset['description'] ?? '')), ENT_QUOTES, 'UTF-8'); ?>"
+                                                data-asset-date-added="<?php echo htmlspecialchars(!empty($asset['created_at']) && strtotime((string)$asset['created_at']) !== false ? date('M j, Y', strtotime((string)$asset['created_at'])) : '', ENT_QUOTES, 'UTF-8'); ?>"
                                                 data-asset-code="<?php echo htmlspecialchars($serialNumber, ENT_QUOTES, 'UTF-8'); ?>"
                                                 data-asset-unit-codes="<?php echo htmlspecialchars(implode(', ', array_filter($assetUnitCodeMap[$assetId] ?? [])), ENT_QUOTES, 'UTF-8'); ?>"
+                                                data-asset-has-units="<?php echo (int)($asset['total_units'] ?? 0) > 0 ? '1' : '0'; ?>"
                                                 data-asset-qr-url="<?php echo htmlspecialchars($assetQrUrl, ENT_QUOTES, 'UTF-8'); ?>"
                                             >Details</button>
-                                            <?php if ($qrLibraryReady): ?>
+                                            <?php if ((int)($asset['total_units'] ?? 0) === 0): ?>
+                                                <span class="asset-qr-unavailable">No units yet</span>
+                                            <?php elseif ($qrLibraryReady): ?>
                                                 <a href="/codesamplecaps/ADMIN/sidebar/assets/php/print_qr_codes.php?asset_id=<?php echo (int)$asset['id']; ?>" class="asset-report-qr-link">QR</a>
                                             <?php else: ?>
                                                 <span class="asset-qr-unavailable">QR unavailable</span>
@@ -1636,13 +1640,13 @@ include __DIR__ . '/../../../admin_sidebar.php';
                 <dl class="asset-details-grid">
                     <div><dt>Asset Code</dt><dd data-asset-details-code>—</dd></div>
                     <div><dt>Category</dt><dd data-asset-details-category>—</dd></div>
-                    <div class="asset-details-grid__wide"><dt>Brand / Model</dt><dd data-asset-details-type>Not provided</dd></div>
-                    <div class="asset-details-grid__wide"><dt>Description</dt><dd data-asset-details-description>Not provided</dd></div>
+                    <div><dt>Date Added</dt><dd data-asset-details-date-added>Not available</dd></div>
+                    <div data-asset-details-type-field hidden><dt>Brand / Model</dt><dd data-asset-details-type></dd></div>
+                    <div class="asset-details-grid__wide" data-asset-details-description-field hidden><dt>Description</dt><dd data-asset-details-description></dd></div>
                     <div class="asset-details-grid__wide"><dt>Unit Codes</dt><dd data-asset-details-unit-codes>None</dd></div>
-                    <div><dt>QR Status</dt><dd><?php echo $qrLibraryReady ? 'Ready' : 'Unavailable'; ?></dd></div>
                 </dl>
                 <?php if ($qrLibraryReady): ?>
-                    <a class="asset-report-qr-link asset-details-qr-link" href="#" data-asset-details-qr>Reprint QR Codes</a>
+                    <a class="asset-report-qr-link asset-details-qr-link" href="#" data-asset-details-qr hidden>Print Unit QR Codes</a>
                 <?php endif; ?>
             </section>
         </div>

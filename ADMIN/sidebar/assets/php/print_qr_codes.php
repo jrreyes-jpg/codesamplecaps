@@ -45,16 +45,6 @@ function generateQRDataUri(string $value): string {
     return (new $qrClass($options))->render($value);
 }
 
-function buildAssetQrValue(int $assetId, string $serialNumber = ''): string {
-    $parts = ['asset_id=' . $assetId];
-
-    if ($serialNumber !== '') {
-        $parts[] = 'sn=' . $serialNumber;
-    }
-
-    return implode('|', $parts);
-}
-
 $assetId = isset($_GET['asset_id']) ? (int)$_GET['asset_id'] : 0;
 
 ensure_asset_unit_tracking_schema($conn);
@@ -68,18 +58,12 @@ $sql = "SELECT
             au.id AS asset_unit_id,
             au.unit_code,
             au.qr_code_value AS unit_qr_code_value,
-            au.status AS unit_status,
-            (
-                SELECT q.qr_code_value
-                FROM asset_qr_codes q
-                WHERE q.asset_id = a.id
-                ORDER BY q.id DESC
-                LIMIT 1
-            ) AS qr_code_value
+            au.status AS unit_status
         FROM assets a
-        LEFT JOIN asset_units au ON au.asset_id = a.id AND au.status <> 'archived'";
+        INNER JOIN asset_units au ON au.asset_id = a.id AND au.status <> 'archived'
+        WHERE a.deleted_at IS NULL";
 if ($assetId > 0) {
-    $sql .= ' WHERE a.id = ?';
+    $sql .= ' AND a.id = ?';
 }
 $sql .= ' ORDER BY a.id DESC, au.unit_code ASC';
 
@@ -108,7 +92,7 @@ $assets = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
             <h1>Asset QR Codes</h1>
         </div>
         <div class="asset-print-actions">
-            <button type="button" class="asset-print-button" data-print-asset-qrs>Print / Save as PDF</button>
+            <?php if ($assets !== [] && $qrLibraryReady): ?><button type="button" class="asset-print-button" data-print-asset-qrs>Print / Save as PDF</button><?php endif; ?>
         </div>
     </div>
     <?php if (!$qrLibraryReady): ?>
@@ -119,19 +103,15 @@ $assets = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
 
     <div class="asset-print-cards">
         <?php if (count($assets) === 0): ?>
-            <div>No assets found.</div>
+            <div>No units available to print.</div>
         <?php endif; ?>
 
         <?php foreach ($assets as $asset): ?>
             <?php
                 $storedUnitQr = trim((string)($asset['unit_qr_code_value'] ?? ''));
-                if (!empty($asset['asset_unit_id']) && !empty($asset['unit_code'])) {
-                    $qrValue = $storedUnitQr !== '' && !str_starts_with($storedUnitQr, 'pending:')
-                        ? $storedUnitQr
-                        : build_asset_unit_qr_value((int)$asset['id'], (int)$asset['asset_unit_id'], (string)$asset['unit_code']);
-                } else {
-                    $qrValue = (string)($asset['qr_code_value'] ?: buildAssetQrValue((int)$asset['id'], (string)($asset['serial_number'] ?? '')));
-                }
+                $qrValue = $storedUnitQr !== '' && !str_starts_with($storedUnitQr, 'pending:')
+                    ? $storedUnitQr
+                    : build_asset_unit_qr_value((int)$asset['id'], (int)$asset['asset_unit_id'], (string)$asset['unit_code']);
                 $qrDataUri = $qrLibraryReady ? generateQRDataUri($qrValue) : '';
             ?>
             <div class="asset-print-card">
